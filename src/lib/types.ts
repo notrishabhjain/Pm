@@ -175,6 +175,8 @@ export interface Task extends Base {
   done_at: string | null;
   last_touched_at: string;
   reschedule_count: number;
+  /** UI-only: a one-line reason shown under the title (suggestions) */
+  reason_line?: string;
 }
 
 export type CommitmentStatus = "open" | "at_risk" | "kept" | "broken" | "renegotiated" | "cancelled";

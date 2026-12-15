@@ -1,5 +1,5 @@
 import { addDays, daysBetween, startOfWeek, toZoned, DEFAULT_TZ } from "./dates";
-import type { Sprint, SprintSnapshot, Task } from "./types";
+import type { Commitment, Sprint, SprintSnapshot, Task } from "./types";
 
 /** Sprint and flow metrics (FR-MTH-7, FR-MTH-8). */
 
@@ -102,4 +102,19 @@ export function wipAge(tasks: Task[], now: Date = new Date()): { id: string; tit
     .filter((t) => !t.deleted_at && (t.category === "doing" || t.category === "waiting") && t.started_at)
     .map((t) => ({ id: t.id, title: t.title, days: Math.floor(hours(t.started_at!, now.toISOString()) / 24) }))
     .sort((a, b) => b.days - a.days);
+}
+
+/**
+ * FR-CMT-7: a person's record on promises made to you over the last `days`.
+ * Kept on time, kept late (closed after the due date) and broken. Shown only
+ * once enough have closed for the numbers to mean something.
+ */
+export function personRecord(commitments: Commitment[], personId: string, now = new Date(), days = 90) {
+  const since = now.getTime() - days * 86_400_000;
+  const closed = commitments.filter((c) => c.person_id === personId && c.direction === "owed" && !c.deleted_at
+    && (c.status === "kept" || c.status === "broken") && c.closed_at && Date.parse(c.closed_at) >= since);
+  const late = closed.filter((c) => c.status === "kept" && c.due_at && Date.parse(c.closed_at!) > Date.parse(c.due_at));
+  const onTime = closed.filter((c) => c.status === "kept" && !late.includes(c));
+  const broken = closed.filter((c) => c.status === "broken");
+  return { closed: closed.length, onTime, late, broken, enough: closed.length >= 5 };
 }

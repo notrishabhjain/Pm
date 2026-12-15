@@ -54,7 +54,7 @@ Deno.serve(async () => {
         try {
           await webpush.sendNotification(
             { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-            JSON.stringify({ title: n.title, body: n.body ?? "", url: n.entity_type === "task" ? `/tasks?open=${n.entity_id}` : "/today" }),
+            JSON.stringify({ title: n.title, body: n.body ?? "", url: n.entity_type === "task" ? `/?task=${n.entity_id}` : "/" }),
           );
           sent++;
         } catch (e) {
