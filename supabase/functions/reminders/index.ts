@@ -28,9 +28,10 @@ function inQuietHours(q: { enabled?: boolean; start?: string; end?: string } | n
 Deno.serve(async () => {
   const started = new Date().toISOString();
   await admin.rpc("pm_collect_reminders");
+  await admin.rpc("pm_collect_briefs"); // FR-NTF-2 briefs and FR-MTG-4 meeting prompts
   const { data: rows } = await admin
     .from("pm_notification")
-    .select("id, owner, title, body, entity_type, entity_id")
+    .select("id, owner, title, body, entity_type, entity_id, url")
     .is("pushed_at", null)
     .lte("fire_at", new Date().toISOString())
     .gte("fire_at", new Date(Date.now() - 6 * 3600_000).toISOString())
@@ -54,7 +55,7 @@ Deno.serve(async () => {
         try {
           await webpush.sendNotification(
             { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-            JSON.stringify({ title: n.title, body: n.body ?? "", url: n.entity_type === "task" ? `/?task=${n.entity_id}` : "/" }),
+            JSON.stringify({ title: n.title, body: n.body ?? "", url: n.url ?? (n.entity_type === "task" ? `/?task=${n.entity_id}` : "/") }),
           );
           sent++;
         } catch (e) {
@@ -74,6 +75,13 @@ Deno.serve(async () => {
         await admin.from("pm_notification").update({ emailed_at: new Date().toISOString() }).eq("id", n.id);
       }
     }
+  }
+  // FR-DAT-5: files deleted more than 30 days ago leave Storage, then their rows go
+  const { data: old } = await admin.from("pm_attachment").select("id, path")
+    .lt("deleted_at", new Date(Date.now() - 30 * 86_400_000).toISOString()).limit(100);
+  if (old?.length) {
+    const { error } = await admin.storage.from("pm-attachments").remove(old.map((a: { path: string }) => a.path));
+    if (!error) await admin.from("pm_attachment").delete().in("id", old.map((a: { id: string }) => a.id));
   }
   await admin.from("pm_job_run").insert({ job: "reminders_send", started_at: started, ended_at: new Date().toISOString(), rows: sent });
   return new Response(JSON.stringify({ sent }), { headers: { "Content-Type": "application/json" } });
