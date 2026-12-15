@@ -14,7 +14,8 @@ import { vocabulary } from "@/lib/methodology";
 import type { Space, Sprint, SprintSnapshot, Task } from "@/lib/types";
 import { useUi } from "../shell/ui-state";
 import { SortableTaskRow } from "../task/TaskRow";
-import { Badge, Button, Card, cx, Empty, Field, Input, Modal, Select, Textarea } from "../ui";
+import { Badge, Button, Card, cx, Empty, Field, Input, Modal, Select, Tabs, Textarea } from "../ui";
+import { Burnup, Planning, Retro, Review, RowsModal, Standup } from "./Ceremonies";
 
 const pts = (ts: Task[]) => ts.reduce((s, t) => s + (t.story_points ?? 0), 0);
 
@@ -117,6 +118,10 @@ export function Sprints({ space }: { space: Space }) {
   const closed = sprints.filter((s) => s.status === "closed").sort((a, b) => (b.end_on ?? "").localeCompare(a.end_on ?? ""));
   const [making, setMaking] = useState(false);
   const [closing, setClosing] = useState<Sprint | null>(null);
+  const [planning, setPlanning] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
+  const [velRows, setVelRows] = useState<Sprint | null>(null);
+  const [part, setPart] = useState<"charts" | "standup" | "review" | "retro">("charts");
   const vel = velocity(sprints);
 
   const start = async (s: Sprint) => {
@@ -131,6 +136,17 @@ export function Sprints({ space }: { space: Space }) {
         <Button tone="primary" onClick={() => setMaking(true)}>New sprint</Button>
       </div>
       {activeSprint ? <ActiveSprint s={activeSprint} onClose={() => setClosing(activeSprint)} /> : <Empty>No sprint is running.</Empty>}
+      {activeSprint ? (
+        <div>
+          <Tabs label="Ceremonies" value={part} onChange={setPart} tabs={[
+            { id: "charts", label: "Burnup" }, { id: "standup", label: "Stand-up" }, { id: "review", label: "Review" }, { id: "retro", label: "Retro" },
+          ]} />
+          {part === "charts" ? <Burnup s={activeSprint} /> : null}
+          {part === "standup" ? <Standup space={space} s={activeSprint} /> : null}
+          {part === "review" ? <Review s={activeSprint} /> : null}
+          {part === "retro" ? <Retro s={activeSprint} /> : null}
+        </div>
+      ) : null}
       {planned.length ? (
         <Card title="Planned">
           <ul className="divide-y line">
@@ -142,6 +158,7 @@ export function Sprints({ space }: { space: Space }) {
                   <span className="muted">{formatDate(s.start_on)} – {formatDate(s.end_on)}</span>
                   <span className="muted">{items.length} items · {pts(items)}{s.capacity_points != null ? `/${s.capacity_points}` : ""} pts</span>
                   {s.goal ? <span className="min-w-0 flex-1 truncate muted">{s.goal}</span> : <span className="flex-1" />}
+                  <Button size="sm" onClick={() => setPlanning(planning === s.id ? null : s.id)}>{planning === s.id ? "Hide plan" : "Plan"}</Button>
                   <Button size="sm" onClick={() => openAi({ action: "sprint_propose", focus: { entity: "sprint", id: s.id } })}>✨ Fill to capacity</Button>
                   <Button size="sm" tone="primary" disabled={!!activeSprint} title={activeSprint ? "Close the running sprint first" : undefined} onClick={() => start(s)}>Start</Button>
                 </li>
@@ -150,11 +167,12 @@ export function Sprints({ space }: { space: Space }) {
           </ul>
         </Card>
       ) : null}
+      {planning && planned.some((p) => p.id === planning) ? <Planning s={planned.find((p) => p.id === planning)!} /> : null}
       {vel.length ? (
-        <Card title="Velocity">
+        <Card title="Velocity · committed against completed" actions={<span className="text-xs muted">Click a sprint to see its items</span>}>
           <div className="h-56">
             <ResponsiveContainer>
-              <BarChart data={vel}>
+              <BarChart data={vel} onClick={(e) => { const n = (e as { activeLabel?: string } | null)?.activeLabel; const sp = closed.find((x) => x.name === n); if (sp) setVelRows(sp); }}>
                 <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
                 <XAxis dataKey="name" fontSize={11} /><YAxis fontSize={11} /><Tooltip /><Legend />
                 <Bar dataKey="committed" fill="#a5b4fc" name="Committed" />
@@ -173,8 +191,10 @@ export function Sprints({ space }: { space: Space }) {
                   <span className="font-medium">{s.name}</span>
                   <span className="muted">{formatDate(s.start_on)} – {formatDate(s.end_on)}</span>
                   <span>{s.completed_points ?? 0} of {s.committed_points ?? 0} pts</span>
+                  <button type="button" className="text-xs text-brand-600" onClick={() => setOpened(opened === s.id ? null : s.id)}>{opened === s.id ? "Hide review and retro" : "Review and retro"}</button>
                   <button type="button" className="text-xs text-brand-600" onClick={() => openAi({ action: "retro_summary", focus: { entity: "sprint", id: s.id } })}>✨ Retro summary</button>
                 </div>
+                {opened === s.id ? <div className="mt-2 space-y-3"><Review s={s} /><Retro s={s} /></div> : null}
                 {s.goal ? <p className="text-xs muted">Goal: {s.goal}</p> : null}
                 {s.retro ? <p className="mt-1 whitespace-pre-wrap text-xs">{s.retro}</p> : null}
               </li>
@@ -182,6 +202,7 @@ export function Sprints({ space }: { space: Space }) {
           </ul>
         </Card>
       ) : null}
+      {velRows ? <RowsModal title={`${velRows.name}: ${velRows.completed_points ?? 0} of ${velRows.committed_points ?? 0} pts`} tasks={data.tasks.filter((t) => t.sprint_id === velRows.id && !t.deleted_at)} onClose={() => setVelRows(null)} /> : null}
       {making ? <NewSprint space={space} onClose={() => setMaking(false)} /> : null}
       {closing ? <CloseSprint s={closing} onClose={() => setClosing(null)} /> : null}
     </div>

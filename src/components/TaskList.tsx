@@ -6,13 +6,17 @@ import { isOpenTask, isTaskOverdue, personName, spaceName, statusFor, tzOf } fro
 import { addDays, dueToIso, todayIn, toZoned } from "@/lib/dates";
 import { compareRank } from "@/lib/rank";
 import { CATEGORIES, CATEGORY_LABEL, PRIORITIES, type Category, type Op, type Priority, type Task, type TaskFilters } from "@/lib/types";
+import { fieldLabel, groupKey, matchesField } from "@/lib/customFields";
+import type { CustomField } from "@/lib/types";
 import { DraggableTaskRow } from "./task/TaskRow";
 import { Button, Check, Empty, Input, Menu, Select } from "./ui";
 
-export function filterTasks(tasks: Task[], f: TaskFilters, tz: string): Task[] {
+export function filterTasks(tasks: Task[], f: TaskFilters, tz: string, fields: CustomField[] = []): Task[] {
   const text = f.text?.trim().toLowerCase();
+  const customs = fields.filter((cf) => f.custom?.[cf.id]?.trim());
   return tasks.filter((t) => {
     if (t.deleted_at) return false;
+    if (customs.some((cf) => !matchesField(t, cf, f.custom![cf.id]))) return false;
     if (f.space_ids?.length && !f.space_ids.includes(t.space_id ?? "inbox")) return false;
     if (f.priorities?.length && !f.priorities.includes(t.priority)) return false;
     if (f.categories?.length && !f.categories.includes(t.category)) return false;
@@ -29,23 +33,28 @@ export function filterTasks(tasks: Task[], f: TaskFilters, tz: string): Task[] {
 type Group = NonNullable<TaskFilters["group_by"]>;
 
 /** A filterable, groupable task list with bulk actions (FR-TSK-8, FR-TSK-10). */
-export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpaceFilter }: {
+export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpaceFilter, spaceId }: {
   tasks: Task[]; filters: TaskFilters; onFilters: (f: TaskFilters) => void; showSpace?: boolean; hideSpaceFilter?: boolean;
+  /** when set, the space's custom fields are shown, filterable and groupable (FR-SRC-3) */
+  spaceId?: string;
 }) {
   const { data, apply } = useStore();
   const tz = tzOf(data);
   const today = todayIn(tz);
   const [sel, setSel] = useState<Set<string>>(new Set());
-  const list = useMemo(() => filterTasks(tasks, filters, tz).sort((a, b) => {
+  const fields = useMemo(() => (spaceId ? data.customFields.filter((f) => f.space_id === spaceId).sort((a, b) => a.position - b.position) : []), [data.customFields, spaceId]);
+  const list = useMemo(() => filterTasks(tasks, filters, tz, fields).sort((a, b) => {
     const da = a.due_at ?? "9999", db = b.due_at ?? "9999";
     return da === db ? compareRank(a, b) : da < db ? -1 : 1;
-  }), [tasks, filters, tz]);
+  }), [tasks, filters, tz, fields]);
 
   const group = (filters.group_by ?? "none") as Group;
   const groups = useMemo(() => {
     if (group === "none") return [{ key: "all", label: "", items: list }];
     const m = new Map<string, Task[]>();
+    const field = group.startsWith("field:") ? fields.find((f) => `field:${f.id}` === group) : undefined;
     const key = (t: Task): string => {
+      if (field) return groupKey(t, field);
       switch (group) {
         case "space": return spaceName(data, t.space_id);
         case "deliverable": return data.deliverables.find((d) => d.id === t.deliverable_id)?.name ?? "No deliverable";
@@ -65,7 +74,7 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
     };
     for (const t of list) { const k = key(t); m.set(k, [...(m.get(k) ?? []), t]); }
     return [...m.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, items]) => ({ key: k, label: group === "due" ? k.slice(4) : k, items }));
-  }, [list, group, data, tz, today]);
+  }, [list, group, data, tz, today, fields]);
 
   const chosen = list.filter((t) => sel.has(t.id));
   const bulk = async (make: (t: Task) => Op | null, label: string) => {
@@ -109,7 +118,18 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
           <option value="status">Group by status</option>
           <option value="person">Group by person</option>
           <option value="deliverable">Group by deliverable</option>
+          {fields.map((f) => <option key={f.id} value={`field:${f.id}`}>Group by {f.name}</option>)}
         </Select>
+        {fields.map((f) => f.kind === "select" ? (
+          <Select key={f.id} aria-label={f.name} value={filters.custom?.[f.id] ?? ""} onChange={(e) => set({ custom: { ...filters.custom, [f.id]: e.target.value } })}>
+            <option value="">Any {f.name}</option>
+            <option value="(empty)">No {f.name}</option>
+            {f.options.map((o) => <option key={o}>{o}</option>)}
+          </Select>
+        ) : (
+          <Input key={f.id} className="w-32" aria-label={f.name} placeholder={f.kind === "text" ? f.name : `${f.name} >=…`} title={f.kind === "text" ? undefined : "Use >= or <=, or (empty)"}
+            value={filters.custom?.[f.id] ?? ""} onChange={(e) => set({ custom: { ...filters.custom, [f.id]: e.target.value } })} />
+        ))}
       </div>
 
       {chosen.length ? (
@@ -141,7 +161,7 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
                 <div key={t.id} className="flex items-center">
                   <input type="checkbox" aria-label={`Select ${t.title}`} className="ml-2 h-3.5 w-3.5 accent-brand-600" checked={sel.has(t.id)}
                     onChange={(e) => setSel((s) => { const n = new Set(s); if (e.target.checked) n.add(t.id); else n.delete(t.id); return n; })} />
-                  <div className="min-w-0 flex-1"><DraggableTaskRow t={t} showSpace={showSpace} /></div>
+                  <div className="min-w-0 flex-1"><DraggableTaskRow t={t} showSpace={showSpace} extra={fields.length ? <FieldChips t={t} fields={fields} /> : undefined} /></div>
                 </div>
               ))}
               {g.items.length > 500 ? <p className="px-2 text-xs muted">Showing 500 of {g.items.length}. Narrow the filter.</p> : null}
@@ -151,6 +171,12 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
       ) : <Empty>No tasks match.</Empty>}
     </div>
   );
+}
+
+function FieldChips({ t, fields }: { t: Task; fields: CustomField[] }) {
+  const shown = fields.map((f) => ({ f, v: fieldLabel(t, f) })).filter((x) => x.v);
+  if (!shown.length) return null;
+  return <span className="hidden gap-1 md:flex">{shown.slice(0, 3).map(({ f, v }) => <span key={f.id} title={f.name} className="max-w-28 truncate rounded bg-black/5 px-1.5 text-xs dark:bg-white/10">{v}</span>)}</span>;
 }
 
 export const OPEN_FILTER: TaskFilters = { categories: ["todo", "doing", "waiting"] };

@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Routines } from "@/components/Routines";
+import { ApplyTemplate, CustomFieldsEditor } from "@/components/space/SpaceExtras";
 import Link from "next/link";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useStore } from "@/lib/data/store";
@@ -236,6 +238,9 @@ export function SpaceSettings({ space }: { space: Space }) {
         </div>
         <p className="mt-2 text-xs muted">Default for {METHODOLOGY_LABEL[space.methodology]}: {DEFAULT_WORKFLOWS[space.methodology].map((w) => w.name).join(" → ")}</p>
       </Card>
+      <CustomFieldsEditor space={space} />
+      <Routines spaceId={space.id} />
+      <ApplyTemplate space={space} />
     </div>
   );
 }

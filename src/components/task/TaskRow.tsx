@@ -6,14 +6,15 @@ import { CSS } from "@dnd-kit/utilities";
 import type { ReactNode } from "react";
 import { formatDue } from "@/lib/dates";
 import { useData } from "@/lib/data/store";
-import { isTaskOverdue, spaceName, tzOf } from "@/lib/data/select";
+import { isTaskOverdue, itemTitle, openItemTest, spaceName, tzOf } from "@/lib/data/select";
+import { blockersOf } from "@/lib/deps";
 import { useTaskActions } from "@/lib/data/actions";
 import type { Task } from "@/lib/types";
 import { describeRule } from "@/lib/recurrence";
 import { useUi } from "../shell/ui-state";
 import { Badge, CategoryBadge, cx, PriorityBadge } from "../ui";
 
-export function TaskLine({ t, showSpace = true, extra, handle }: { t: Task; showSpace?: boolean; extra?: ReactNode; handle?: ReactNode }) {
+export function TaskLine({ t, showSpace = true, extra, handle, compact }: { t: Task; showSpace?: boolean; extra?: ReactNode; handle?: ReactNode; compact?: boolean }) {
   const data = useData();
   const { openTask } = useUi();
   const { complete } = useTaskActions();
@@ -21,6 +22,21 @@ export function TaskLine({ t, showSpace = true, extra, handle }: { t: Task; show
   const overdue = isTaskOverdue(t, tz);
   const done = t.category === "done" || t.category === "dropped";
   const kids = data.tasks.filter((x) => x.parent_task_id === t.id && !x.deleted_at);
+  const blockers = done ? [] : blockersOf(t.id, data.links, openItemTest(data));
+  const tm = data.tmLinks.find((l) => l.pm_task_id === t.id);
+  if (compact) {
+    // narrow columns (week plan): the title wraps; only priority and estimate show
+    return (
+      <div className="group flex items-start gap-1 rounded-md px-1 py-1 hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
+        {handle}
+        <button type="button" className="min-w-0 flex-1 text-left text-xs leading-snug" onClick={() => openTask(t.id)}>
+          <span className={cx("line-clamp-2", done && "line-through muted", overdue && "text-red-600")}>{t.title}</span>
+          <span className="muted">{t.priority}{t.estimate_min ? ` · ${t.estimate_min}m` : ""}{blockers.length ? " · ⛔" : ""}</span>
+        </button>
+        {extra}
+      </div>
+    );
+  }
   return (
     <div className="group flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
       {handle}
@@ -38,7 +54,10 @@ export function TaskLine({ t, showSpace = true, extra, handle }: { t: Task; show
         {t.category === "waiting" ? <CategoryBadge c="waiting" /> : null}
         {kids.length ? <Badge title="Sub-tasks done">{kids.filter((k) => k.category === "done").length}/{kids.length}</Badge> : null}
         {t.recurrence_rule ? <span title={describeRule(t.recurrence_rule) ?? ""} aria-label="Repeats" className="text-xs muted">↻</span> : null}
-        {t.source_type === "taskmind" || data.tmLinks.some((l) => l.pm_task_id === t.id && l.state !== "unlinked") ? <span title="Synced with TaskMind" aria-label="Synced with TaskMind" className="text-xs text-brand-600">⇄</span> : null}
+        {blockers.length ? <Badge title={`Blocked by ${blockers.map((id) => itemTitle(data, id)).join(", ")}`} className="bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-200">⛔ blocked</Badge> : null}
+        {tm?.state === "unlinked"
+          ? <span title="No longer linked to TaskMind (removed there). Kept here." className="text-xs muted">⇄̸ Unlinked</span>
+          : t.source_type === "taskmind" || tm ? <span title="Synced with TaskMind" aria-label="Synced with TaskMind" className="text-xs text-brand-600">⇄</span> : null}
         {t.story_points != null ? <Badge title="Story points">{t.story_points}</Badge> : null}
         {showSpace ? <span className="hidden max-w-28 truncate text-xs muted sm:inline">{spaceName(data, t.space_id)}</span> : null}
         {t.due_at ? (
@@ -57,11 +76,11 @@ const Grip = (p: Record<string, unknown>) => (
 );
 
 /** A row that can be dragged onto a space, sprint, Focus or a board column. */
-export function DraggableTaskRow({ t, showSpace, extra }: { t: Task; showSpace?: boolean; extra?: ReactNode }) {
+export function DraggableTaskRow({ t, showSpace, extra, compact }: { t: Task; showSpace?: boolean; extra?: ReactNode; compact?: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `task:${t.id}`, data: { type: "task", task: t } });
   return (
     <div ref={setNodeRef} className={cx(isDragging && "opacity-40")}>
-      <TaskLine t={t} showSpace={showSpace} extra={extra} handle={<Grip {...attributes} {...listeners} />} />
+      <TaskLine t={t} showSpace={showSpace} extra={extra} compact={compact} handle={<Grip {...attributes} {...listeners} />} />
     </div>
   );
 }

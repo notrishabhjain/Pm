@@ -47,6 +47,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
       if (cancelled) return;
       if (error) setBootError(error.message);
       setReady(true);
+      // routines whose date has come create their checklists now, not only on the hourly job (FR-PLN-5)
+      if (!error) void supabase.rpc("pm_run_my_routines");
     });
     return () => { cancelled = true; };
   }, [session, router]);

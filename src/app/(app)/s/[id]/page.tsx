@@ -11,6 +11,7 @@ import { Notes } from "@/components/Notes";
 import { Board } from "@/components/space/Board";
 import { Backlog, Sprints } from "@/components/space/Sprints";
 import { Timeline } from "@/components/space/Timeline";
+import { Matrix } from "@/components/space/Matrix";
 import { Decisions, Raid, Updates } from "@/components/space/Records";
 import { Metrics, Overview, SpacePeople, SpaceSettings } from "@/components/space/Insights";
 import { useUi } from "@/components/shell/ui-state";
@@ -48,7 +49,8 @@ function Space() {
       {tab === "backlog" ? <Backlog space={space} /> : null}
       {tab === "sprints" ? <Sprints space={space} /> : null}
       {tab === "timeline" ? <Timeline space={space} /> : null}
-      {tab === "tasks" ? <TaskList tasks={data.tasks.filter((t) => t.space_id === space.id)} filters={filters} onFilters={setFilters} showSpace={false} hideSpaceFilter /> : null}
+      {tab === "tasks" ? <TaskList tasks={data.tasks.filter((t) => t.space_id === space.id)} filters={filters} onFilters={setFilters} showSpace={false} hideSpaceFilter spaceId={space.id} /> : null}
+      {tab === "matrix" ? <Matrix space={space} /> : null}
       {tab === "deliverables" ? <Deliverables spaceId={space.id} /> : null}
       {tab === "commitments" ? <Commitments spaceId={space.id} /> : null}
       {tab === "raid" ? <Raid space={space} /> : null}
