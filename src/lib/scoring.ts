@@ -19,6 +19,24 @@ export const WEIGHTS = {
   stale: -15,
 };
 
+/**
+ * FR-PRI-4: editable weights. Each signal's points are multiplied by its
+ * weight (0 turns a signal off, 2 doubles it). Missing keys mean 1.
+ */
+export const WEIGHT_KEYS = [
+  { key: "overdue", label: "Overdue" },
+  { key: "due_today", label: "Due today" },
+  { key: "due_soon", label: "Due in 3 days" },
+  { key: "priority", label: "Priority" },
+  { key: "top_project", label: "Top-3 project" },
+  { key: "blocks", label: "Blocks other work" },
+  { key: "slipped", label: "Slipped promises" },
+  { key: "key_person", label: "Key person" },
+  { key: "stale", label: "Untouched (lowers score)" },
+] as const;
+export type WeightKey = (typeof WEIGHT_KEYS)[number]["key"];
+export type Weights = Partial<Record<string, number>>;
+
 export interface Signal {
   key: string;
   label: string;
@@ -43,6 +61,8 @@ export interface ScoreContext {
   openIds: Set<string>;
   /** commitments linked to tasks, for slip counts */
   commitments?: Pick<Commitment, "id" | "slip_count" | "deleted_at">[];
+  /** FR-PRI-4 multipliers per signal key */
+  weights?: Weights | null;
 }
 
 function topProjectIds(spaces: ScoreContext["spaces"]): Set<string> {
@@ -69,7 +89,18 @@ function dueSignals(dueIso: string | null, today: string, tz: string): Signal[] 
   return [];
 }
 
-function finish<T>(item: T, kind: "task" | "commitment", signals: Signal[]): Scored<T> {
+function weigh(signals: Signal[], weights?: Weights | null): Signal[] {
+  if (!weights) return signals;
+  return signals
+    .map((x) => {
+      const w = weights[x.key];
+      return typeof w === "number" && Number.isFinite(w) ? { ...x, points: Math.round(x.points * Math.max(0, w)) } : x;
+    })
+    .filter((x) => x.points !== 0);
+}
+
+function finish<T>(item: T, kind: "task" | "commitment", raw: Signal[], weights?: Weights | null): Scored<T> {
+  const signals = weigh(raw, weights);
   const score = signals.reduce((s, x) => s + x.points, 0);
   const top = signals.filter((s) => s.points > 0).sort((a, b) => b.points - a.points).slice(0, 2);
   const reason = top.length ? top.map((s) => s.label).join(", ") : signals.find((s) => s.points < 0)?.label ?? "";
@@ -98,7 +129,7 @@ export function scoreTask(t: Task, ctx: ScoreContext, top = topProjectIds(ctx.sp
   if (!t.due_at && daysBetween(toZoned(t.last_touched_at, tz).date, today) >= 21) {
     s.push({ key: "stale", label: "untouched 3 weeks", points: WEIGHTS.stale });
   }
-  return finish(t, "task", s);
+  return finish(t, "task", s, ctx.weights);
 }
 
 export function scoreCommitment(c: Commitment, ctx: ScoreContext, top = topProjectIds(ctx.spaces)): Scored<Commitment> {
@@ -112,7 +143,7 @@ export function scoreCommitment(c: Commitment, ctx: ScoreContext, top = topProje
   if (c.person_id && ctx.people.some((p) => p.id === c.person_id && p.importance === "key")) {
     s.push({ key: "key_person", label: "key person", points: WEIGHTS.keyPerson });
   }
-  return finish(c, "commitment", s);
+  return finish(c, "commitment", s, ctx.weights);
 }
 
 /** The five highest-scoring open items not already on Focus. */

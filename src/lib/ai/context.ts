@@ -36,6 +36,18 @@ export class Refs {
   known(): string[] {
     return [...this.byRef.keys()];
   }
+  /** Rebuild from a stored map (background suggestions, FR-AI-9). */
+  static from(map: Record<string, { entity: string; id: string }>): Refs {
+    const r = new Refs();
+    for (const [ref, v] of Object.entries(map ?? {})) {
+      if (!v?.id || !v.entity) continue;
+      r.byRef.set(ref, v);
+      r.byId.set(v.id, ref);
+      const m = /^([a-z]+)(\d+)$/.exec(ref);
+      if (m) r.n[m[1]] = Math.max(r.n[m[1]] ?? 0, Number(m[2]));
+    }
+    return r;
+  }
 }
 
 export interface Focus { entity: string; id: string }

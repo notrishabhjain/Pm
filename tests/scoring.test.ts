@@ -10,7 +10,7 @@ const task = (o: Partial<Task>): Task => ({
   sprint_id: null, deliverable_id: null, phase_id: null, assignee_person_id: null, waiting_person_id: null, waiting_reason: null, chase_on: null,
   recurrence_rule: null, recurrence_spawned_id: null, tags: [], area: null, planned_for: null, focus_on: null, focus_rank: null, source_type: "pm",
   source_label: null, evidence: null, tm_recurrence: null, tm_matter_id: null, started_at: null, done_at: null, last_touched_at: "2026-12-14T00:00:00Z",
-  reschedule_count: 0, ...o,
+  reschedule_count: 0, custom: {}, block_start: null, block_min: null, routine_id: null, ...o,
 });
 const ctx: ScoreContext = {
   now, tz: "Asia/Kolkata",
@@ -59,5 +59,17 @@ describe("Today scoring (SRS Scoring rules)", () => {
     expect(out.map((x) => x.item.id)).not.toContain("t0");
     expect(out.map((x) => x.item.id)).not.toContain("done");
     expect(out[0].item.id).toBe("t1");
+  });
+});
+
+describe("editable weights (FR-PRI-4)", () => {
+  it("multiplies, turns off and re-ranks", () => {
+    const overdue = task({ id: "o", due_at: "2026-12-13T10:00:00Z", priority: "P3" });
+    const urgent = task({ id: "p", priority: "P0" });
+    const plain = suggest([overdue, urgent], [], ctx, new Set());
+    expect(plain[0].item.id).toBe("o");
+    const reweighed = suggest([overdue, urgent], [], { ...ctx, weights: { overdue: 0, priority: 2 } }, new Set());
+    expect(reweighed.map((x) => x.item.id)).toEqual(["p"]);
+    expect(reweighed[0].score).toBe(60);
   });
 });
