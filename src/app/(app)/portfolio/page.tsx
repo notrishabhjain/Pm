@@ -1,0 +1,118 @@
+"use client";
+
+import { Suspense, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useDndMonitor } from "@dnd-kit/core";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { useStore } from "@/lib/data/store";
+import { isOpenTask, isTaskOverdue, tzOf } from "@/lib/data/select";
+import { suggestHealth } from "@/lib/health";
+import { METHODOLOGY_LABEL } from "@/lib/methodology";
+import { NewProject } from "@/components/NewSpace";
+import { compareRank, rankBetween } from "@/lib/rank";
+import { formatDate, toZoned } from "@/lib/dates";
+import type { Health, Space } from "@/lib/types";
+import { useUi } from "@/components/shell/ui-state";
+import { Button, Check, cx, Empty, HealthDot, PageHeader, Select } from "@/components/ui";
+
+const STATUS_LABEL: Record<Space["status"], string> = { idea: "Idea", planned: "Planned", active: "Active", on_hold: "On hold", done: "Done", cancelled: "Cancelled" };
+
+/** Portfolio (FR-PRJ-1..6): every project on one page, ranked by drag. */
+export default function PortfolioPage() {
+  return <Suspense><Portfolio /></Suspense>;
+}
+
+function Portfolio() {
+  const { data, apply } = useStore();
+  const { openAi } = useUi();
+  const params = useSearchParams();
+  const router = useRouter();
+  const [showAll, setShowAll] = useState(false);
+  const [creating, setCreating] = useState(false);
+  useEffect(() => { if (params.get("new")) setCreating(true); }, [params]);
+
+  const projects = data.spaces.filter((s) => s.kind === "project" && (showAll || (!s.archived_at && !["done", "cancelled"].includes(s.status)))).sort(compareRank);
+
+  useDndMonitor({
+    onDragEnd(e) {
+      if (e.active.data.current?.type !== "project" || e.over?.data.current?.type !== "project") return;
+      const from = projects.findIndex((p) => `proj:${p.id}` === e.active.id);
+      const to = projects.findIndex((p) => `proj:${p.id}` === e.over!.id);
+      if (from < 0 || to < 0 || from === to) return;
+      const rest = projects.filter((_, i) => i !== from);
+      const rank = rankBetween(rest[to - 1]?.rank ?? null, rest[to]?.rank ?? null);
+      void apply([{ op: "update", entity: "space", id: projects[from].id, fields: { rank } }], { label: "Reordered" });
+    },
+  });
+
+  return (
+    <div>
+      <PageHeader title="Portfolio" sub="Drag to rank. The top three active projects count most in Today's suggestions."
+        actions={<>
+          <Check label="Show done and archived" checked={showAll} onChange={setShowAll} />
+          <Button onClick={() => openAi({ action: "portfolio_attention" })}>✨ What needs attention?</Button>
+          <Button tone="primary" onClick={() => setCreating(true)}>New project</Button>
+        </>} />
+      {projects.length ? (
+        <div className="panel overflow-x-auto">
+          <table className="w-full min-w-[760px] text-sm">
+            <thead>
+              <tr className="border-b line text-left text-xs muted">
+                <th className="w-6" /><th className="py-2">Project</th><th>Status</th><th>Health</th><th>Suggested</th><th>Open</th><th>Overdue</th><th>Next deliverable</th><th>Target</th>
+              </tr>
+            </thead>
+            <SortableContext items={projects.map((p) => `proj:${p.id}`)} strategy={verticalListSortingStrategy}>
+              <tbody>{projects.map((p, i) => <ProjectRow key={p.id} s={p} index={i} />)}</tbody>
+            </SortableContext>
+          </table>
+        </div>
+      ) : <Empty>No projects yet. Make one to get a board, backlog, deliverables and more.</Empty>}
+      {creating ? <NewProject onClose={() => { setCreating(false); if (params.get("new")) router.replace("/portfolio"); }} /> : null}
+    </div>
+  );
+}
+
+function ProjectRow({ s, index }: { s: Space; index: number }) {
+  const { data, apply } = useStore();
+  const tz = tzOf(data);
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: `proj:${s.id}`, data: { type: "project" } });
+  const tasks = data.tasks.filter((t) => t.space_id === s.id && isOpenTask(t));
+  const overdue = tasks.filter((t) => isTaskOverdue(t, tz)).length;
+  const dels = data.deliverables.filter((d) => d.space_id === s.id);
+  const next = dels.filter((d) => d.due_at && !["delivered", "accepted", "dropped"].includes(d.status)).sort((a, b) => (a.due_at! < b.due_at! ? -1 : 1))[0];
+  const sug = useMemo(() => suggestHealth({ deliverables: dels, risks: data.raid.filter((r) => r.space_id === s.id), commitments: data.commitments.filter((c) => c.space_id === s.id) }, tz),
+    [dels, data.raid, data.commitments, s.id, tz]);
+  return (
+    <tr ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cx("border-b line", isDragging && "opacity-40")}>
+      <td className="pl-2"><button type="button" aria-label={`Drag to rank ${s.name}`} className="cursor-grab touch-none muted" {...attributes} {...listeners}>⋮⋮</button></td>
+      <td className="py-2">
+        <Link href={`/s/${s.id}`} className="font-medium hover:underline">{index + 1}. {s.name}</Link>
+        <div className="text-xs muted">{METHODOLOGY_LABEL[s.methodology]}{s.goal ? ` · ${s.goal}` : ""}</div>
+      </td>
+      <td>
+        <Select aria-label="Status" value={s.status} className="py-0.5 text-xs" onChange={(e) => apply([{ op: "update", entity: "space", id: s.id, fields: { status: e.target.value } }])}>
+          {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </Select>
+      </td>
+      <td>
+        <div className="flex items-center gap-1">
+          <HealthDot h={s.health} />
+          <Select aria-label="Health" value={s.health} className="py-0.5 text-xs" onChange={(e) => apply([{ op: "update", entity: "space", id: s.id, fields: { health: e.target.value } }])}>
+            {(["green", "amber", "red"] as Health[]).map((h) => <option key={h} value={h}>{h}</option>)}
+          </Select>
+        </div>
+      </td>
+      <td title={sug.reasons.join("\n") || "Nothing flagged"}>
+        <span className="inline-flex items-center gap-1 text-xs"><HealthDot h={sug.health} />{sug.health !== s.health ? <span className="text-amber-700">differs</span> : <span className="muted">same</span>}</span>
+        {sug.reasons[0] ? <div className="max-w-48 truncate text-[11px] muted">{sug.reasons[0]}</div> : null}
+      </td>
+      <td>{tasks.length}</td>
+      <td className={overdue ? "font-medium text-red-600" : ""}>{overdue}</td>
+      <td className="max-w-48 truncate text-xs">{next ? `${next.name} · ${formatDate(toZoned(next.due_at!, tz).date)}` : "—"}</td>
+      <td className="text-xs">{s.target_date ? formatDate(s.target_date) : "—"}</td>
+    </tr>
+  );
+}
+
