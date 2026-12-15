@@ -1,0 +1,36 @@
+"use client";
+
+import { useCallback } from "react";
+import { useStore } from "./store";
+import { statusFor, statusesOf } from "./select";
+import { rankBetween, compareRank } from "../rank";
+import type { Category, Task } from "../types";
+
+/** Common task changes, each one change set through the one door. */
+export function useTaskActions() {
+  const { data, apply } = useStore();
+
+  const update = useCallback((t: Pick<Task, "id">, fields: Record<string, unknown>, label?: string) =>
+    apply([{ op: "update", entity: "task", id: t.id, fields }], { label }), [apply]);
+
+  const setCategory = useCallback((t: Task, category: Category, label?: string) => {
+    const sid = statusFor(data, t.space_id, category);
+    return update(t, sid ? { status_id: sid } : { category }, label ?? (category === "done" ? `Done: ${t.title}` : undefined));
+  }, [data, update]);
+
+  const complete = useCallback((t: Task) => setCategory(t, t.category === "done" ? "todo" : "done"), [setCategory]);
+
+  const moveToSpace = useCallback((t: Task, spaceId: string | null) => {
+    if (t.space_id === spaceId) return Promise.resolve(null);
+    const st = spaceId ? statusesOf(data, spaceId) : [];
+    const same = st.find((s) => s.category === t.category) ?? st[0];
+    const last = data.tasks.filter((x) => x.space_id === spaceId && !x.deleted_at).sort(compareRank).at(-1);
+    const name = spaceId ? data.spaces.find((s) => s.id === spaceId)?.name : "Inbox";
+    return update(t, { space_id: spaceId, status_id: same?.id ?? null, sprint_id: null, rank: rankBetween(last?.rank, null) }, `Moved to ${name}`);
+  }, [data, update]);
+
+  const remove = useCallback((t: Pick<Task, "id" | "title">) =>
+    apply([{ op: "delete", entity: "task", id: t.id }], { label: `Moved to Trash: ${t.title}` }), [apply]);
+
+  return { update, setCategory, complete, moveToSpace, remove };
+}

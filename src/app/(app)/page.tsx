@@ -1,0 +1,201 @@
+"use client";
+
+import { useMemo } from "react";
+import Link from "next/link";
+import { useDndMonitor, useDroppable } from "@dnd-kit/core";
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { useStore } from "@/lib/data/store";
+import { isOpenTask, isTaskOverdue, tzOf, personName } from "@/lib/data/select";
+import { addDays, dueToIso, formatDue, todayIn, toZoned } from "@/lib/dates";
+import { rankBetween, ranksAfter } from "@/lib/rank";
+import { suggest } from "@/lib/scoring";
+import type { Commitment, Op, Task } from "@/lib/types";
+import { useUi } from "@/components/shell/ui-state";
+import { DraggableTaskRow, SortableTaskRow } from "@/components/task/TaskRow";
+import { Button, Card, cx, Empty, PageHeader, PriorityBadge, Spinner } from "@/components/ui";
+
+const byFocus = (a: Task, b: Task) => ((a.focus_rank ?? "") < (b.focus_rank ?? "") ? -1 : (a.focus_rank ?? "") > (b.focus_rank ?? "") ? 1 : 0);
+
+/** Today (FR-TOD-1..8): Focus, what is due, chases, and suggestions with reasons. */
+export default function TodayPage() {
+  const { data, apply, loading, toast } = useStore();
+  const { openAi } = useUi();
+  const tz = tzOf(data);
+  const today = todayIn(tz);
+  const now = new Date();
+  const focusSize = data.profile?.focus_size ?? 5;
+
+  const open = useMemo(() => data.tasks.filter((t) => isOpenTask(t) && t.item_type !== "epic"), [data.tasks]);
+  const focus = open.filter((t) => t.focus_on === today).sort(byFocus);
+  const focusIds = new Set(focus.map((t) => t.id));
+  const dueToday = open.filter((t) => !focusIds.has(t.id) && t.due_at && toZoned(t.due_at, tz).date === today && !isTaskOverdue(t, tz, now));
+  const overdue = open.filter((t) => !focusIds.has(t.id) && isTaskOverdue(t, tz, now)).sort((a, b) => (a.due_at! < b.due_at! ? -1 : 1));
+  const chases = open.filter((t) => t.category === "waiting" && t.chase_on && t.chase_on <= today);
+  const owedChases = data.commitments.filter((c) => c.direction === "owed" && ["open", "at_risk", "renegotiated"].includes(c.status) && ((c.chase_on && c.chase_on <= today) || (c.due_at && toZoned(c.due_at, tz).date <= today)));
+  const oweSoon = data.commitments.filter((c) => c.direction === "owe" && ["open", "at_risk", "renegotiated"].includes(c.status) && c.due_at && toZoned(c.due_at, tz).date <= addDays(today, 2));
+  const unfinishedFocus = data.tasks.filter((t) => isOpenTask(t) && t.focus_on && t.focus_on < today);
+
+  const suggestions = useMemo(() => suggest(open, data.commitments, {
+    tz, spaces: data.spaces, links: data.links, people: data.people, commitments: data.commitments,
+    openIds: new Set(open.map((t) => t.id)),
+  }, focusIds), [open, data.commitments, data.spaces, data.links, data.people, tz, focus.length]);
+
+  const addToFocus = async (t: Task, index = focus.length) => {
+    if (focus.length >= focusSize && !focusIds.has(t.id)) {
+      toast({ text: `Focus holds ${focusSize}. Finish or remove one first.` });
+      return null;
+    }
+    const list = focus.filter((x) => x.id !== t.id);
+    const rank = rankBetween(list[index - 1]?.focus_rank ?? null, list[index]?.focus_rank ?? null);
+    return apply([{ op: "update", entity: "task", id: t.id, fields: { focus_on: today, focus_rank: rank } }], { label: focusIds.has(t.id) ? "Reordered" : `On Focus: ${t.title}` });
+  };
+
+  // drag into Focus, or reorder within it (FR-DND-4)
+  useDndMonitor({
+    onDragEnd(e) {
+      const t = e.active.data.current?.task as Task | undefined;
+      const over = e.over;
+      if (!t || !over) return;
+      const inFocus = over.id === "focus" || over.data.current?.container === "focus";
+      if (!inFocus) return;
+      const overTask = over.data.current?.task as Task | undefined;
+      const list = focus.filter((x) => x.id !== t.id);
+      let idx = overTask ? list.findIndex((x) => x.id === overTask.id) : list.length;
+      if (idx < 0) idx = list.length;
+      if (overTask && focusIds.has(t.id)) {
+        const from = focus.findIndex((x) => x.id === t.id);
+        const to = focus.findIndex((x) => x.id === overTask.id);
+        if (from < to) idx += 1;
+      }
+      if (!focusIds.has(t.id) && focus.length >= focusSize) return;
+      void addToFocus(t, idx);
+    },
+  });
+
+  const { setNodeRef, isOver } = useDroppable({ id: "focus", data: { type: "focus" } });
+
+  const moveAll = (list: Task[], date: string, label: string) => {
+    const ops: Op[] = list.map((t) => {
+      const time = t.due_has_time && t.due_at ? toZoned(t.due_at, tz).time : null;
+      return { op: "update", entity: "task", id: t.id, fields: dueToIso(date, time, tz) };
+    });
+    return apply(ops, { label });
+  };
+
+  if (loading) return <Spinner />;
+
+  const hello = now.getHours() < 12 ? "Good morning" : now.getHours() < 17 ? "Good afternoon" : "Good evening";
+  const closeTime = data.profile?.closeout_time ?? "18:30";
+  const nowTime = toZoned(now, tz).time;
+
+  return (
+    <div>
+      <PageHeader title={`${hello}${data.profile?.display_name ? `, ${data.profile.display_name}` : ""}`}
+        sub={new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
+        actions={<>
+          <Button onClick={() => openAi({ action: "morning_brief" })}>✨ Morning brief</Button>
+          <Button tone="primary" onClick={() => openAi({ action: "plan_day" })}>✨ Plan my day</Button>
+        </>} />
+
+      {unfinishedFocus.length ? (
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm dark:border-amber-700 dark:bg-amber-950/30">
+          <span>{unfinishedFocus.length} item{unfinishedFocus.length === 1 ? "" : "s"} from an earlier Focus {unfinishedFocus.length === 1 ? "is" : "are"} not done.</span>
+          <Button size="sm" onClick={() => {
+            const take = unfinishedFocus.slice(0, Math.max(0, focusSize - focus.length));
+            const ranks = ranksAfter(focus.at(-1)?.focus_rank ?? null, take.length);
+            return apply(take.map((t, i) => ({ op: "update", entity: "task", id: t.id, fields: { focus_on: today, focus_rank: ranks[i] } })), { label: "Carried over" });
+          }}>Carry to today</Button>
+          <Button size="sm" tone="ghost" onClick={() => apply(unfinishedFocus.map((t) => ({ op: "update", entity: "task", id: t.id, fields: { focus_on: null, focus_rank: null } })), { label: "Cleared" })}>Clear</Button>
+        </div>
+      ) : null}
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="space-y-4 lg:col-span-2">
+          <Card title={`Focus (${focus.length}/${focusSize})`} actions={<span className="text-xs muted">Drag items here</span>}>
+            <div ref={setNodeRef} className={cx("min-h-16 rounded-lg", isOver && "ring-2 ring-brand-500")}>
+              <SortableContext items={focus.map((t) => `task:${t.id}`)} strategy={verticalListSortingStrategy}>
+                {focus.map((t) => (
+                  <SortableTaskRow key={t.id} t={t} container="focus" extra={
+                    <button type="button" aria-label="Remove from Focus" className="text-xs muted opacity-0 group-hover:opacity-100"
+                      onClick={() => apply([{ op: "update", entity: "task", id: t.id, fields: { focus_on: null, focus_rank: null } }], { label: "Off Focus" })}>✕</button>
+                  } />
+                ))}
+              </SortableContext>
+              {!focus.length ? <Empty>Pick up to {focusSize} things that matter most today. Drag from below, or use the suggestions.</Empty> : null}
+              {focus.length >= focusSize ? <p className="mt-2 text-xs muted">Focus is full. Finish or remove one to add another.</p> : null}
+            </div>
+          </Card>
+
+          {overdue.length ? (
+            <Card title={<span className="text-red-600">Overdue ({overdue.length})</span>} actions={<>
+              <Button size="sm" onClick={() => moveAll(overdue, today, "Moved to today")}>All to today</Button>
+              <Button size="sm" onClick={() => moveAll(overdue, addDays(today, 1), "Moved to tomorrow")}>All to tomorrow</Button>
+            </>}>
+              {overdue.map((t) => <DraggableTaskRow key={t.id} t={t} />)}
+            </Card>
+          ) : null}
+
+          <Card title={`Due today (${dueToday.length})`}>
+            {dueToday.length ? dueToday.map((t) => <DraggableTaskRow key={t.id} t={t} />) : <Empty>Nothing else is due today.</Empty>}
+          </Card>
+
+          {chases.length || owedChases.length ? (
+            <Card title={`Chase today (${chases.length + owedChases.length})`}>
+              {chases.map((t) => <DraggableTaskRow key={t.id} t={t} extra={<span className="text-xs muted">{personName(data, t.waiting_person_id)}</span>} />)}
+              {owedChases.map((c) => <CommitmentLine key={c.id} c={c} tz={tz} />)}
+            </Card>
+          ) : null}
+        </div>
+
+        <div className="space-y-4">
+          <Card title="Suggested" actions={<span className="text-xs muted">with reasons</span>}>
+            {suggestions.length ? (
+              <ul className="space-y-1">
+                {suggestions.map((s) => (
+                  <li key={s.item.id} className="flex items-start gap-2 rounded-lg px-1 py-1">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm">{s.kind === "task" ? (s.item as Task).title : `I owe: ${(s.item as Commitment).what}`}</div>
+                      <div className="text-xs muted">{s.reason}</div>
+                    </div>
+                    {s.kind === "task" ? (
+                      <Button size="sm" disabled={focus.length >= focusSize} onClick={() => addToFocus(s.item as Task)} aria-label="Add to Focus">＋</Button>
+                    ) : <Link href="/commitments" className="text-xs text-brand-600">Open</Link>}
+                  </li>
+                ))}
+              </ul>
+            ) : <Empty>No suggestions: nothing pressing.</Empty>}
+          </Card>
+
+          {oweSoon.length ? (
+            <Card title="Promises due soon">
+              {oweSoon.map((c) => <CommitmentLine key={c.id} c={c} tz={tz} />)}
+            </Card>
+          ) : null}
+
+          {nowTime >= closeTime ? (
+            <Card title="Close out the day">
+              <p className="mb-2 text-sm muted">{focus.filter((t) => t.category !== "done").length} Focus item(s) still open.</p>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => moveAll(focus.filter((t) => t.due_at && toZoned(t.due_at, tz).date <= today), addDays(today, 1), "Due dates moved to tomorrow")}>Move due ones to tomorrow</Button>
+                <Button size="sm" onClick={() => apply(focus.map((t) => ({ op: "update", entity: "task", id: t.id, fields: { focus_on: addDays(today, 1) } })), { label: "Focus set for tomorrow" })}>Keep Focus for tomorrow</Button>
+              </div>
+            </Card>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CommitmentLine({ c, tz }: { c: Commitment; tz: string }) {
+  const { data } = useStore();
+  return (
+    <Link href={`/commitments?id=${c.id}`} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-black/5">
+      <span className="text-xs">{c.direction === "owe" ? "I owe" : "Owed"}</span>
+      <span className="min-w-0 flex-1 truncate">{c.what}</span>
+      <span className="text-xs muted">{personName(data, c.person_id)}</span>
+      {c.due_at ? <span className="text-xs muted">{formatDue(c.due_at, false, tz)}</span> : null}
+      <PriorityBadge p={c.priority} />
+    </Link>
+  );
+}

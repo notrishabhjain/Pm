@@ -1,0 +1,76 @@
+import type { Category, Methodology } from "./types";
+
+/** Default workflows, vocabulary and tabs per methodology (FR-MTH-1). Mirrors pm_default_statuses(). */
+export const DEFAULT_WORKFLOWS: Record<Methodology, { name: string; category: Category; wip?: number }[]> = {
+  scrum: [
+    { name: "To do", category: "todo" }, { name: "In progress", category: "doing" }, { name: "In review", category: "doing" },
+    { name: "Blocked", category: "waiting" }, { name: "Waiting", category: "waiting" }, { name: "Done", category: "done" }, { name: "Dropped", category: "dropped" },
+  ],
+  kanban: [
+    { name: "To do", category: "todo" }, { name: "In progress", category: "doing", wip: 3 }, { name: "Blocked", category: "waiting" },
+    { name: "Waiting", category: "waiting" }, { name: "Done", category: "done" }, { name: "Dropped", category: "dropped" },
+  ],
+  scrumban: [
+    { name: "Backlog", category: "todo" }, { name: "Ready", category: "todo", wip: 5 }, { name: "In progress", category: "doing", wip: 3 },
+    { name: "Review", category: "doing", wip: 2 }, { name: "Blocked", category: "waiting" }, { name: "Done", category: "done" }, { name: "Dropped", category: "dropped" },
+  ],
+  waterfall: [
+    { name: "Not started", category: "todo" }, { name: "In progress", category: "doing" }, { name: "Blocked", category: "waiting" },
+    { name: "Waiting", category: "waiting" }, { name: "Done", category: "done" }, { name: "Dropped", category: "dropped" },
+  ],
+  custom: [
+    { name: "To do", category: "todo" }, { name: "In progress", category: "doing" }, { name: "Blocked", category: "waiting" },
+    { name: "Waiting", category: "waiting" }, { name: "Done", category: "done" }, { name: "Dropped", category: "dropped" },
+  ],
+};
+
+export const METHODOLOGY_LABEL: Record<Methodology, string> = {
+  scrum: "Scrum", kanban: "Kanban", scrumban: "Scrumban", waterfall: "Waterfall (phased)", custom: "Custom",
+};
+
+export const METHODOLOGY_HELP: Record<Methodology, string> = {
+  scrum: "Time-boxed sprints with a goal and capacity, a ranked backlog, story points and velocity.",
+  kanban: "Continuous flow on a board with WIP limits per column; measures cycle time and throughput.",
+  scrumban: "A Kanban board with WIP limits plus light planning cadences; sprints optional.",
+  waterfall: "Phases with entry and exit gates, milestones and deliverables on a timeline.",
+  custom: "Your own statuses and tabs.",
+};
+
+export type ProjectTab =
+  | "overview" | "board" | "backlog" | "sprints" | "timeline" | "tasks" | "deliverables"
+  | "commitments" | "raid" | "decisions" | "updates" | "notes" | "people" | "metrics" | "settings";
+
+export const TAB_LABEL: Record<ProjectTab, string> = {
+  overview: "Overview", board: "Board", backlog: "Backlog", sprints: "Sprints", timeline: "Timeline", tasks: "Tasks",
+  deliverables: "Deliverables", commitments: "Commitments", raid: "RAID", decisions: "Decisions", updates: "Updates",
+  notes: "Notes", people: "People", metrics: "Metrics", settings: "Settings",
+};
+
+export function tabsFor(methodology: Methodology, kind: "project" | "personal"): ProjectTab[] {
+  if (kind === "personal") return ["overview", "board", "tasks", "commitments", "notes", "settings"];
+  const common: ProjectTab[] = ["tasks", "deliverables", "commitments", "raid", "decisions", "updates", "notes", "people", "metrics", "settings"];
+  switch (methodology) {
+    case "scrum": return ["overview", "board", "backlog", "sprints", ...common];
+    case "scrumban": return ["overview", "board", "backlog", "sprints", ...common];
+    case "kanban": return ["overview", "board", ...common];
+    case "waterfall": return ["overview", "timeline", "board", ...common];
+    default: return ["overview", "board", "backlog", ...common];
+  }
+}
+
+export function vocabulary(methodology: Methodology): { item: string; items: string; estimate: "points" | "hours" } {
+  switch (methodology) {
+    case "scrum":
+    case "scrumban":
+      return { item: "story", items: "stories", estimate: "points" };
+    case "waterfall":
+      return { item: "work package", items: "work packages", estimate: "hours" };
+    default:
+      return { item: "card", items: "cards", estimate: "hours" };
+  }
+}
+
+export const ITEM_TYPES = ["epic", "story", "task", "bug", "spike", "subtask"] as const;
+export const ITEM_TYPE_LABEL: Record<(typeof ITEM_TYPES)[number], string> = {
+  epic: "Epic", story: "Story", task: "Task", bug: "Bug", spike: "Spike", subtask: "Sub-task",
+};

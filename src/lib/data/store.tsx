@@ -1,0 +1,245 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "../supabase";
+import type {
+  Commitment, Decision, Deliverable, InboxItem, Link, Note, NotificationRow, Op, Person, Phase, Profile, ProjectPerson,
+  RaidItem, SavedView, Space, Sprint, StatusUpdate, Task, WorkflowStatus, Entity, ReportTemplate, TmLink, Review,
+} from "../types";
+import { ENTITY_TABLE } from "../types";
+
+/**
+ * All of one person's data, loaded once and kept fresh by Supabase Realtime.
+ * At personal scale (NFR-SCL-1: up to 50,000 tasks) this is a few MB and
+ * makes every screen instant; writes are optimistic (NFR-PERF-1).
+ */
+
+export interface Data {
+  profile: Profile | null;
+  spaces: Space[];
+  statuses: WorkflowStatus[];
+  tasks: Task[];
+  commitments: Commitment[];
+  deliverables: Deliverable[];
+  people: Person[];
+  projectPeople: ProjectPerson[];
+  sprints: Sprint[];
+  phases: Phase[];
+  raid: RaidItem[];
+  decisions: Decision[];
+  notes: Note[];
+  updates: StatusUpdate[];
+  inbox: InboxItem[];
+  links: Link[];
+  savedViews: SavedView[];
+  reportTemplates: ReportTemplate[];
+  notifications: NotificationRow[];
+  tmLinks: TmLink[];
+  reviews: Review[];
+}
+
+const TABLES: { key: keyof Data; table: string; soft: boolean }[] = [
+  { key: "spaces", table: "pm_space", soft: true },
+  { key: "statuses", table: "pm_workflow_status", soft: true },
+  { key: "tasks", table: "pm_task", soft: true },
+  { key: "commitments", table: "pm_commitment", soft: true },
+  { key: "deliverables", table: "pm_deliverable", soft: true },
+  { key: "people", table: "pm_person", soft: true },
+  { key: "projectPeople", table: "pm_project_person", soft: true },
+  { key: "sprints", table: "pm_sprint", soft: true },
+  { key: "phases", table: "pm_phase", soft: true },
+  { key: "raid", table: "pm_raid_item", soft: true },
+  { key: "decisions", table: "pm_decision", soft: true },
+  { key: "notes", table: "pm_note", soft: true },
+  { key: "updates", table: "pm_status_update", soft: true },
+  { key: "inbox", table: "pm_inbox_item", soft: true },
+  { key: "links", table: "pm_link", soft: true },
+  { key: "savedViews", table: "pm_saved_view", soft: true },
+  { key: "reportTemplates", table: "pm_report_template", soft: true },
+  { key: "tmLinks", table: "pm_tm_link", soft: false },
+  { key: "reviews", table: "pm_review", soft: true },
+];
+
+const ENTITY_KEY: Partial<Record<Entity, keyof Data>> = {
+  task: "tasks", space: "spaces", status: "statuses", person: "people", project_person: "projectPeople", sprint: "sprints",
+  phase: "phases", deliverable: "deliverables", commitment: "commitments", link: "links", raid: "raid", decision: "decisions",
+  note: "notes", update: "updates", inbox: "inbox", saved_view: "savedViews", report_template: "reportTemplates", review: "reviews",
+};
+
+/** PostgREST returns at most 1000 rows per request; page through. */
+export async function fetchAll<T>(table: string, build?: (q: any) => any): Promise<T[]> {
+  const out: T[] = [];
+  const page = 1000;
+  for (let from = 0; ; from += page) {
+    let q = supabase.from(table).select("*");
+    if (build) q = build(q);
+    const { data, error } = await q.range(from, from + page - 1);
+    if (error) throw new Error(`${table}: ${error.message}`);
+    out.push(...((data ?? []) as T[]));
+    if (!data || data.length < page) break;
+  }
+  return out;
+}
+
+async function loadAll(): Promise<Data> {
+  const [profile, notifications, ...rest] = await Promise.all([
+    supabase.from("pm_profile").select("*").maybeSingle().then((r) => (r.data ?? null) as Profile | null),
+    supabase.from("pm_notification").select("*").order("fire_at", { ascending: false }).limit(100).then((r) => (r.data ?? []) as NotificationRow[]),
+    ...TABLES.map((t) => fetchAll(t.table, (q) => (t.soft ? q.is("deleted_at", null) : q))),
+  ]);
+  const d: Record<string, unknown> = { profile, notifications };
+  TABLES.forEach((t, i) => (d[t.key] = rest[i]));
+  return d as unknown as Data;
+}
+
+const EMPTY: Data = {
+  profile: null, spaces: [], statuses: [], tasks: [], commitments: [], deliverables: [], people: [], projectPeople: [],
+  sprints: [], phases: [], raid: [], decisions: [], notes: [], updates: [], inbox: [], links: [], savedViews: [],
+  reportTemplates: [], notifications: [], tmLinks: [], reviews: [],
+};
+
+// ---------------------------------------------------------------------------
+// Toasts with undo
+// ---------------------------------------------------------------------------
+export interface Toast { id: number; text: string; undo?: () => void; tone?: "error" | "ok" }
+
+interface Ctx {
+  data: Data;
+  loading: boolean;
+  error: string | null;
+  reload: () => Promise<void>;
+  apply: (ops: Op[], opts?: ApplyOptions) => Promise<ApplyResult | null>;
+  undo: (changesetId: string) => Promise<void>;
+  toasts: Toast[];
+  toast: (t: Omit<Toast, "id">) => void;
+  dismiss: (id: number) => void;
+}
+
+export interface ApplyOptions { label?: string; actor?: "user" | "ai" | "import" | "rule"; source?: string; aiCall?: string | null; quiet?: boolean }
+export interface ApplyResult { changeset_id: string; results: { id: string; entity: string; changed: boolean }[] }
+
+const DataCtx = createContext<Ctx | null>(null);
+
+export function errorText(e: unknown): string {
+  const msg = (e as { message?: string })?.message ?? String(e);
+  const code = (e as { code?: string })?.code;
+  if (code === "PM409" || /changed elsewhere/.test(msg)) return "This changed elsewhere; the latest version is loaded. Try again.";
+  if (code === "PM401") return "Enter your password again to do this.";
+  return msg;
+}
+
+function optimistic(prev: Data, ops: Op[]): Data {
+  const next: Data = { ...prev };
+  const now = new Date().toISOString();
+  for (const op of ops) {
+    const key = ENTITY_KEY[op.entity];
+    if (!key) continue;
+    const list = [...((next[key] as unknown as { id: string }[]) ?? [])] as Record<string, unknown>[];
+    if (op.op === "create") {
+      list.push({ id: op.id, created_at: now, updated_at: now, deleted_at: null, row_version: 1, tags: [], attendee_ids: [], ...op.fields });
+    } else if (op.op === "update") {
+      const i = list.findIndex((r) => r.id === op.id);
+      if (i >= 0) {
+        const fields: Record<string, unknown> = { ...op.fields };
+        if (op.entity === "task" && typeof fields.status_id === "string") {
+          const st = prev.statuses.find((s) => s.id === fields.status_id);
+          if (st) fields.category = st.category;
+        }
+        list[i] = { ...list[i], ...Object.fromEntries(Object.entries(fields).filter(([k]) => !k.startsWith("_"))), updated_at: now };
+      }
+    } else if (op.op === "delete") {
+      const i = list.findIndex((r) => r.id === op.id);
+      if (i >= 0) list.splice(i, 1);
+    }
+    (next as unknown as Record<string, unknown>)[key] = list;
+  }
+  return next;
+}
+
+export function DataProvider({ children }: { children: ReactNode }) {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["all"], queryFn: loadAll, staleTime: 60_000 });
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const seq = useRef(0);
+
+  const toast = useCallback((t: Omit<Toast, "id">) => {
+    const id = ++seq.current;
+    setToasts((x) => [...x.slice(-3), { ...t, id }]);
+    setTimeout(() => setToasts((x) => x.filter((y) => y.id !== id)), t.undo ? 8000 : 4000);
+  }, []);
+  const dismiss = useCallback((id: number) => setToasts((x) => x.filter((y) => y.id !== id)), []);
+
+  const reload = useCallback(async () => {
+    await qc.invalidateQueries({ queryKey: ["all"] });
+  }, [qc]);
+
+  // Realtime: phone syncs, other tabs and devices (debounced refetch)
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const bump = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => qc.invalidateQueries({ queryKey: ["all"] }), 400);
+    };
+    const ch = supabase.channel("pm-all");
+    for (const t of [...TABLES.map((x) => x.table), "pm_notification", "pm_profile"]) {
+      ch.on("postgres_changes", { event: "*", schema: "public", table: t }, bump);
+    }
+    ch.subscribe();
+    return () => {
+      if (timer) clearTimeout(timer);
+      supabase.removeChannel(ch);
+    };
+  }, [qc]);
+
+  const undo = useCallback(async (changesetId: string) => {
+    const { error } = await supabase.rpc("pm_undo_changeset", { p_id: changesetId });
+    if (error) toast({ text: errorText(error), tone: "error" });
+    else toast({ text: "Undone", tone: "ok" });
+    await reload();
+  }, [reload, toast]);
+
+  const apply = useCallback(async (ops: Op[], opts: ApplyOptions = {}) => {
+    if (!ops.length) return null;
+    // ids are made here so the screen and later ops can refer to new rows at once
+    const withIds = ops.map((o) => (o.op === "create" && !o.id ? { ...o, id: crypto.randomUUID() } : o));
+    const prev = qc.getQueryData<Data>(["all"]);
+    if (prev) qc.setQueryData<Data>(["all"], optimistic(prev, withIds));
+    const { data, error } = await supabase.rpc("pm_apply_changeset", {
+      p_ops: withIds, p_actor: opts.actor ?? "user", p_source: opts.source ?? "app", p_label: opts.label ?? null, p_ai_call: opts.aiCall ?? null,
+    });
+    if (error) {
+      if (prev) qc.setQueryData(["all"], prev);
+      toast({ text: errorText(error), tone: "error" });
+      await reload();
+      return null;
+    }
+    const res = data as ApplyResult;
+    if (!opts.quiet) toast({ text: opts.label ?? "Saved", undo: () => undo(res.changeset_id) });
+    void qc.invalidateQueries({ queryKey: ["all"] });
+    return res;
+  }, [qc, toast, undo, reload]);
+
+  const value = useMemo<Ctx>(() => ({
+    data: q.data ?? EMPTY,
+    loading: q.isLoading,
+    error: q.error ? String((q.error as Error).message) : null,
+    reload, apply, undo, toasts, toast, dismiss,
+  }), [q.data, q.isLoading, q.error, reload, apply, undo, toasts, toast, dismiss]);
+
+  return <DataCtx.Provider value={value}>{children}</DataCtx.Provider>;
+}
+
+export function useStore(): Ctx {
+  const c = useContext(DataCtx);
+  if (!c) throw new Error("useStore outside DataProvider");
+  return c;
+}
+export const useData = () => useStore().data;
+
+export function QueryProvider({ children }: { children: ReactNode }) {
+  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: true, retry: 1 } } }));
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+export { ENTITY_TABLE };

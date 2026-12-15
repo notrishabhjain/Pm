@@ -1,0 +1,80 @@
+// Supabase Edge Function: reminders
+//
+// Sends web push and email for notifications pm_collect_reminders() created
+// (FR-NTF-1), honouring quiet hours and per-channel switches (FR-NTF-3).
+// Schedule it every minute from Supabase Cron ("Invoke Edge Function").
+// Rows are claimed with a lock so two runs never send the same reminder.
+//
+// Secrets (supabase secrets set ...):
+//   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:you@example.com)
+//   RESEND_API_KEY, REMINDER_FROM (optional, for email)
+import { createClient } from "npm:@supabase/supabase-js@2";
+import webpush from "npm:web-push@3";
+
+const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC_KEY");
+const VAPID_PRIVATE = Deno.env.get("VAPID_PRIVATE_KEY");
+const VAPID_SUBJECT = Deno.env.get("VAPID_SUBJECT") ?? "mailto:admin@example.com";
+const RESEND = Deno.env.get("RESEND_API_KEY");
+const FROM = Deno.env.get("REMINDER_FROM");
+if (VAPID_PUBLIC && VAPID_PRIVATE) webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE);
+
+function inQuietHours(q: { enabled?: boolean; start?: string; end?: string } | null, tz: string): boolean {
+  if (!q?.enabled || !q.start || !q.end) return false;
+  const now = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+  return q.start <= q.end ? now >= q.start && now < q.end : now >= q.start || now < q.end;
+}
+
+Deno.serve(async () => {
+  const started = new Date().toISOString();
+  await admin.rpc("pm_collect_reminders");
+  const { data: rows } = await admin
+    .from("pm_notification")
+    .select("id, owner, title, body, entity_type, entity_id")
+    .is("pushed_at", null)
+    .lte("fire_at", new Date().toISOString())
+    .gte("fire_at", new Date(Date.now() - 6 * 3600_000).toISOString())
+    .limit(200);
+  let sent = 0;
+  for (const n of rows ?? []) {
+    // claim: only one run gets past this update
+    const { data: claimed } = await admin.from("pm_notification").update({ pushed_at: new Date().toISOString() })
+      .eq("id", n.id).is("pushed_at", null).select("id");
+    if (!claimed?.length) continue;
+    const { data: p } = await admin.from("pm_profile").select("notify, quiet_hours, time_zone").eq("owner", n.owner).maybeSingle();
+    if (inQuietHours(p?.quiet_hours, p?.time_zone ?? "Asia/Kolkata")) {
+      // leave it for after quiet hours
+      await admin.from("pm_notification").update({ pushed_at: null }).eq("id", n.id);
+      continue;
+    }
+    const notify = p?.notify ?? { push: true, email: false };
+    if (notify.push && VAPID_PUBLIC && VAPID_PRIVATE) {
+      const { data: subs } = await admin.from("pm_push_subscription").select("id, endpoint, p256dh, auth").eq("owner", n.owner);
+      for (const s of subs ?? []) {
+        try {
+          await webpush.sendNotification(
+            { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+            JSON.stringify({ title: n.title, body: n.body ?? "", url: n.entity_type === "task" ? `/?task=${n.entity_id}` : "/" }),
+          );
+          sent++;
+        } catch (e) {
+          const code = (e as { statusCode?: number }).statusCode;
+          if (code === 404 || code === 410) await admin.from("pm_push_subscription").delete().eq("id", s.id);
+        }
+      }
+    }
+    if (notify.email && RESEND && FROM) {
+      const { data: u } = await admin.auth.admin.getUserById(n.owner);
+      if (u?.user?.email) {
+        await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ from: FROM, to: u.user.email, subject: n.title, text: n.body ?? n.title }),
+        });
+        await admin.from("pm_notification").update({ emailed_at: new Date().toISOString() }).eq("id", n.id);
+      }
+    }
+  }
+  await admin.from("pm_job_run").insert({ job: "reminders_send", started_at: started, ended_at: new Date().toISOString(), rows: sent });
+  return new Response(JSON.stringify({ sent }), { headers: { "Content-Type": "application/json" } });
+});
