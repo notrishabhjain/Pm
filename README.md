@@ -45,7 +45,7 @@ project and sign-in with **TaskMind** and keeps tasks in two-way sync with it.
 
 **Reports**
 - Choose any scope and period, and add an optional AI narrative.
-- Export to PDF, Markdown or CSV, or print.
+- Export to PDF, Word, Excel, Markdown or CSV, or print.
 - Save report templates.
 
 **AI everywhere, on your own key**
@@ -69,16 +69,16 @@ project and sign-in with **TaskMind** and keeps tasks in two-way sync with it.
 - Full history per item.
 - Saved views and a 30-day trash.
 - Reminders by web push and email, with quiet hours.
-- Two-step sign-in, dark mode, and JSON export.
+- Two-step sign-in, dark mode, and export of all your data and files.
 
 ## How it is built
 
 | Part | What |
 | --- | --- |
-| Web | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS 4, dnd-kit, Recharts, jsPDF |
+| Web | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS 4, dnd-kit, Recharts, jsPDF, docx, ExcelJS |
 | Data | Supabase Postgres with row-level security on every `pm_` table |
 | Writes | `pm_apply_changeset` only: one transaction per user action, with history and undo |
-| Server code | Edge Functions `ai` and `reminders`; `pg_cron` jobs |
+| Server code | Edge Functions `ai`, `ai-background`, `calendar` and `reminders`; `pg_cron` jobs |
 | Hosting | Vercel (web) + Supabase (data, auth, functions) |
 
 ```
@@ -102,33 +102,48 @@ Against the release plan in the requirements doc:
 - Commitments, deliverables, RAID and decisions.
 - AI on your own key, reports, reminders and the PWA.
 
-**Release 2: built so far.**
-- Two-step sign-in.
-- Share-to-Inbox from the phone.
-- Task links (blocks / relates).
-- Burndown and velocity.
-- Flow metrics: cycle time, throughput, CFD and WIP age.
-- Waterfall phases and gates on a timeline.
-- Suggested project health.
-- People's commitment record.
-- Meeting templates.
-- Saved report templates.
-- Editable AI prompts.
-
-**Release 2: still to do.**
-- TaskMind "maybe" items.
-- Space templates.
-- Dragging bars on the timeline.
-- Deliverable sign-off and version log.
-- Priority matrix and weekly plan.
-- Meeting prep view.
-- Assumptions on Today.
-- Calendar sync and routines.
-- DOCX/XLSX export, period comparison and personal metrics.
-- Scheduled briefs.
-- Custom fields.
-- Background AI.
-- Attachments.
+**Release 2: built.**
+- Planning:
+  - a weekly plan with outcomes per project and capacity against hours;
+  - a priority matrix per space;
+  - editable suggestion weights;
+  - routines;
+  - time blocks and free time beside Today.
+- Spaces:
+  - space templates and custom fields;
+  - a timeline for every project: drag to move or resize, drag to link, and
+    locked by passed phase gates.
+- Sprints:
+  - burnup, and velocity charts that open their rows;
+  - a planning view;
+  - a stand-up digest;
+  - sprint review notes;
+  - a retro board whose actions become tasks.
+- Work items:
+  - task dependencies with cycle checks and "unblocked" notices;
+  - deliverable sign-off, which tracks reviewers as promises owed to you;
+  - deliverable version logs;
+  - nudge drafts for promises owed to you;
+  - assumptions to confirm on Today.
+- Meetings:
+  - read-only calendar sync (ICS);
+  - meeting prep sheets;
+  - notes linked to events;
+  - prep and "what was agreed?" prompts.
+- Inbox: TaskMind "maybe" items to approve or reject, and background AI
+  suggestions to apply or dismiss.
+- Reports:
+  - Word and Excel export;
+  - period and sprint comparison;
+  - personal metrics over 4, 12 or 52 weeks;
+  - every number opens its rows.
+- Everything else:
+  - scheduled briefs;
+  - attachments on tasks, deliverables, notes, commitments, risks and
+    decisions;
+  - a zip export with your files;
+  - two-step sign-in, share-to-Inbox, flow metrics, phases and gates,
+    suggested health, and editable AI instructions with reset.
 
 **Release 3: not started.**
 - Integrations, public API, and Shape Up and OKR templates.
