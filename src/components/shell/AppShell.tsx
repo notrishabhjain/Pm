@@ -13,6 +13,8 @@ import { useStore } from "@/lib/data/store";
 import { useTaskActions } from "@/lib/data/actions";
 import { compareRank } from "@/lib/rank";
 import { useReviewCount } from "@/lib/data/maybes";
+import { usePhoneSync, useSyncNow } from "@/lib/data/phoneSync";
+import { ago, syncSummary } from "@/lib/syncText";
 import { domainOf, tzOf } from "@/lib/data/select";
 import { deviceZone, fmtClock, fmtStamp, setDisplayTz, zoneLabel, zoneShort } from "@/lib/dates";
 import { errorText } from "@/lib/data/store";
@@ -101,6 +103,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
             <Button tone="primary" onClick={() => openQuickAdd()} aria-label="Quick add">＋ <span className="hidden sm:inline">Add</span></Button>
             <Button tone="ghost" onClick={() => openAi({ action: "command" })} aria-label="Ask AI">✨</Button>
+            <PhoneSyncChip />
             <ZoneChip />
             <Bell />
           </header>
@@ -267,6 +270,35 @@ function BottomBar({ reviewCount, onMenu }: { reviewCount: number; onMenu: () =>
       {item("/tasks", "Tasks", "☑")}
       <button type="button" onClick={onMenu} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] muted"><span aria-hidden className="text-lg leading-none">☰</span>Menu</button>
     </nav>
+  );
+}
+
+/** The phone link at a glance. One click reconciles both sides, so nobody waits for a timer. */
+function PhoneSyncChip() {
+  const { toast } = useStore();
+  const status = usePhoneSync();
+  const sync = useSyncNow();
+  const s = status.data;
+  const [, tick] = useState(0);
+  useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 60_000); return () => clearInterval(i); }, []);
+  if (!s || (!s.connected && !s.paused)) return null;
+  const busy = sync.isPending;
+  const label = s.paused ? "Phone sync paused" : busy ? "Syncing…" : s.waiting ? `${s.waiting} waiting for phone` : "Phone in sync";
+  const run = () => {
+    if (s.paused) { window.location.assign("/settings?tab=sync"); return; }
+    sync.mutate(undefined, {
+      onSuccess: (r) => toast({ text: syncSummary(r), tone: "ok" }),
+      onError: (e) => toast({ text: errorText(e), tone: "error" }),
+    });
+  };
+  return (
+    <button type="button" onClick={run} disabled={busy} aria-label={`${label}. Last phone sync ${ago(s.last_phone_sync)}. Press to sync now.`}
+      title={`Last phone sync: ${ago(s.last_phone_sync)}. Press to sync now.`}
+      className={cx("inline-flex shrink-0 items-center gap-1.5 rounded-lg border line bg-[var(--panel)] px-2 py-1 text-xs font-medium", busy && "opacity-70")}>
+      <span aria-hidden className={cx(busy && "animate-spin")}>{s.paused ? "⏸" : "⟳"}</span>
+      <span className={cx(s.waiting && !s.paused ? "text-amber-700 dark:text-amber-300" : "")}>{label}</span>
+      <span className="hidden muted lg:inline">· {ago(s.last_phone_sync)}</span>
+    </button>
   );
 }
 

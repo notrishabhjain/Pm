@@ -18,7 +18,7 @@ PM Workspace is your personal project-management app. It keeps tasks, promises, 
 The phone and the TaskMind web page work on TaskMind's tables; PM works on its own, and database triggers copy changes between the two.
 
 - **One database.** Both apps use the same Supabase project. PM's tables all start with `pm_`; TaskMind's tables are unchanged.
-- **Two-way sync.** A task ticked off on the phone shows as done in PM, and a date changed in PM reaches the phone on its next sync. The later edit wins.
+- **Two-way sync.** A task ticked off on the phone shows as done in PM, and one ticked off in PM shows as completed on the phone, within seconds. The later edit wins.
 - **Web app you install.** PM runs in the browser and installs like an app on a laptop or phone. There is no store app.
 - **AI on your own key.** Every module has AI actions. They run only when you ask, with your Anthropic or OpenAI-compatible key, and never change anything until you apply the suggestion.
 - **Undo everything.** Every change, whether by you, AI, sync or the API, is recorded in its history and can be undone from the toast that follows it.
@@ -100,13 +100,14 @@ PM updates itself: when a change lands on `main`, Vercel rebuilds the site and *
 
 Connect the phone first, then map TaskMind into PM, then add your key and calendar. Sign in to PM with the same login the phone uses. The first sign-in creates your profile (set to India time, IST), default statuses, an Inbox, and a few starter areas under **Work** (Product & strategy, Team & people, Stakeholders) and **Personal** (Home, Money, Health, Family). Archive or rename any you do not want.
 
-### The phone (TaskMind 1.44 or later)
+### The phone (TaskMind 1.45 or later)
 
-1. On the phone, open the `tm2` repository on github.com, then **Releases**. Download `taskmind.apk` from the newest release (1.44.0 or later) and open it to install. Android asks once to allow installs from your browser.
+1. On the phone, open the `tm2` repository on github.com, then **Releases**. Download `taskmind.apk` from the newest release (1.45.0 or later) and open it to install. Android asks once to allow installs from your browser.
 2. Open **Settings → Web access**, paste the Project URL and the anon key, sign in, and tap **Connect**.
 3. Tap **Sync now**. The phone sends every task, then pulls browser edits and tasks queued by PM.
+4. Choose how often the phone checks on its own under **Also check every** (5, 10, 15, 30 minutes or 1 hour; 10 minutes is the default).
 
-The phone syncs when you open and leave the app, and hourly. With 1.44, a task created in PM is linked to its phone copy exactly, and refiling a task into a project mapped to a TaskMind matter moves it to that matter on the phone.
+You do not have to wait for that timer. The phone syncs the moment you change a task, and picks up changes made in PM within seconds while it has a connection. It works on mobile data as well as Wi-Fi. There is also a **Sync now** button at the top of the Tasks screen. If the phone is slow on mobile data, check that Android Data Saver is off for TaskMind (Settings → Network → Data Saver → Unrestricted data). With 1.44 and later, a task created in PM is linked to its phone copy exactly, and refiling a task into a project mapped to a TaskMind matter moves it to that matter on the phone.
 
 ### TaskMind sync in PM
 
@@ -117,10 +118,13 @@ Open **Settings → TaskMind sync**.
 3. Decide on TaskMind's "maybe" items under **To review → From TaskMind** when they appear.
 4. Use **Pause sync** if you ever need the two apps to stop talking.
 
+Press **Sync now** (here, or on the round chip at the top of every PM screen) whenever you want both sides reconciled at once. The chip reads **Phone in sync** or **N waiting for phone**, and shows when the phone last checked in. Pressing it compares every linked task, keeps the later edit, and queues any new PM task for the phone.
+
 Check it works:
 
-- Tick a task off on the phone, then open and leave TaskMind. It shows as done in PM within seconds.
-- Change a due date in PM. The phone takes it on its next sync.
+- Tick a task off on the phone. It shows as done in PM within seconds.
+- Tick a task off in PM. It shows as completed on the phone within seconds.
+- Change a due date in PM. The phone takes it within seconds, or press **Sync now**.
 - Add a task in PM to a synced project. It shows as waiting under **Settings → TaskMind sync** until the phone makes it, then it is linked.
 
 If both sides change the same task, the later edit wins and the lost value is kept in the task's history.
@@ -545,7 +549,7 @@ Most problems come from a missing SQL file, function, scheduled job or setting; 
 | A setup screen instead of sign-in | Vercel variables missing | Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` for all environments, then redeploy |
 | Password-reset email link fails | Redirect URL not allowed | Add `https://<pm-app>/reset` under Supabase **Authentication → URL Configuration** |
 | PM and the phone disagree on a task | Edit on both sides | The later edit wins; the task's history shows the lost value. Tap **Sync now** on the phone |
-| A task made in PM never reaches the phone | Phone has not synced, or sync paused | Open and leave TaskMind, or tap **Sync now**; check **Settings → TaskMind sync** is not paused |
+| A task made in PM never reaches the phone | Phone has not synced, or sync paused | Press **Sync now** (the chip at the top, or on the phone); check **Settings → TaskMind sync** is not paused |
 | A PM task stays "waiting to be linked" | Phone older than 1.44, or `schema_v7.sql` not run | Update the phone and run the file; older builds link by title |
 | No reminders, briefs or report drafts | `reminders` job not scheduled | Create the Cron job (every minute) with the service-role header |
 | No push on this device | Push off, quiet hours, or VAPID keys missing | Turn on **This device** in Notifications; set the VAPID secrets and Vercel variable; on iPhone use the installed app |

@@ -76,6 +76,9 @@ project and sign-in with **TaskMind** and keeps tasks in two-way sync with it.
 - Status and field changes flow both ways through database triggers, so sync
   keeps working with the app closed.
 - TaskMind areas and tags map to projects.
+- **Sync now** (header chip and Settings) reconciles both sides on demand, and
+  shows how many tasks are waiting for the phone.
+- Creating or completing a task on either side reaches the other within seconds.
 - A sync log lets you send a change again or unlink a task.
 
 **Everything else**

@@ -6,6 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AI_ACTIONS, AI_MODULES } from "@shared/ai";
 import { supabase } from "@/lib/supabase";
 import { errorText, useStore } from "@/lib/data/store";
+import { usePhoneSync, useSyncNow } from "@/lib/data/phoneSync";
+import { ago, syncSummary } from "@/lib/syncText";
 import { MAPPING_TABLE } from "@/lib/sync/mapping";
 import { WEIGHT_KEYS } from "@/lib/scoring";
 import { pushConfigured, pushSupported, subscribePush, unsubscribePush } from "@/lib/push";
@@ -358,6 +360,8 @@ function SyncTab() {
     setLog((l.data ?? []) as SyncLogRow[]);
   }, []);
   useEffect(() => { void load(); }, [load]);
+  const phone = usePhoneSync();
+  const syncNow = useSyncNow();
   const paused = data.profile?.tm_sync_paused ?? false;
   const linked = data.tmLinks.filter((l) => l.state === "linked").length;
   const pending = data.tmLinks.filter((l) => l.state === "pending").length;
@@ -372,6 +376,23 @@ function SyncTab() {
   };
   return (
     <div className="space-y-4">
+      <Card title="Sync now" actions={<span className="text-xs muted">Last phone sync: {ago(phone.data?.last_phone_sync ?? null)}</span>}>
+        <p className="mb-3 text-sm">
+          Changes made here reach the phone within seconds and changes on the phone reach PM the same way. If something looks out of step, press this: it compares every linked task, keeps the later edit, and queues anything new for the phone.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button tone="primary" disabled={syncNow.isPending || paused}
+            onClick={() => syncNow.mutate(undefined, {
+              onSuccess: (r) => { toast({ text: syncSummary(r), tone: "ok" }); void load(); },
+              onError: (e) => toast({ text: errorText(e), tone: "error" }),
+            })}>{syncNow.isPending ? "Syncing…" : "Sync now"}</Button>
+          {paused ? <span className="text-xs muted">Sync is paused. Resume it below first.</span> : null}
+          {phone.data?.waiting ? <span className="text-xs muted">{phone.data.waiting} waiting for the phone to pick up.</span> : null}
+        </div>
+        <p className="mt-3 text-xs muted">
+          The phone checks on its own every few minutes (you choose how often in TaskMind, under Settings → Web access) and instantly when something changes. It works on mobile data as well as Wi-Fi.
+        </p>
+      </Card>
       <Card title="Status" actions={<Badge className={paused ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}>{paused ? "paused" : "on"}</Badge>}>
         <p className="mb-3 text-sm">{linked} tasks linked · {pending} waiting for the phone to pick them up · {conflicts.length} unseen conflict{conflicts.length === 1 ? "" : "s"}.</p>
         <div className="flex flex-wrap gap-2">
@@ -379,7 +400,7 @@ function SyncTab() {
           <Button disabled={busy} onClick={() => rpc("pm_tm_backfill", {}, "Imported from TaskMind")}>Bring in all TaskMind tasks</Button>
         </div>
         <p className="mt-3 text-xs muted">
-          Status, title, notes, due date, reminder, priority and tags flow both ways. Tasks made on the phone arrive here; tasks made here reach the phone at its next sync.
+          Status, title, notes, due date, reminder, priority and tags flow both ways. Tasks made on the phone arrive here; tasks made here reach the phone within seconds.
           The phone needs the TaskMind update that keeps the web id of new tasks (schema v7, <code>web_origin_id</code>) to link them without a title match.
         </p>
       </Card>

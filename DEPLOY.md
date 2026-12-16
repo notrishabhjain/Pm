@@ -175,11 +175,14 @@ briefs and routines). You don't add those.
      that space in PM moves it to the matter on the phone.
    - Choose **Bring in all TaskMind tasks** once to backfill.
    - Use **Pause sync** if you ever need the two to stop talking.
+   - Press **Sync now** (or the chip at the top of any screen) to reconcile both
+     sides immediately.
 2. Check that it works:
    - Tick a task off on the phone, then open the app and leave it. Within a few
      seconds of the push, the task shows as done in PM.
-   - Change a due date in PM. The phone takes the change on its next sync (when
-     you open and leave the app, or hourly).
+   - Tick a task off in PM. It shows as completed on the phone within seconds.
+   - Change a due date in PM. The phone takes the change within seconds (or
+     press **Sync now**).
    - Add a task in PM to a synced space. It shows as waiting in **Settings →
      TaskMind sync** until the phone makes it, then it is linked exactly.
 3. **Settings → AI:** paste your Anthropic or OpenAI-compatible key. It goes

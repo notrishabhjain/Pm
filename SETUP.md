@@ -44,6 +44,11 @@ TaskMind's own tables changes shape. The sync file adds triggers on
 `public.tasks` only if that table exists, so if you ever set up TaskMind
 after PM Workspace, run `20261215000200_pm_taskmind_sync.sql` again.
 
+`20261218000900_pm_instant_sync.sql` adds the **Sync now** button and the status chip,
+and switches on Supabase Realtime for TaskMind's `tasks`, `web_new_tasks` and
+`review_items` tables. That is what lets the phone pick up PM changes in seconds
+instead of waiting for its timer. If TaskMind is set up later, run it again.
+
 The migrations turn on `pgcrypto`, `pg_trgm` and `pg_cron`. They also use
 Supabase Vault, which every Supabase project has.
 
@@ -198,7 +203,8 @@ from the installed app.
    daily cap, redaction, and which actions are on.
 2. **Settings → TaskMind sync:**
    - map each TaskMind area or tag to a project, or ignore it;
-   - choose **Bring in all TaskMind tasks** to backfill.
+   - choose **Bring in all TaskMind tasks** to backfill;
+   - press **Sync now** any time you want both sides reconciled at once.
 3. **Settings → Calendar:** paste the secret ICS address of your work
    calendar. Outlook gives you one under **Publish a calendar**; Google
    Calendar calls it **Secret address in iCal format**. Meetings then appear on
@@ -216,6 +222,11 @@ Sync works with any TaskMind build:
 - edits go both ways through `public.tasks`;
 - tasks created here go through `public.web_new_tasks`, as TaskMind's own web
   page does.
+
+TaskMind 1.45, with `schema_v8.sql`, makes PM changes reach the phone within
+seconds (the phone listens through Realtime) and lets you choose how often the
+phone checks on its own. Without schema v8 everything still works; the phone just
+relies on its timer (10 minutes by default) and on **Sync now**.
 
 TaskMind 1.44, with `schema_v7.sql`, adds two things:
 
