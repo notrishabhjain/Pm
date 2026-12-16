@@ -2,7 +2,7 @@ import { compareRank } from "../rank";
 import { todayIn, toZoned, DEFAULT_TZ } from "../dates";
 import type { Data } from "./store";
 import type { Category } from "../types";
-import type { Task, WorkflowStatus } from "../types";
+import type { Domain, Space, Task, WorkKind, WorkflowStatus } from "../types";
 
 export type { Category };
 
@@ -72,3 +72,8 @@ export function openItemTest(data: Data, finishedId?: string): (id: string) => b
 export function itemTitle(data: Data, id: string): string {
   return data.tasks.find((t) => t.id === id)?.title ?? data.deliverables.find((d) => d.id === id)?.name ?? "an item";
 }
+
+/** Work or Personal. Spaces made before the column existed: projects are work, areas personal. */
+export const domainOf = (s: Pick<Space, "kind"> & { domain?: Domain }): Domain => s.domain ?? (s.kind === "personal" ? "personal" : "work");
+/** The label on a task; tasks read before the column existed are plain tasks. */
+export const kindOf = (t: Pick<Task, "work_kind">): WorkKind => t.work_kind ?? "task";

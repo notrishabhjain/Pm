@@ -6,14 +6,15 @@ import { useDndMonitor, useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useStore } from "@/lib/data/store";
 import { isOpenTask, isTaskOverdue, tzOf, personName } from "@/lib/data/select";
-import { addDays, dueToIso, formatDate, formatDue, todayIn, toZoned } from "@/lib/dates";
+import { addDays, dueToIso, fmtClock, fmtLongDay, formatDate, formatDue, hourIn, todayIn, toZoned, zoneShort } from "@/lib/dates";
 import { rankBetween, ranksAfter } from "@/lib/rank";
 import { suggest } from "@/lib/scoring";
 import type { Commitment, Op, Task } from "@/lib/types";
 import { useUi } from "@/components/shell/ui-state";
 import { DraggableTaskRow, SortableTaskRow } from "@/components/task/TaskRow";
 import { DayAgenda } from "@/components/DayAgenda";
-import { Button, Card, cx, Empty, PageHeader, PriorityBadge, Spinner } from "@/components/ui";
+import { useMaybes } from "@/lib/data/maybes";
+import { Button, Card, Collapsible, cx, Empty, PageHeader, PriorityBadge, Spinner } from "@/components/ui";
 
 const byFocus = (a: Task, b: Task) => ((a.focus_rank ?? "") < (b.focus_rank ?? "") ? -1 : (a.focus_rank ?? "") > (b.focus_rank ?? "") ? 1 : 0);
 
@@ -21,6 +22,7 @@ const byFocus = (a: Task, b: Task) => ((a.focus_rank ?? "") < (b.focus_rank ?? "
 export default function TodayPage() {
   const { data, apply, loading, toast } = useStore();
   const { openAi } = useUi();
+  const maybes = useMaybes();
   const tz = tzOf(data);
   const today = todayIn(tz);
   const now = new Date();
@@ -87,14 +89,15 @@ export default function TodayPage() {
 
   if (loading) return <Spinner />;
 
-  const hello = now.getHours() < 12 ? "Good morning" : now.getHours() < 17 ? "Good afternoon" : "Good evening";
+  const hr = hourIn(tz, now);
+  const hello = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
   const closeTime = data.profile?.closeout_time ?? "18:30";
   const nowTime = toZoned(now, tz).time;
 
   return (
     <div>
       <PageHeader title={`${hello}${data.profile?.display_name ? `, ${data.profile.display_name}` : ""}`}
-        sub={new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
+        sub={`${fmtLongDay(now, tz)} · ${fmtClock(now, tz)} ${zoneShort(tz)}`}
         actions={<>
           <Button onClick={() => openAi({ action: "morning_brief" })}>✨ Morning brief</Button>
           <Button tone="primary" onClick={() => openAi({ action: "plan_day" })}>✨ Plan my day</Button>
@@ -112,9 +115,20 @@ export default function TodayPage() {
         </div>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
-          <Card title={`Focus (${focus.length}/${focusSize})`} actions={<span className="text-xs muted">Drag items here</span>}>
+      {(maybes.data?.length ?? 0) + data.inbox.filter((i) => !i.triaged_at).length > 0 ? (
+        <Link href="/inbox" className="mb-4 flex items-center gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm hover:bg-brand-100 dark:border-white/10 dark:bg-white/5">
+          <span aria-hidden className="text-lg">📥</span>
+          <span className="min-w-0 flex-1">
+            <strong>{(maybes.data?.length ?? 0) + data.inbox.filter((i) => !i.triaged_at).length} to review</strong>
+            <span className="muted"> · {maybes.data?.length ? `${maybes.data.length} from TaskMind` : "captured items"}. Decide when you have a minute; none of it is on today&apos;s list.</span>
+          </span>
+          <span aria-hidden className="muted">→</span>
+        </Link>
+      ) : null}
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className="min-w-0 space-y-5 lg:col-span-2">
+          <Card title={`Do now · ${focus.length}/${focusSize}`} actions={<span className="hidden text-xs muted sm:inline">Your top picks for today. Drag to reorder.</span>}>
             <div ref={setNodeRef} className={cx("min-h-16 rounded-lg", isOver && "ring-2 ring-brand-500")}>
               <SortableContext items={focus.map((t) => `task:${t.id}`)} strategy={verticalListSortingStrategy}>
                 {focus.map((t) => (
@@ -124,37 +138,93 @@ export default function TodayPage() {
                   } />
                 ))}
               </SortableContext>
-              {!focus.length ? <Empty>Pick up to {focusSize} things that matter most today. Drag from below, or use the suggestions.</Empty> : null}
-              {focus.length >= focusSize ? <p className="mt-2 text-xs muted">Focus is full. Finish or remove one to add another.</p> : null}
+              {!focus.length ? <Empty>Pick up to {focusSize} things that matter most today. Add from the list below, or from Suggested.</Empty> : null}
+              {focus.length >= focusSize ? <p className="mt-2 text-xs muted">That is a full day. Finish or remove one to add another.</p> : null}
             </div>
           </Card>
 
-          {overdue.length ? (
-            <Card title={<span className="text-red-600">Overdue ({overdue.length})</span>} actions={<>
-              <Button size="sm" onClick={() => moveAll(overdue, today, "Moved to today")}>All to today</Button>
-              <Button size="sm" onClick={() => moveAll(overdue, addDays(today, 1), "Moved to tomorrow")}>All to tomorrow</Button>
-            </>}>
-              {overdue.map((t) => <DraggableTaskRow key={t.id} t={t} />)}
+          {overdue.length + dueToday.length + chases.length + owedChases.length > 0 ? (
+            <Card title={`Needs action · ${overdue.length + dueToday.length + chases.length + owedChases.length}`}>
+              <div className="space-y-4">
+                {overdue.length ? (
+                  <section aria-label="Overdue">
+                    <div className="mb-1 flex items-center justify-between">
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-red-600">Overdue · {overdue.length}</h3>
+                      <span className="flex gap-1.5">
+                        <Button size="sm" onClick={() => moveAll(overdue, today, "Moved to today")}>All to today</Button>
+                        <Button size="sm" onClick={() => moveAll(overdue, addDays(today, 1), "Moved to tomorrow")}>All to tomorrow</Button>
+                      </span>
+                    </div>
+                    {overdue.map((t) => <DraggableTaskRow key={t.id} t={t} />)}
+                  </section>
+                ) : null}
+                {dueToday.length ? (
+                  <section aria-label="Due today">
+                    <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide muted">Due today · {dueToday.length}</h3>
+                    {dueToday.map((t) => <DraggableTaskRow key={t.id} t={t} />)}
+                  </section>
+                ) : null}
+                {chases.length || owedChases.length ? (
+                  <section aria-label="Chase today">
+                    <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide muted">Chase today · {chases.length + owedChases.length}</h3>
+                    {chases.map((t) => <DraggableTaskRow key={t.id} t={t} extra={<span className="text-xs muted">{personName(data, t.waiting_person_id)}</span>} />)}
+                    {owedChases.map((c) => <CommitmentLine key={c.id} c={c} tz={tz} />)}
+                  </section>
+                ) : null}
+              </div>
             </Card>
-          ) : null}
+          ) : (
+            <Card><Empty>Nothing overdue or due today. Enjoy it, or pick something from Suggested.</Empty></Card>
+          )}
 
-          <Card title={`Due today (${dueToday.length})`}>
-            {dueToday.length ? dueToday.map((t) => <DraggableTaskRow key={t.id} t={t} />) : <Empty>Nothing else is due today.</Empty>}
-          </Card>
-
-          {chases.length || owedChases.length ? (
-            <Card title={`Chase today (${chases.length + owedChases.length})`}>
-              {chases.map((t) => <DraggableTaskRow key={t.id} t={t} extra={<span className="text-xs muted">{personName(data, t.waiting_person_id)}</span>} />)}
-              {owedChases.map((c) => <CommitmentLine key={c.id} c={c} tz={tz} />)}
-            </Card>
+          {oweSoon.length || toValidate.length || nowTime >= closeTime ? (
+            <Collapsible title="Also worth a look" count={oweSoon.length + toValidate.length + (nowTime >= closeTime ? 1 : 0)} defaultOpen={nowTime >= closeTime}>
+              <div className="space-y-4">
+                {oweSoon.length ? (
+                  <section aria-label="Promises due soon">
+                    <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide muted">Promises due soon</h3>
+                    {oweSoon.map((c) => <CommitmentLine key={c.id} c={c} tz={tz} />)}
+                  </section>
+                ) : null}
+                {toValidate.length ? (
+                  <section aria-label="Check assumptions">
+                    <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide muted">Check assumptions</h3>
+                    <ul className="space-y-2">
+                      {toValidate.map((r) => (
+                        <li key={r.id} className="text-sm">
+                          <div className="truncate">{r.title}</div>
+                          <div className="flex items-center gap-1.5 text-xs muted">
+                            <span className="min-w-0 flex-1 truncate">{data.spaces.find((s) => s.id === r.space_id)?.name} · check by {formatDate(r.validate_by)}</span>
+                            <Button size="sm" onClick={() => apply([{ op: "update", entity: "raid", id: r.id, fields: { status: "validated" } }], { label: "Assumption confirmed" })}>Confirmed</Button>
+                            <Button size="sm" onClick={() => apply([{ op: "update", entity: "raid", id: r.id, fields: { status: "invalid" } }], { label: "Assumption marked wrong" })}>Wrong</Button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+                {nowTime >= closeTime ? (
+                  <section aria-label="Close out the day">
+                    <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide muted">Close out the day</h3>
+                    <p className="mb-2 text-sm muted">{focus.filter((t) => t.category !== "done").length} Focus item(s) still open.</p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" onClick={() => moveAll(focus.filter((t) => t.due_at && toZoned(t.due_at, tz).date <= today), addDays(today, 1), "Due dates moved to tomorrow")}>Move due ones to tomorrow</Button>
+                      <Button size="sm" onClick={() => apply(focus.map((t) => ({ op: "update", entity: "task", id: t.id, fields: { focus_on: addDays(today, 1) } })), { label: "Focus set for tomorrow" })}>Keep Focus for tomorrow</Button>
+                    </div>
+                  </section>
+                ) : null}
+              </div>
+            </Collapsible>
           ) : null}
         </div>
 
-        <div className="space-y-4">
-          <Card title="Suggested" actions={<span className="text-xs muted">with reasons</span>}>
+        <div className="min-w-0 space-y-5">
+          <DayAgenda day={today} focus={focus} />
+
+          <Card title="Suggested" actions={<span className="text-xs muted">and why</span>}>
             {suggestions.length ? (
-              <ul className="space-y-1">
-                {suggestions.map((s) => (
+              <ul className="space-y-1.5">
+                {suggestions.slice(0, 4).map((s) => (
                   <li key={s.item.id} className="flex items-start gap-2 rounded-lg px-1 py-1">
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm">{s.kind === "task" ? (s.item as Task).title : `I owe: ${(s.item as Commitment).what}`}</div>
@@ -166,44 +236,8 @@ export default function TodayPage() {
                   </li>
                 ))}
               </ul>
-            ) : <Empty>No suggestions: nothing pressing.</Empty>}
+            ) : <Empty>Nothing pressing.</Empty>}
           </Card>
-
-          <DayAgenda day={today} focus={focus} />
-
-          {toValidate.length ? (
-            <Card title={`Check assumptions (${toValidate.length})`}>
-              <ul className="space-y-2">
-                {toValidate.map((r) => (
-                  <li key={r.id} className="text-sm">
-                    <div className="truncate">{r.title}</div>
-                    <div className="flex items-center gap-1.5 text-xs muted">
-                      <span className="min-w-0 flex-1 truncate">{data.spaces.find((s) => s.id === r.space_id)?.name} · check by {formatDate(r.validate_by)}</span>
-                      <Button size="sm" onClick={() => apply([{ op: "update", entity: "raid", id: r.id, fields: { status: "validated" } }], { label: "Assumption confirmed" })}>Confirmed</Button>
-                      <Button size="sm" onClick={() => apply([{ op: "update", entity: "raid", id: r.id, fields: { status: "invalid" } }], { label: "Assumption marked wrong" })}>Wrong</Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-2 text-xs muted">A wrong assumption is a risk: add one on the project&apos;s RAID tab if it needs action.</p>
-            </Card>
-          ) : null}
-
-          {oweSoon.length ? (
-            <Card title="Promises due soon">
-              {oweSoon.map((c) => <CommitmentLine key={c.id} c={c} tz={tz} />)}
-            </Card>
-          ) : null}
-
-          {nowTime >= closeTime ? (
-            <Card title="Close out the day">
-              <p className="mb-2 text-sm muted">{focus.filter((t) => t.category !== "done").length} Focus item(s) still open.</p>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => moveAll(focus.filter((t) => t.due_at && toZoned(t.due_at, tz).date <= today), addDays(today, 1), "Due dates moved to tomorrow")}>Move due ones to tomorrow</Button>
-                <Button size="sm" onClick={() => apply(focus.map((t) => ({ op: "update", entity: "task", id: t.id, fields: { focus_on: addDays(today, 1) } })), { label: "Focus set for tomorrow" })}>Keep Focus for tomorrow</Button>
-              </div>
-            </Card>
-          ) : null}
         </div>
       </div>
     </div>

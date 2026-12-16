@@ -8,8 +8,9 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select pm_bootstrap();
 select pm_bootstrap();  -- twice is harmless
 do $$ begin
-  assert (select count(*) from pm_space where kind = 'personal') = 4, 'four personal spaces';
-  assert (select count(*) from pm_workflow_status) = 24, 'six statuses per personal space';
+  assert (select count(*) from pm_space where kind = 'personal' and domain = 'personal') = 4, 'four personal areas';
+  assert (select count(*) from pm_space where kind = 'personal' and domain = 'work') = 3, 'three work areas';
+  assert (select count(*) from pm_workflow_status) = 42, 'six statuses per starter area';
 end $$;
 
 \o /dev/null

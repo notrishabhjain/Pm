@@ -4,16 +4,16 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useStore } from "@/lib/data/store";
 import { useTaskActions } from "@/lib/data/actions";
-import { children as kidsOf, statusesOf, tzOf, linkedTo, openItemTest } from "@/lib/data/select";
+import { children as kidsOf, kindOf, statusesOf, tzOf, linkedTo, openItemTest } from "@/lib/data/select";
 import { wouldCycle } from "@/lib/deps";
 import { parseFieldInput } from "@/lib/customFields";
 import { Attachments } from "../Attachments";
 import { LinkPreviews } from "../LinkPreviews";
-import { dueToIso, formatDate, toZoned, fromZoned } from "@/lib/dates";
+import { dueToIso, formatDate, toZoned, fromZoned, fmtStamp } from "@/lib/dates";
 import { RULE_PRESETS, describeRule, isValidRule } from "@/lib/recurrence";
 import { rankBetween } from "@/lib/rank";
 import { ITEM_TYPES, ITEM_TYPE_LABEL } from "@/lib/methodology";
-import { CATEGORIES, CATEGORY_LABEL, PRIORITIES, type HistoryRow, type Task } from "@/lib/types";
+import { CATEGORIES, CATEGORY_LABEL, KIND_LABEL, KINDS, PRIORITIES, type HistoryRow, type Task, type WorkKind } from "@/lib/types";
 import { useUi } from "../shell/ui-state";
 import { Badge, Button, Drawer, Field, Input, Menu, Select, Textarea, InlineText } from "../ui";
 import { TaskLine } from "./TaskRow";
@@ -104,17 +104,27 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
             {PRIORITIES.map((p) => <option key={p} value={p}>{p} · {data.profile?.priority_labels?.[p] ?? ""}</option>)}
           </Select>
         </Field>
-        <Field label="Space">
+        <Field label="What it is" hint={t.kind_source === "user" ? "Set by you." : "Worked out from the words. Change it if it is wrong."}>
+          <Select className="w-full" value={t.kind_source === "user" ? kindOf(t) : "auto"} onChange={(e) => {
+            const v = e.target.value;
+            if (v === "auto") save({ kind_source: "auto" }, "Back to automatic");
+            else save({ work_kind: v, kind_source: "user" }, "Label changed");
+          }}>
+            <option value="auto">Automatic ({KIND_LABEL[kindOf(t)]})</option>
+            {KINDS.map((k: WorkKind) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+          </Select>
+        </Field>
+        <Field label="Project or area">
           <Select className="w-full" value={t.space_id ?? ""} onChange={(e) => {
             const sid = e.target.value || null;
             const st = sid ? statusesOf(data, sid) : [];
             save({ space_id: sid, status_id: (st.find((s) => s.category === t.category) ?? st[0])?.id ?? null, sprint_id: null, deliverable_id: null, phase_id: null }, "Moved");
           }}>
-            <option value="">Inbox (no space)</option>
+            <option value="">None (unfiled)</option>
             {data.spaces.filter((s) => !s.archived_at).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </Select>
         </Field>
-        <Field label="Type">
+        <Field label="Item type">
           <Select className="w-full" value={t.item_type} onChange={(e) => save({ item_type: e.target.value })}>
             {ITEM_TYPES.map((i) => <option key={i} value={i}>{ITEM_TYPE_LABEL[i]}</option>)}
           </Select>
@@ -426,7 +436,7 @@ export function History({ id }: { id: string }) {
         <ul className="mt-2 space-y-1 text-xs">
           {rows.map((r) => (
             <li key={r.id} className="flex gap-2">
-              <span className="w-28 shrink-0 muted">{new Date(r.at).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}</span>
+              <span className="w-28 shrink-0 muted">{fmtStamp(r.at)}</span>
               <span className="w-16 shrink-0 font-medium">{ACTOR[r.actor] ?? r.actor}</span>
               <span className="min-w-0 break-words">
                 {r.action === "conflict_lost" ? "Lost a same-time edit: " : r.action === "create" ? "Created" : r.action === "delete" ? "Deleted" : r.action === "restore" ? "Restored" : ""}

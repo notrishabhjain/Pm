@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtDay, fmtStamp } from "@/lib/dates";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -116,7 +117,7 @@ function DraftView({ draft }: { draft: ReportDraft }) {
     <div>
       <div className="no-print mb-3 flex flex-wrap items-center gap-2">
         {draft.reviewed_at
-          ? <Badge>Reviewed {new Date(draft.reviewed_at).toLocaleDateString()}</Badge>
+          ? <Badge>Reviewed {fmtDay(draft.reviewed_at)}</Badge>
           : <Button tone="primary" onClick={() => save({ reviewed_at: new Date().toISOString() })}>Mark reviewed</Button>}
         <Button onClick={async () => download(`${fileBase}.pdf`, await toPdf(report))}>PDF</Button>
         <Button onClick={async () => download(`${fileBase}.docx`, await toDocx(report))}>Word</Button>
@@ -127,7 +128,7 @@ function DraftView({ draft }: { draft: ReportDraft }) {
       </div>
       <p className="no-print mb-2 text-xs muted">
         Prepared {draft.as_of_day} for {period.from} to {period.to}. It shows your data as it is now; nothing has been sent.
-        {draft.built_at ? ` Snapshot kept ${new Date(draft.built_at).toLocaleString()}.` : ""}
+        {draft.built_at ? ` Snapshot kept ${fmtStamp(draft.built_at)}.` : ""}
         {tpl?.sections.includes("narrative") ? " Add a narrative in Build a report with this template." : ""}
       </p>
       <article className="panel p-6">

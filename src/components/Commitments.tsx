@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useStore } from "@/lib/data/store";
 import { personName, spaceName, tzOf } from "@/lib/data/select";
-import { dueToIso, formatDate, todayIn, toZoned } from "@/lib/dates";
+import { dueToIso, fmtDay, formatDate, todayIn, toZoned } from "@/lib/dates";
 import { PRIORITIES, type Commitment, type CommitmentChange, type CommitmentStatus } from "@/lib/types";
 import { useUi } from "./shell/ui-state";
 import { nudgeDraft, type NudgeTone } from "@/lib/templates";
@@ -150,7 +150,7 @@ function CommitmentDetail({ c }: { c: Commitment }) {
           <ul className="space-y-1 text-xs">
             {changes.map((x) => (
               <li key={x.id}>
-                {new Date(x.at).toLocaleDateString()}: {x.old_due ? formatDate(toZoned(x.old_due, tz).date) : "none"} → {x.new_due ? formatDate(toZoned(x.new_due, tz).date) : "none"}
+                {fmtDay(x.at)}: {x.old_due ? formatDate(toZoned(x.old_due, tz).date) : "none"} → {x.new_due ? formatDate(toZoned(x.new_due, tz).date) : "none"}
                 {x.reason ? ` — ${x.reason}` : ""}{x.requested_by ? ` (asked by ${x.requested_by})` : ""}
               </li>
             ))}
@@ -248,7 +248,7 @@ function Nudge({ c }: { c: Commitment }) {
         <Select aria-label="Tone" className="py-0.5 text-xs" value={tone} onChange={(e) => pick(e.target.value as NudgeTone)}>
           <option value="friendly">Friendly</option><option value="firm">Firm</option>
         </Select>
-        {c.nudged_at ? <span className="text-xs muted">Last nudged {new Date(c.nudged_at).toLocaleDateString()}</span> : null}
+        {c.nudged_at ? <span className="text-xs muted">Last nudged {fmtDay(c.nudged_at)}</span> : null}
       </div>
       <Textarea rows={3} aria-label="Nudge text" value={text} onChange={(e) => setText(e.target.value)} />
       <div className="mt-1 flex gap-2">
