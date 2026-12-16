@@ -49,6 +49,11 @@ and switches on Supabase Realtime for TaskMind's `tasks`, `web_new_tasks` and
 `review_items` tables. That is what lets the phone pick up PM changes in seconds
 instead of waiting for its timer. If TaskMind is set up later, run it again.
 
+`20261219001000_pm_details.sql` sharpens the type rules (more follow-up, promise and
+deliverable wording, in English and Hinglish), lets the AI record a type it set
+(`kind_source = 'ai'`) and stamps `ai_enriched_at` on tasks it has filled in.
+It re-labels only tasks whose type was never set by you or the AI.
+
 The migrations turn on `pgcrypto`, `pg_trgm` and `pg_cron`. They also use
 Supabase Vault, which every Supabase project has.
 
@@ -93,6 +98,10 @@ The same **Deploy to Supabase** run deploys all seven functions: `ai`,
 
 - **`ai`** is the only code that talks to an AI provider when you ask. It
   reads your key from Vault and needs no secrets of its own.
+  It caps each answer, asks for JSON, and times out per action, so a slow or
+  reasoning model fails with a readable message instead of hanging. After an
+  update that touches it, run **Deploy to Supabase** again so `ai` and
+  `ai-background` are redeployed.
 - **`reminders`** sends web push and email. It needs secrets only for the
   channels you want. It also removes attachment files 30 days after you
   delete them.

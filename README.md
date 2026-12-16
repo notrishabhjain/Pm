@@ -68,6 +68,11 @@ project and sign-in with **TaskMind** and keeps tasks in two-way sync with it.
 - Every request is shown before it is sent.
 - Every change the AI proposes is a checklist you accept item by item.
 - Accepted changes go into history with actor `ai` and can be undone.
+- **Fill in details** completes bare tasks (description, type, priority, area,
+  tags) on its own, blanks only, as one undoable AI change; switch it off in
+  Settings → AI.
+- Replies are capped and asked for as JSON, reasoning models are turned down
+  where the provider allows it, and each call reports how long it took.
 - Your key stays in Supabase Vault and is used only by the `ai` Edge Function.
 - **Settings → AI** has a primary and a backup key, a daily cap, redaction,
   per-action switches and prompt overrides, and a call log.

@@ -15,7 +15,7 @@
 // service-role key. Schedule it hourly from Supabase Cron (see SETUP.md).
 // Deploy: supabase functions deploy ai-background
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { actionById, buildMessages, checkReply, extractJson, prepareRequest, type ContextItem } from "../_shared/ai.ts";
+import { actionById, budgetFor, buildMessages, checkReply, extractJson, prepareRequest, type ContextItem } from "../_shared/ai.ts";
 import { callWithFallback, type Provider } from "../_shared/providers.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -61,7 +61,8 @@ async function run(p: Profile, actionId: string, title: string, items: ContextIt
     (blocked ?? []).map((s: { id: string }) => s.id), p.ai_redact ?? true);
   if (!prepared.items.length && !prepared.source) return "nothing";
   const m = buildMessages(action, prepared, setting?.prompt_override);
-  const { out, used, errors } = await callWithFallback(admin, owner, list, m.system, m.user);
+  const bud = budgetFor(action);
+  const { out, used, errors } = await callWithFallback(admin, owner, list, m.system, m.user, { maxTokens: bud.maxTokens, timeoutMs: bud.timeoutMs, json: true });
   const { data: logged } = await admin.from("pm_ai_call_log").insert({
     owner, feature: actionId, provider: used?.kind ?? list[0].kind, model: used?.model ?? list[0].model,
     text_sent: p.ai_log === false ? null : `${m.system}\n\n---\n\n${m.user}`, raw_reply: p.ai_log === false ? null : out?.text ?? null,

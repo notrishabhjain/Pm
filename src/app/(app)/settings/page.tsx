@@ -175,7 +175,12 @@ function AiTab() {
       let text = error.message;
       try { text = (await (error as { context?: Response }).context?.json())?.message ?? text; } catch { /* keep */ }
       setMsg(`Test failed: ${text}`);
-    } else setMsg(`Works: ${r.model} replied “${String(r.reply).slice(0, 40)}”.`);
+    } else {
+      const secs = typeof r.ms === "number" ? r.ms / 1000 : null;
+      // A one-word reply should be quick. Many seconds means a thinking model or a busy free tier: fine for an overnight job, tiring for a button.
+      const speed = secs === null ? "" : secs < 4 ? ` Answered in ${secs.toFixed(1)} s: fast enough.` : secs < 10 ? ` Answered in ${secs.toFixed(1)} s: a little slow for buttons.` : ` Answered in ${secs.toFixed(1)} s: too slow for everyday use. Try a smaller, non-reasoning model, or a faster provider.`;
+      setMsg(`Works: ${r.model} replied “${String(r.reply).slice(0, 40)}”.${speed}`);
+    }
     void load();
   };
 
@@ -201,8 +206,10 @@ function AiTab() {
         ) : null}
       </Card>
       {p ? (
-        <Card title="In the background" actions={<span className="text-xs muted">Uses your key; never changes anything by itself</span>}>
+        <Card title="In the background" actions={<span className="text-xs muted">Uses your key; every change can be undone</span>}>
           <div className="space-y-2">
+            <Check label="Fill in details on new tasks: a short description, the type, priority and due date" checked={p.ai_background?.autofill !== false} onChange={(v) => save({ ai_background: { ...p.ai_background, autofill: v } })} />
+            <p className="-mt-1 pb-1 pl-6 text-xs muted">Runs a moment after you add a task, or one arrives from the phone. It only fills what is blank. It never rewrites your title or anything you set, and each change shows an Undo.</p>
             <Check label="Sort new Inbox items into tasks, promises and decisions" checked={!!p.ai_background?.inbox_triage} onChange={(v) => save({ ai_background: { ...p.ai_background, inbox_triage: v } })} />
             <Check label="Each day, flag promises that look likely to slip" checked={!!p.ai_background?.commitment_scan} onChange={(v) => save({ ai_background: { ...p.ai_background, commitment_scan: v } })} />
             <p className="text-xs muted">Suggestions wait in the Inbox for you to apply or dismiss. They count towards the daily cap, follow the switches below, and leave out never-send spaces.</p>

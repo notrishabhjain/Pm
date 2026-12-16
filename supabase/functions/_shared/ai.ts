@@ -51,6 +51,8 @@ export const AI_ACTIONS: AiAction[] = [
     prompt: "Break the focus task into 3-8 concrete sub-tasks, each a create with parent_task_id set to the focus task ref, a short imperative title and estimate_min when you can judge it. Do not repeat existing sub-tasks." }),
   A({ id: "task_improve", module: "tasks", label: "Sharpen title, estimate and priority", kind: "changeset", quotes: false, entities: ["task"],
     prompt: "Propose one update to the focus task: a clearer imperative title if it is vague, an estimate_min, and a priority from its due date and context. Mention related tasks (refs) in the reason." }),
+  A({ id: "task_enrich", module: "tasks", label: "Fill in details and classify", kind: "changeset", quotes: false, entities: ["task"],
+    prompt: "Each focus item is a task that may be thin. For each, propose ONE update that fills in what is missing, using only its title, notes, quote and the context given. Fields: notes (two to four short lines: what it is, why it matters or who it is for, and the concrete next step; keep the user's own words; never invent facts, names, dates or numbers); work_kind (task, commitment when someone promised something, followup when waiting on or chasing someone, deliverable when it is a document, release or report to hand over); priority P0-P3 from urgency words and the due date; due_at only when the text states or clearly implies a date; space_id the best matching space ref (work or personal); assignee_person_id or waiting_person_id when a person in the list is named; tags (at most 3, lowercase); estimate_min when you can judge it. Set only what you are fairly sure of, and do not change a field that is already sensible. The reason is one line saying what you based it on." }),
   A({ id: "backlog_refine", module: "methodology", label: "Refine backlog", kind: "changeset", quotes: false, entities: ["task"],
     prompt: "Refine the backlog: for stories that are large (story_points above 8 or vague), propose splitting into smaller story creates with the same parent; add acceptance criteria to notes as a short checklist; propose story_points (1,2,3,5,8) where missing. Keep the number of proposals under 15." }),
   A({ id: "sprint_propose", module: "methodology", label: "Propose a sprint", kind: "changeset", quotes: false, entities: ["task"],
@@ -106,6 +108,19 @@ export const AI_ACTIONS: AiAction[] = [
 
 export function actionById(id: string): AiAction | undefined {
   return AI_ACTIONS.find((a) => a.id === id);
+}
+
+/**
+ * How much one call may write and how long it may take. Small jobs get small
+ * budgets so a slow or thinking model cannot hold the screen for a minute;
+ * the ceilings leave room for models that think before they answer.
+ */
+export interface Budget { maxTokens: number; timeoutMs: number }
+export function budgetFor(a: AiAction | null | undefined): Budget {
+  if (!a) return { maxTokens: 64, timeoutMs: 25_000 };                     // the connection test
+  if (a.id === "task_enrich") return { maxTokens: 3000, timeoutMs: 30_000 };
+  if (a.kind === "changeset") return { maxTokens: 5000, timeoutMs: 50_000 };
+  return { maxTokens: 2500, timeoutMs: 40_000 };                           // text and answers
 }
 
 // ---------------------------------------------------------------------------
@@ -184,7 +199,8 @@ Rules:
 
 export const ENTITY_FIELDS: Record<string, string[]> = {
   task: ["title", "notes", "priority", "due_at", "category", "space_id", "parent_task_id", "sprint_id", "deliverable_id", "item_type",
-    "story_points", "estimate_min", "assignee_person_id", "waiting_person_id", "waiting_reason", "tags", "focus_on", "planned_for", "evidence"],
+    "story_points", "estimate_min", "assignee_person_id", "waiting_person_id", "waiting_reason", "tags", "focus_on", "planned_for", "evidence",
+    "work_kind"],
   commitment: ["direction", "what", "person_id", "person_name", "due_at", "priority", "status", "space_id", "source_quote", "notes"],
   decision: ["title", "context", "options", "decider", "status", "needed_by", "decided_on", "space_id", "source_quote"],
   raid: ["kind", "title", "description", "likelihood", "impact", "severity", "mitigation", "status", "space_id", "review_on"],
@@ -241,11 +257,28 @@ export function extractJson(text: string): unknown {
 }
 
 const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+/** Same words, ignoring case, curly versus straight quotes, dash styles, an ellipsis character and edge punctuation. */
+const loose = (s: string) =>
+  norm(s)
+    .replace(/[\u2018\u2019\u201B\u2032]/g, "'")
+    .replace(/[\u201C\u201D\u201F\u2033]/g, '"')
+    .replace(/[\u2013\u2014\u2212]/g, "-")
+    .replace(/\u2026/g, "...")
+    .toLowerCase()
+    .replace(/^[\s"'.,;:!?-]+|[\s"'.,;:!?-]+$/g, "");
 
+/**
+ * The quote must be in the source. A model often returns it with straight
+ * quotes for curly ones or a changed capital; that is still the same words,
+ * so it counts. Anything that is not in the source still does not.
+ */
 export function quoteFound(quote: string | undefined, source: string | undefined): boolean {
   if (!quote || !source) return false;
   const q = norm(quote);
-  return q.length >= 3 && norm(source).includes(q);
+  if (q.length < 3) return false;
+  if (norm(source).includes(q)) return true;
+  const lq = loose(quote);
+  return lq.length >= 3 && loose(source).includes(lq);
 }
 
 /**
@@ -264,15 +297,19 @@ export function checkReply(action: AiAction, raw: unknown, knownRefs: Set<string
     const drop = (why: string) => out.dropped.push({ proposal: p, why });
     if (!p || typeof p !== "object") { drop("not an object"); continue; }
     const x = p as Record<string, unknown>;
-    const op = x.op;
-    const entity = String(x.entity ?? "");
+    // Models often leave out the obvious: the entity when only one is allowed,
+    // the op when a ref says it is an update. Fill those in rather than drop good work.
+    const entity = String(x.entity ?? (action.entities.length === 1 ? action.entities[0] : ""));
+    const op = x.op ?? (typeof x.ref === "string" ? "update" : "create");
     if (action.kind !== "changeset" || !action.entities.includes(entity)) { drop(`entity ${entity} not allowed here`); continue; }
     if (op !== "create" && op !== "update" && op !== "delete") { drop("unknown op"); continue; }
     const ref = typeof x.ref === "string" ? x.ref : undefined;
     if (op !== "create" && (!ref || !knownRefs.has(ref))) { drop(`unknown ref ${ref ?? "(none)"}`); continue; }
     const allowed = new Set(ENTITY_FIELDS[entity] ?? []);
     const fields: Record<string, unknown> = {};
-    const f = (x.fields && typeof x.fields === "object" ? x.fields : {}) as Record<string, unknown>;
+    // Fields may come nested under "fields" or flat on the proposal itself.
+    const nested = x.fields && typeof x.fields === "object" ? (x.fields as Record<string, unknown>) : null;
+    const f: Record<string, unknown> = nested ?? Object.fromEntries(Object.entries(x).filter(([k]) => allowed.has(k)));
     let badRef = false;
     for (const [k, v] of Object.entries(f)) {
       if (!allowed.has(k)) continue;

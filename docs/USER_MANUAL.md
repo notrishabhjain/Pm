@@ -170,7 +170,7 @@ Today shows, top to bottom:
 
 ### Capture and quick add
 
-Press **q** (or **n**) anywhere, or the **+ Add** button, and type one line. Markers in the line fill in the details:
+Press **q** (or **n**) anywhere, or the **+ Add** button, and type one line. If you have an AI key, PM then fills in the details you left out (see **Details filled in for you** below). Markers in the line fill in the details yourself:
 
 | Marker | Example | Sets |
 | --- | --- | --- |
@@ -210,13 +210,35 @@ Every task carries a type, worked out from its title and notes. You do not have 
 | **Follow-up** | "follow up", "chase", "ping", "check in with", "circle back", or any task waiting on a person |
 | **Task** | Everything else (shown without a badge) |
 
-The type shows as a coloured badge on the row. To correct it, open the task and use **What it is** (Task, Commitment, Deliverable, Follow-up); **Automatic** hands control back. The rules are fixed words, not AI, so they work without a key and are the same for tasks that arrive from the phone.
+The type shows as a coloured badge on every row (a plain task shows **☑ Task**). A ✨ on the badge means the AI set it from the task's details. To correct a type, open the task and use **Type** under **Where it stands**; **Automatic** hands control back. A type you set yourself is never changed again, by the rules or by the AI. The word rules work without a key and are the same for tasks that arrive from the phone; they also understand Hinglish ("bhej dunga", "se puchna") and more deliverables (RCA, one-pager, test plan, design doc, checklist).
+
+### How a task row reads
+
+Every list shows a task the same way:
+
+- **Line 1:** the title.
+- **Line 2:** the type, the project or area (a coloured dot, or **Unfiled**; hover for Work or Personal), a status when it adds something (**In progress**, **Waiting**), then one detail: why it matters, who you are waiting on, the first line of its description, or the words it came from.
+- **Right side:** sub-task count, ↻ for repeats, ⛔ if blocked, ⇄ if synced with TaskMind, story points, the due date (or **No date**) and the priority.
+
+Promises use the same shape: 🤝, **I owe** or **Owed to me**, the person, the project, then the date and priority.
+
+### Details filled in for you
+
+Tasks that arrive thin (a one-line quick add, or one from the phone with nothing but a title) are completed by the AI a few seconds later, when you have an AI key:
+
+- It writes a short **Description**, sets the **Type**, suggests a **Priority**, **Project or area**, due date, estimate and tags, and names a person only when the words do.
+- It only fills **blanks**. It never changes a title, a description you wrote, a type, priority, date, project or person you set. It never moves a task off P2 you set yourself or off a type you picked.
+- Each batch is one change in history, so **Undo** reverses it, and the task shows "Details filled in by AI". Edit anything; it is yours.
+- To do it on demand, open a task and press **✨ Fill in details** next to **Description**, or press **✨ Fill in details (N)** above the list on **All tasks** (up to eight at a time).
+- To turn the automatic part off, clear **Fill in details on new tasks** in **Settings → AI → In the background**. The buttons keep working.
+
+This is the one place PM applies AI changes without a checklist first; everything else with AI still asks you to accept.
 
 On **All tasks**, the chips at the top (All, Tasks, Commitments, Deliverables, Follow-ups) filter by type, with counts, and **Work** / **Personal** filter by where the task lives. **More filters** has the rest.
 
 ### Working with a task
 
-Click any task to open its drawer. There you set status, priority, project, dates, reminder, estimate, points, sprint, deliverable, bet, key result, parent, assignee, who you are waiting on and when to chase, repeat rule, custom fields, notes, attachments and dependencies. Links in the notes show their title and status.
+Click any task to open its drawer. From the top it shows the title, the words it came from (for a TaskMind task), the **Description**, then **Where it stands**: type, project or area (with a Work or Personal hint), priority, status, due date and who. Everything else is under **Planning, repeats, tags and more** (reminder, estimate, story points, **Structure** (epic, story, sub-task), sprint, deliverable, bet, key result, parent, waiting on and chase date, repeat rule, custom fields, time block, tags), followed by sub-tasks, links, attachments and history. Links in the notes show their title and status.
 
 - Drag tasks between columns, lists, days, projects in the sidebar, and onto Focus. Everything you can drag also works from the keyboard: focus a card, press **Space**, move with the arrow keys, press **Space** again.
 - Recurring tasks make their next copy when you complete one.
@@ -439,6 +461,10 @@ AI runs only when you press a **✨** button or turn on background suggestions, 
 - **Log:** keep a record of each call, with its token count.
 - **Actions:** turn any action off, and edit the instructions behind it (with a reset to the default).
 - **Background suggestions:** Inbox triage and promise scanning, run hourly. They leave suggestions under **To review → Captured** to apply or dismiss.
+- **Fill in details on new tasks:** completes thin tasks as described under **Details filled in for you**. On by default; undoable.
+- **Test:** reports how many seconds the reply took (under 4 s is fast, under 10 s a little slow, more is too slow).
+
+**If answers are slow or wrong.** The model matters more than anything else. Pick a fast, non-reasoning chat model (for example Groq's `llama-3.3-70b-versatile`, or a "mini" or "flash" model) rather than a reasoning or "thinking" model, which can spend its whole answer budget thinking and return nothing. PM already asks for short JSON answers, turns reasoning down where the provider allows it, and sends only the 40 to 250 most relevant items. If a call fails, the message now says why (rate limited, wrong model name, key rejected, or the model used up its budget thinking).
 
 A project marked **Never send to AI** in its settings is left out of every request.
 
@@ -555,6 +581,8 @@ Most problems come from a missing SQL file, function, scheduled job or setting; 
 | No push on this device | Push off, quiet hours, or VAPID keys missing | Turn on **This device** in Notifications; set the VAPID secrets and Vercel variable; on iPhone use the installed app |
 | Calendar empty | `calendar` job missing, or wrong address | Create the job; use the secret ICS address, not the calendar's share page |
 | AI says no key or cap reached | Key missing, wrong or over the daily cap | **Settings → AI → Test**; raise the cap |
+| AI is slow or returns nothing | A reasoning model, or a free tier near its limit | Test shows the seconds; switch to a fast non-reasoning model; redeploy the `ai` and `ai-background` functions |
+| New tasks stay bare | No key, **Fill in details** off, or the daily cap reached | Check **Settings → AI**; press **✨ Fill in details** on the task |
 | Forwarded email does not arrive | Sender not allowed, or provider not posting | Check **Recent messages**; add the sender; check the provider's webhook log |
 | Slack says it could not reach the app | Signing secret not saved, or `inbound` was deployed with JWT checking on | Save the secret; on GitHub, run **Actions → Deploy to Supabase** again |
 | **Deploy to Supabase** shows a red cross | A secret is missing or mistyped, or the access token was revoked | Open the failed step to read why; make a new access token, update the secret, and press **Run workflow** again |

@@ -6,13 +6,14 @@ import { CSS } from "@dnd-kit/utilities";
 import type { ReactNode } from "react";
 import { formatDue } from "@/lib/dates";
 import { useData } from "@/lib/data/store";
-import { isTaskOverdue, itemTitle, kindOf, openItemTest, spaceName, tzOf } from "@/lib/data/select";
+import { domainOf, isTaskOverdue, itemTitle, kindOf, openItemTest, personName, tzOf } from "@/lib/data/select";
+import { detailLine, statusNote } from "@/lib/taskDisplay";
 import { blockersOf } from "@/lib/deps";
 import { useTaskActions } from "@/lib/data/actions";
 import type { Task } from "@/lib/types";
 import { describeRule } from "@/lib/recurrence";
 import { useUi } from "../shell/ui-state";
-import { Badge, CategoryBadge, cx, KindBadge, PriorityBadge } from "../ui";
+import { Badge, cx, KindBadge, PriorityBadge } from "../ui";
 
 export function TaskLine({ t, showSpace = true, extra, handle, compact }: { t: Task; showSpace?: boolean; extra?: ReactNode; handle?: ReactNode; compact?: boolean }) {
   const data = useData();
@@ -37,35 +38,44 @@ export function TaskLine({ t, showSpace = true, extra, handle, compact }: { t: T
       </div>
     );
   }
+  const area = t.space_id ? data.spaces.find((x) => x.id === t.space_id) : null;
+  const detail = detailLine(t, t.waiting_person_id ? personName(data, t.waiting_person_id) : null);
+  const status = statusNote(t, data.statuses.find((x) => x.id === t.status_id)?.name);
   return (
-    <div className="group flex items-center gap-2.5 rounded-lg px-2 py-2 hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
+    <div className="group flex items-start gap-2.5 rounded-lg px-2 py-2 hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
       {handle}
-      <input type="checkbox" aria-label={done ? `Reopen ${t.title}` : `Complete ${t.title}`} className="h-4 w-4 shrink-0 accent-brand-600"
+      <input type="checkbox" aria-label={done ? `Reopen ${t.title}` : `Complete ${t.title}`} className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600"
         checked={t.category === "done"} onChange={() => complete(t)} />
       <button type="button" className="min-w-0 flex-1 text-left" onClick={() => openTask(t.id)}>
         <span className={cx("block truncate text-sm", done && "line-through muted")}>
           {t.item_type !== "task" && t.item_type !== "subtask" ? <span className="mr-1 text-[10px] uppercase muted">{t.item_type}</span> : null}
           {t.title}
         </span>
-        {t.reason_line ? <span className="block truncate text-xs muted">{t.reason_line}</span> : null}
+        <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs muted">
+          <KindBadge k={kindOf(t)} by={t.kind_source} plain />
+          {showSpace ? (
+            <span className="inline-flex items-center gap-1" title={area ? `${area.name} · ${domainOf(area) === "personal" ? "Personal" : "Work"}` : "Not filed in a project or area yet"}>
+              <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: area?.colour ?? "#9ca3af" }} />{area ? area.name : "Unfiled"}
+            </span>
+          ) : null}
+          {status ? <span className="font-medium text-[var(--ink)]/70">{status}</span> : null}
+          {detail ? <span className="min-w-0 max-w-full truncate sm:max-w-[46ch]">{detail}</span> : null}
+        </span>
       </button>
       <div className="flex shrink-0 items-center gap-1.5">
         {extra}
-        <KindBadge k={kindOf(t)} auto={t.kind_source !== "user"} />
-        {t.category === "waiting" && kindOf(t) !== "followup" ? <CategoryBadge c="waiting" /> : null}
-        {kids.length ? <Badge title="Sub-tasks done">{kids.filter((k) => k.category === "done").length}/{kids.length}</Badge> : null}
+        {kids.length ? <Badge title="Sub-tasks done">{kids.filter((k) => k.category === "done").length}/{kids.length} sub-tasks</Badge> : null}
         {t.recurrence_rule ? <span title={describeRule(t.recurrence_rule) ?? ""} aria-label="Repeats" className="text-xs muted">↻</span> : null}
         {blockers.length ? <Badge title={`Blocked by ${blockers.map((id) => itemTitle(data, id)).join(", ")}`} className="bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-200">⛔ blocked</Badge> : null}
         {tm?.state === "unlinked"
           ? <span title="No longer linked to TaskMind (removed there). Kept here." className="text-xs muted">⇄̸ Unlinked</span>
           : t.source_type === "taskmind" || tm ? <span title="Synced with TaskMind" aria-label="Synced with TaskMind" className="text-xs text-brand-600">⇄</span> : null}
-        {t.story_points != null ? <Badge title="Story points">{t.story_points}</Badge> : null}
-        {showSpace ? <span className="hidden max-w-28 truncate text-xs muted sm:inline">{spaceName(data, t.space_id)}</span> : null}
+        {t.story_points != null ? <Badge title="Story points">{t.story_points} pts</Badge> : null}
         {t.due_at ? (
-          <span className={cx("text-xs", overdue ? "font-medium text-red-600" : "muted")}>
+          <span className={cx("whitespace-nowrap text-xs", overdue ? "font-medium text-red-600" : "muted")}>
             {formatDue(t.due_at, t.due_has_time, tz, new Date(), data.profile?.clock24)}
           </span>
-        ) : null}
+        ) : <span className="whitespace-nowrap text-xs muted opacity-60">No date</span>}
         <PriorityBadge p={t.priority} labels={data.profile?.priority_labels} />
       </div>
     </div>

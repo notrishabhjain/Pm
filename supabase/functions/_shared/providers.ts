@@ -1,22 +1,30 @@
 // Calls to the user's AI provider, shared by the ai and ai-background functions.
 // The key is read from Vault with the service role and never leaves this code.
 import Anthropic from "npm:@anthropic-ai/sdk";
+import { errorSnippet, shapes, type CallOpts } from "./providerShapes.ts";
+export { errorSnippet, shapes };
+export type { CallOpts };
 // deno-lint-ignore no-explicit-any
 type Admin = any;
 
 export interface Provider { kind: "openai_compatible" | "anthropic"; base_url: string | null; model: string; is_backup: boolean }
-export interface CallOut { text: string; tokensIn: number; tokensOut: number }
+export interface CallOut { text: string; tokensIn: number; tokensOut: number; ms: number }
+
+export const DEFAULT_OPTS: CallOpts = { maxTokens: 4000, timeoutMs: 45_000, json: true };
 
 export class ProviderError extends Error {
   constructor(message: string, public retryOnBackup: boolean) { super(message); }
 }
 
-async function callAnthropic(key: string, model: string, system: string, user: string): Promise<CallOut> {
-  const client = new Anthropic({ apiKey: key, maxRetries: 1, timeout: 60_000 });
+async function callAnthropic(key: string, model: string, system: string, user: string, o: CallOpts): Promise<CallOut> {
+  const started = Date.now();
+  // No automatic retry: a slow or failing main provider should hand over to the
+  // backup quickly, not make the person wait for the same failure twice.
+  const client = new Anthropic({ apiKey: key, maxRetries: 0, timeout: o.timeoutMs });
   try {
     const res = await client.messages.create({
       model,
-      max_tokens: 16000,
+      max_tokens: o.maxTokens,
       system,
       messages: [{ role: "user", content: user }],
     });
@@ -24,59 +32,81 @@ async function callAnthropic(key: string, model: string, system: string, user: s
       throw new ProviderError("The model declined this request", true);
     }
     const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-    return { text, tokensIn: res.usage.input_tokens, tokensOut: res.usage.output_tokens };
+    return { text, tokensIn: res.usage.input_tokens, tokensOut: res.usage.output_tokens, ms: Date.now() - started };
   } catch (e) {
     if (e instanceof ProviderError) throw e;
     if (e instanceof Anthropic.AuthenticationError) throw new ProviderError("The Anthropic key was rejected", true);
     if (e instanceof Anthropic.PermissionDeniedError) throw new ProviderError("The Anthropic key lacks permission", true);
     if (e instanceof Anthropic.RateLimitError) throw new ProviderError("Anthropic rate limit reached", true);
     if (e instanceof Anthropic.BadRequestError) throw new ProviderError(`Anthropic rejected the request: ${e.message}`, false);
+    if (e instanceof Anthropic.APIConnectionTimeoutError) throw new ProviderError(`Anthropic took longer than ${Math.round(o.timeoutMs / 1000)} s`, true);
     if (e instanceof Anthropic.APIError) throw new ProviderError(`Anthropic error ${e.status ?? ""}`.trim(), (e.status ?? 500) >= 500);
     throw new ProviderError("Could not reach Anthropic", true);
   }
 }
 
-async function callOpenAiCompatible(key: string, baseUrl: string, model: string, system: string, user: string): Promise<CallOut> {
+/** Which shape worked last time for a base URL and model, so the next call does not pay to find out again. */
+const worked = new Map<string, number>();
+
+async function callOpenAiCompatible(key: string, baseUrl: string, model: string, system: string, user: string, o: CallOpts): Promise<CallOut> {
   const url = baseUrl.replace(/\/+$/, "") + "/chat/completions";
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
-      signal: AbortSignal.timeout(60_000),
-    });
-  } catch {
-    throw new ProviderError("Could not reach the AI endpoint", true);
+  const slot = `${url}|${model}|${o.json}`;
+  const list = shapes(model, o);
+  const started = Date.now();
+  let i = worked.get(slot) ?? 0;
+  for (;;) {
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+        body: JSON.stringify({ model, messages: [{ role: "system", content: system }, { role: "user", content: user }], ...list[i] }),
+        signal: AbortSignal.timeout(Math.max(5_000, o.timeoutMs - (Date.now() - started))),
+      });
+    } catch (e) {
+      const timedOut = (e as Error)?.name === "TimeoutError" || (e as Error)?.name === "AbortError";
+      throw new ProviderError(timedOut ? `The AI endpoint took longer than ${Math.round(o.timeoutMs / 1000)} s. Try a faster model in Settings, AI.` : "Could not reach the AI endpoint", true);
+    }
+    if (!res.ok) {
+      const detail = errorSnippet(await res.text().catch(() => ""));
+      // The server did not like an optional setting: take the next, plainer shape.
+      if ((res.status === 400 || res.status === 422) && i < list.length - 1) { i++; continue; }
+      const retry = res.status === 401 || res.status === 403 || res.status === 404 || res.status === 429 || res.status >= 500;
+      const hint = res.status === 429 ? " (rate limited)" : res.status === 404 ? " (check the model name)" : res.status === 401 ? " (key rejected)" : "";
+      throw new ProviderError(`The AI endpoint answered ${res.status}${hint}${detail ? `: ${detail}` : ""}`, retry);
+    }
+    worked.set(slot, i);
+    const body = await res.json();
+    const choice = body?.choices?.[0];
+    const text: string = choice?.message?.content ?? "";
+    if (!text.trim() && choice?.finish_reason === "length") {
+      throw new ProviderError("The model used up its answer budget while thinking. Choose a faster, non-reasoning model in Settings, AI.", true);
+    }
+    return { text, tokensIn: body?.usage?.prompt_tokens ?? 0, tokensOut: body?.usage?.completion_tokens ?? 0, ms: Date.now() - started };
   }
-  if (!res.ok) {
-    const retry = res.status === 401 || res.status === 403 || res.status === 429 || res.status >= 500;
-    throw new ProviderError(`The AI endpoint answered ${res.status}`, retry);
-  }
-  const body = await res.json();
-  const text = body?.choices?.[0]?.message?.content ?? "";
-  return { text, tokensIn: body?.usage?.prompt_tokens ?? 0, tokensOut: body?.usage?.completion_tokens ?? 0 };
 }
 
-
 /** Try the primary key, then the backup when the failure allows it. */
-export async function callWithFallback(admin: Admin, owner: string, candidates: Provider[], system: string, user: string):
+export async function callWithFallback(admin: Admin, owner: string, candidates: Provider[], system: string, user: string, opts: CallOpts = DEFAULT_OPTS):
   Promise<{ out: CallOut | null; used: Provider | null; errors: string[] }> {
   let out: CallOut | null = null;
   let used: Provider | null = null;
   const errors: string[] = [];
-  for (const p of candidates) {
-    const { data: key } = await admin.rpc("pm_ai_get_key", { p_owner: owner, p_is_backup: p.is_backup });
-    if (!key) { errors.push("key missing"); continue; }
+  // Both keys are read at once: it is one round trip instead of two in the slow case.
+  const keys = await Promise.all(candidates.map((p) => admin.rpc("pm_ai_get_key", { p_owner: owner, p_is_backup: p.is_backup })));
+  for (let n = 0; n < candidates.length; n++) {
+    const p = candidates[n];
+    const key = keys[n]?.data;
+    if (!key) { errors.push(`${p.is_backup ? "backup " : ""}key missing`); continue; }
     try {
       out = p.kind === "anthropic"
-        ? await callAnthropic(key, p.model, system, user)
-        : await callOpenAiCompatible(key, p.base_url ?? "", p.model, system, user);
+        ? await callAnthropic(key, p.model, system, user, opts)
+        : await callOpenAiCompatible(key, p.base_url ?? "", p.model, system, user, opts);
       used = p;
       break;
     } catch (e) {
       const pe = e as ProviderError;
-      errors.push(pe.message);
+      errors.push(`${p.is_backup ? "Backup: " : ""}${pe.message}`);
       if (!pe.retryOnBackup) break;
     }
   }

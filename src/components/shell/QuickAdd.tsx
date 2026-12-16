@@ -6,6 +6,7 @@ import { matchPerson, matchSpace, parseQuickAdd, quickAddFields } from "@/lib/qu
 import { statusFor, tzOf, spaceName } from "@/lib/data/select";
 import { dueToIso, formatDue } from "@/lib/dates";
 import { rankBetween, compareRank } from "@/lib/rank";
+import { queueEnrich } from "@/lib/data/enrich";
 import { useUi } from "./ui-state";
 import { Badge, Button, Check, Input, Modal } from "../ui";
 
@@ -39,7 +40,9 @@ export function QuickAdd() {
       const last = data.tasks.filter((t) => t.space_id === spaceId && !t.deleted_at).sort(compareRank).at(-1);
       fields.rank = rankBetween(last?.rank, null);
       delete fields.category;
-      await apply([{ op: "create", entity: "task", fields }], { label: `Added: ${parsed.title}` });
+      const res = await apply([{ op: "create", entity: "task", fields }], { label: `Added: ${parsed.title}` });
+      // A moment later the AI fills in what the line did not say: description, type, priority.
+      queueEnrich((res?.results ?? []).filter((r) => r.entity === "task").map((r) => r.id));
     }
     setText("");
     if (!another) closeQuickAdd();

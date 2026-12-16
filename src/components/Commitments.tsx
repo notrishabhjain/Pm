@@ -64,8 +64,8 @@ export function Commitments({ spaceId, personId, focusId }: { spaceId?: string; 
               <li key={c.id} className="px-3 py-2">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setOpen(open === c.id ? null : c.id)}>
-                    <span className="font-medium">{c.what}</span>
-                    <span className="ml-2 text-xs muted">{dir === "owe" ? "to" : "from"} {personName(data, c.person_id) || "—"}{!spaceId ? ` · ${spaceName(data, c.space_id)}` : ""}</span>
+                    <span className="block font-medium"><span aria-hidden className="mr-1.5">🤝</span>{c.what}</span>
+                    <span className="mt-0.5 block text-xs muted">{dir === "owe" ? "I owe" : "Owed to me"} {dir === "owe" ? "to" : "from"} {personName(data, c.person_id) || "—"}{!spaceId ? ` · ${spaceName(data, c.space_id) || "Unfiled"}` : ""}</span>
                   </button>
                   {c.slip_count ? <Badge className={c.slip_count >= 2 ? "bg-red-100 text-red-800" : ""} title="Times the date moved">slipped {c.slip_count}×</Badge> : null}
                   <Badge className={c.status === "at_risk" ? "bg-amber-100 text-amber-800" : ""}>{COMMITMENT_STATUS[c.status]}</Badge>
