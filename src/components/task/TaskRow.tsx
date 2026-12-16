@@ -6,13 +6,13 @@ import { CSS } from "@dnd-kit/utilities";
 import type { ReactNode } from "react";
 import { formatDue } from "@/lib/dates";
 import { useData } from "@/lib/data/store";
-import { isTaskOverdue, itemTitle, openItemTest, spaceName, tzOf } from "@/lib/data/select";
+import { isTaskOverdue, itemTitle, kindOf, openItemTest, spaceName, tzOf } from "@/lib/data/select";
 import { blockersOf } from "@/lib/deps";
 import { useTaskActions } from "@/lib/data/actions";
 import type { Task } from "@/lib/types";
 import { describeRule } from "@/lib/recurrence";
 import { useUi } from "../shell/ui-state";
-import { Badge, CategoryBadge, cx, PriorityBadge } from "../ui";
+import { Badge, CategoryBadge, cx, KindBadge, PriorityBadge } from "../ui";
 
 export function TaskLine({ t, showSpace = true, extra, handle, compact }: { t: Task; showSpace?: boolean; extra?: ReactNode; handle?: ReactNode; compact?: boolean }) {
   const data = useData();
@@ -38,7 +38,7 @@ export function TaskLine({ t, showSpace = true, extra, handle, compact }: { t: T
     );
   }
   return (
-    <div className="group flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
+    <div className="group flex items-center gap-2.5 rounded-lg px-2 py-2 hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
       {handle}
       <input type="checkbox" aria-label={done ? `Reopen ${t.title}` : `Complete ${t.title}`} className="h-4 w-4 shrink-0 accent-brand-600"
         checked={t.category === "done"} onChange={() => complete(t)} />
@@ -51,7 +51,8 @@ export function TaskLine({ t, showSpace = true, extra, handle, compact }: { t: T
       </button>
       <div className="flex shrink-0 items-center gap-1.5">
         {extra}
-        {t.category === "waiting" ? <CategoryBadge c="waiting" /> : null}
+        <KindBadge k={kindOf(t)} auto={t.kind_source !== "user"} />
+        {t.category === "waiting" && kindOf(t) !== "followup" ? <CategoryBadge c="waiting" /> : null}
         {kids.length ? <Badge title="Sub-tasks done">{kids.filter((k) => k.category === "done").length}/{kids.length}</Badge> : null}
         {t.recurrence_rule ? <span title={describeRule(t.recurrence_rule) ?? ""} aria-label="Repeats" className="text-xs muted">↻</span> : null}
         {blockers.length ? <Badge title={`Blocked by ${blockers.map((id) => itemTitle(data, id)).join(", ")}`} className="bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-200">⛔ blocked</Badge> : null}

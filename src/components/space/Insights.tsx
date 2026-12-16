@@ -6,7 +6,7 @@ import { ApplyTemplate, CustomFieldsEditor } from "@/components/space/SpaceExtra
 import Link from "next/link";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useStore } from "@/lib/data/store";
-import { isOpenTask, isTaskOverdue, personName, statusesOf, tzOf } from "@/lib/data/select";
+import { domainOf, isOpenTask, isTaskOverdue, personName, statusesOf, tzOf } from "@/lib/data/select";
 import { suggestHealth, deliverableProgress } from "@/lib/health";
 import { addDays, formatDate, todayIn, toZoned } from "@/lib/dates";
 import { cumulativeFlow, cycleTimes, percentile, wipAge, weeklyThroughput } from "@/lib/metrics";
@@ -184,7 +184,8 @@ export function SpaceSettings({ space }: { space: Space }) {
         <div className="grid grid-cols-2 gap-3">
           <Field label="Name" className="col-span-2"><Input defaultValue={space.name} onBlur={(e) => e.target.value.trim() && e.target.value !== space.name && save({ name: e.target.value.trim() })} /></Field>
           <Field label="Goal" className="col-span-2"><Textarea rows={2} defaultValue={space.goal ?? ""} onBlur={(e) => e.target.value !== (space.goal ?? "") && save({ goal: e.target.value || null })} /></Field>
-          <Field label="Kind"><Select className="w-full" value={space.kind} onChange={(e) => save({ kind: e.target.value })}><option value="project">Project</option><option value="personal">Personal area</option></Select></Field>
+          <Field label="Kind"><Select className="w-full" value={space.kind} onChange={(e) => save({ kind: e.target.value })}><option value="project">Project</option><option value="personal">Area</option></Select></Field>
+          <Field label="Belongs to"><Select className="w-full" value={domainOf(space)} onChange={(e) => save({ domain: e.target.value }, "Moved")}><option value="work">Work</option><option value="personal">Personal</option></Select></Field>
           <Field label="Way of working" hint={METHODOLOGY_HELP[space.methodology]}>
             <Select className="w-full" value={space.methodology} onChange={(e) => save({ methodology: e.target.value as Methodology }, "Way of working changed")}>
               {(Object.keys(METHODOLOGY_LABEL) as Methodology[]).map((m) => <option key={m} value={m}>{METHODOLOGY_LABEL[m]}</option>)}

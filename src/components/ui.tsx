@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
-import type { Category, Health, Priority } from "@/lib/types";
-import { CATEGORY_LABEL } from "@/lib/types";
+import type { Category, Health, Priority, WorkKind } from "@/lib/types";
+import { CATEGORY_LABEL, KIND_LABEL } from "@/lib/types";
 
 /** Small, dependency-free UI kit. Every control has a visible focus ring (globals.css) and a label. */
 
@@ -12,7 +12,7 @@ export function cx(...c: (string | false | null | undefined)[]): string {
 
 type BtnTone = "primary" | "default" | "ghost" | "danger";
 const TONE: Record<BtnTone, string> = {
-  primary: "bg-brand-600 text-white hover:bg-brand-700 border-transparent",
+  primary: "bg-brand-600 text-white hover:bg-brand-700 border-transparent shadow-sm",
   default: "bg-[var(--panel)] hover:bg-black/5 dark:hover:bg-white/5 line border",
   ghost: "border-transparent hover:bg-black/5 dark:hover:bg-white/10",
   danger: "bg-red-600 text-white hover:bg-red-700 border-transparent",
@@ -25,7 +25,7 @@ export function Button({ tone = "default", size = "md", className, ...p }: Butto
       {...p}
       className={cx(
         "inline-flex items-center justify-center gap-1.5 rounded-lg border font-medium transition disabled:opacity-50 disabled:cursor-not-allowed",
-        size === "sm" ? "px-2 py-1 text-xs" : "px-3 py-1.5 text-sm",
+        size === "sm" ? "px-2.5 py-1 text-xs" : "px-3.5 py-2 text-sm",
         TONE[tone],
         className,
       )}
@@ -34,7 +34,7 @@ export function Button({ tone = "default", size = "md", className, ...p }: Butto
 }
 
 export function Input({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...p} className={cx("w-full rounded-lg border line bg-[var(--panel)] px-2.5 py-1.5 text-sm outline-none focus:border-brand-500", className)} />;
+  return <input {...p} className={cx("w-full rounded-lg border line bg-[var(--panel)] px-3 py-2 text-sm outline-none focus:border-brand-500", className)} />;
 }
 
 export function Textarea({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
@@ -70,10 +70,10 @@ export function Check({ label, checked, onChange, disabled }: { label: ReactNode
 
 export function Card({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx("panel p-4", className)}>
+    <section className={cx("panel p-4 md:p-5", className)}>
       {(title || actions) && (
         <div className="mb-3 flex items-center justify-between gap-2">
-          {title ? <h2 className="text-sm font-semibold">{title}</h2> : <span />}
+          {title ? <h2 className="text-[15px] font-semibold">{title}</h2> : <span />}
           {actions ? <div className="flex items-center gap-1.5">{actions}</div> : null}
         </div>
       )}
@@ -83,7 +83,7 @@ export function Card({ title, actions, children, className }: { title?: ReactNod
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-lg border border-dashed line px-3 py-6 text-center text-sm muted">{children}</p>;
+  return <p className="rounded-xl border border-dashed line px-4 py-8 text-center text-sm muted">{children}</p>;
 }
 
 export function Spinner({ label = "Loading" }: { label?: string }) {
@@ -97,10 +97,10 @@ export function Spinner({ label = "Loading" }: { label?: string }) {
 
 export function PageHeader({ title, sub, actions }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-xl font-semibold">{title}</h1>
-        {sub ? <p className="text-sm muted">{sub}</p> : null}
+    <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        {sub ? <p className="mt-0.5 text-sm muted">{sub}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
@@ -201,7 +201,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
     <div role="tablist" aria-label={label} className="mb-4 flex gap-1 overflow-x-auto border-b line">
       {tabs.map((t) => (
         <button key={t.id} role="tab" type="button" aria-selected={value === t.id} onClick={() => onChange(t.id)}
-          className={cx("whitespace-nowrap border-b-2 px-3 py-2 text-sm", value === t.id ? "border-brand-600 font-medium" : "border-transparent muted hover:text-[var(--ink)]")}>
+          className={cx("whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm", value === t.id ? "border-brand-600 font-medium" : "border-transparent muted hover:text-[var(--ink)]")}>
           {t.label}
         </button>
       ))}
@@ -291,4 +291,49 @@ export function download(name: string, content: string | Blob, type = "text/plai
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+
+const KIND_CLS: Record<Exclude<WorkKind, "task">, string> = {
+  commitment: "bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-200",
+  deliverable: "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200",
+  followup: "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200",
+};
+export const KIND_ICON: Record<WorkKind, string> = { task: "☑", commitment: "🤝", deliverable: "📦", followup: "↩" };
+/** What a task is. Plain tasks show nothing, so only the ones that matter stand out. */
+export function KindBadge({ k, auto }: { k: WorkKind; auto?: boolean }) {
+  if (k === "task") return null;
+  return (
+    <span title={`${KIND_LABEL[k]}${auto ? " (worked out from the words)" : ""}`}
+      className={cx("inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] font-medium", KIND_CLS[k])}>
+      <span aria-hidden>{KIND_ICON[k]}</span><span className="sr-only sm:not-sr-only">{KIND_LABEL[k]}</span>
+    </span>
+  );
+}
+
+/** A pill the user can switch on; used for quick filters. */
+export function Chip({ active, onClick, children, count }: { active?: boolean; onClick: () => void; children: ReactNode; count?: number }) {
+  return (
+    <button type="button" aria-pressed={!!active} onClick={onClick}
+      className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-sm transition-colors",
+        active ? "border-brand-600 bg-brand-600 font-medium text-white" : "line bg-[var(--panel)] hover:bg-black/5 dark:hover:bg-white/5")}>
+      {children}
+      {count != null ? <span className={cx("rounded-full px-1.5 text-[11px]", active ? "bg-white/25" : "bg-black/5 dark:bg-white/10")}>{count}</span> : null}
+    </button>
+  );
+}
+
+/** Hides the secondary stuff until it is wanted. */
+export function Collapsible({ title, children, defaultOpen = false, count }: { title: ReactNode; children: ReactNode; defaultOpen?: boolean; count?: number }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <section className="panel">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-2 px-4 py-3 text-left md:px-5">
+        <span aria-hidden className="w-3 text-xs muted">{open ? "▾" : "▸"}</span>
+        <span className="text-[15px] font-semibold">{title}</span>
+        {count ? <span className="rounded-full bg-black/5 px-1.5 text-[11px] dark:bg-white/10">{count}</span> : null}
+      </button>
+      {open ? <div className="border-t line px-4 py-3 md:px-5">{children}</div> : null}
+    </section>
+  );
 }

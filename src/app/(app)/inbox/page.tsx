@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { fmtStamp } from "@/lib/dates";
 import { LinkPreviews } from "@/components/LinkPreviews";
 import { useStore } from "@/lib/data/store";
 import { isOpenTask, statusFor, tzOf } from "@/lib/data/select";
@@ -10,13 +11,20 @@ import type { InboxItem, Op } from "@/lib/types";
 import { useUi } from "@/components/shell/ui-state";
 import { DraggableTaskRow } from "@/components/task/TaskRow";
 import { AiSuggestions, TaskMindMaybes } from "@/components/InboxExtras";
-import { Button, Card, Empty, Menu, Modal, PageHeader, Select, Textarea } from "@/components/ui";
+import { useMaybes } from "@/lib/data/maybes";
+import { Button, Card, Empty, Menu, Modal, PageHeader, Select, Tabs, Textarea } from "@/components/ui";
 
-/** Inbox (FR-CAP-2..7): capture fast, triage later, import in bulk. */
+/**
+ * To review (FR-CAP-2..7, FR-SYN-9): the things that need a yes or no, kept off
+ * your task list until you decide. TaskMind maybes, captured notes, and tasks
+ * with no home yet.
+ */
 export default function InboxPage() {
   const { data, apply } = useStore();
   const { openAi } = useUi();
   const { moveToSpace } = useTaskActions();
+  const maybes = useMaybes();
+  const [tab, setTab] = useState<"tm" | "captured" | "home" | null>(null);
   const [dump, setDump] = useState("");
   const [importing, setImporting] = useState<{ name: string; rows: ImportRow[] } | null>(null);
 
@@ -58,11 +66,14 @@ export default function InboxPage() {
     return apply([{ op: "create", entity: "commitment", id, fields: { what: i.text.slice(0, 500), direction, source_type: "manual" } }, triage(i, `commitment:${id}`)], { label: "Made a commitment" });
   };
 
+  const tmCount = maybes.data?.length ?? 0;
+  const active = tab ?? (tmCount > 0 || items.length === 0 ? "tm" : "captured");
+
   return (
     <div>
-      <PageHeader title="Inbox" sub="Everything captured but not yet filed."
+      <PageHeader title="To review" sub="Decisions waiting for you. None of this is on your task list until you say so."
         actions={<>
-          <label className="inline-flex cursor-pointer items-center rounded-lg border line bg-[var(--panel)] px-3 py-1.5 text-sm font-medium hover:bg-black/5">
+          <label className="inline-flex cursor-pointer items-center rounded-lg border line bg-[var(--panel)] px-3.5 py-2 text-sm font-medium hover:bg-black/5">
             Import CSV / JSON
             <input type="file" accept=".csv,.json,text/csv,application/json" className="sr-only" onChange={async (e) => {
               const f = e.target.files?.[0];
@@ -74,59 +85,71 @@ export default function InboxPage() {
           {unfiled.length ? <Button onClick={() => openAi({ action: "inbox_triage" })}>✨ Triage with AI</Button> : null}
         </>} />
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Brain dump">
-          <Textarea rows={6} value={dump} onChange={(e) => setDump(e.target.value)} aria-label="Brain dump"
-            placeholder={"One thing per line, any language.\nCall CA about advance tax\nAsha ne bola deck Friday tak bhej degi\n…"} />
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button tone="primary" onClick={saveDump} disabled={!dump.trim()}>Save to Inbox</Button>
-            <Button onClick={() => openAi({ action: "inbox_split", source: dump, title: "Split into tasks, promises and decisions" })} disabled={!dump.trim()}>✨ Split with AI</Button>
-          </div>
-        </Card>
+      <Tabs label="To review" value={active} onChange={setTab} tabs={[
+        { id: "tm", label: `From TaskMind${tmCount ? ` (${tmCount})` : ""}` },
+        { id: "captured", label: `Captured${items.length ? ` (${items.length})` : ""}` },
+        { id: "home", label: `Needs a home${unfiled.length ? ` (${unfiled.length})` : ""}` },
+      ]} />
 
-        <Card title={`Captured (${items.length})`}>
+      {active === "tm" ? (
+        <div>
+          <p className="mb-3 text-sm muted">Your phone found these but was not sure they are real tasks. Add the ones that are; the rest go to Discarded, where you can bring them back.</p>
+          <TaskMindMaybes />
+        </div>
+      ) : null}
+
+      {active === "captured" ? (
+        <div className="space-y-5">
+          <AiSuggestions />
+          <Card title="Capture something">
+            <Textarea rows={3} value={dump} onChange={(e) => setDump(e.target.value)} aria-label="Brain dump"
+              placeholder={"One thing per line, any language.\nCall CA about advance tax\nAsha ne bola deck Friday tak bhej degi"} />
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button tone="primary" onClick={saveDump} disabled={!dump.trim()}>Save</Button>
+              <Button onClick={() => openAi({ action: "inbox_split", source: dump, title: "Split into tasks, promises and decisions" })} disabled={!dump.trim()}>✨ Split with AI</Button>
+            </div>
+          </Card>
           {items.length ? (
-            <ul className="divide-y line">
+            <ul className="space-y-3">
               {items.map((i) => (
-                <li key={i.id} className="flex items-start gap-2 py-2">
+                <li key={i.id} className="panel flex items-start gap-3 p-4">
                   <div className="min-w-0 flex-1">
                     <p className="whitespace-pre-wrap break-words text-sm">{i.text}</p>
-                    <p className="text-[11px] muted">
-                      {i.source.replace("_", " ")} · {new Date(i.captured_at).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}
+                    <p className="mt-1 text-[11px] muted">
+                      {i.source.replace("_", " ")} · {fmtStamp(i.captured_at)}
                       {i.source_url ? <> · <a className="underline" href={i.source_url} target="_blank" rel="noopener noreferrer">{i.source === "slack" ? "Open in Slack" : "Open the source"}</a></> : null}
                     </p>
                     <LinkPreviews text={i.text} className="mt-1" />
                   </div>
-                  <Menu label="File ▾" items={[
-                    { label: "Task in Inbox", onClick: () => toTask(i, null) },
+                  <Button tone="primary" size="sm" onClick={() => toTask(i, null)}>Make a task</Button>
+                  <Menu label="More ▾" buttonClass="border line px-2 py-1 text-xs" items={[
                     ...spaces.map((s) => ({ label: `Task in ${s.name}`, onClick: () => toTask(i, s.id) })),
                     "sep",
                     { label: "I owe this", onClick: () => toCommitment(i, "owe") },
                     { label: "Someone owes me this", onClick: () => toCommitment(i, "owed") },
                     { label: "✨ Split with AI", onClick: () => openAi({ action: "inbox_split", source: i.text }) },
                     "sep",
-                    { label: "Dismiss", onClick: () => apply([triage(i, "dismissed")], { label: "Dismissed" }) },
+                    { label: "Discard", onClick: () => apply([triage(i, "dismissed")], { label: "Moved to Discarded" }) },
                   ]} />
                 </li>
               ))}
             </ul>
-          ) : <Empty>Nothing waiting. Press Q anywhere to capture.</Empty>}
+          ) : <Empty>Nothing captured. Press Q anywhere to jot something down.</Empty>}
+        </div>
+      ) : null}
+
+      {active === "home" ? (
+        <Card title="Tasks with no project or area" actions={<span className="text-xs muted">Optional. They work fine here; drag onto the sidebar to file.</span>}>
+          {unfiled.length ? unfiled.map((t) => (
+            <DraggableTaskRow key={t.id} t={t} showSpace={false} extra={
+              <Select aria-label="Move to" value="" onChange={(e) => e.target.value && moveToSpace(t, e.target.value)} className="py-0.5 text-xs">
+                <option value="">Move to…</option>
+                {spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </Select>
+            } />
+          )) : <Empty>Every task has a home.</Empty>}
         </Card>
-      </div>
-
-      <AiSuggestions />
-      <TaskMindMaybes />
-
-      <Card className="mt-4" title={`Tasks without a space (${unfiled.length})`} actions={<span className="text-xs muted">Drag onto a space in the sidebar</span>}>
-        {unfiled.length ? unfiled.map((t) => (
-          <DraggableTaskRow key={t.id} t={t} showSpace={false} extra={
-            <Select aria-label="Move to space" value="" onChange={(e) => e.target.value && moveToSpace(t, e.target.value)} className="py-0.5 text-xs">
-              <option value="">Move to…</option>
-              {spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </Select>
-          } />
-        )) : <Empty>All tasks are filed.</Empty>}
-      </Card>
+      ) : null}
 
       {importing ? <ImportDialog name={importing.name} rows={importing.rows} onClose={() => setImporting(null)} /> : null}
     </div>

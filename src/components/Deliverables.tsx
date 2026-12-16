@@ -5,7 +5,7 @@ import { useStore } from "@/lib/data/store";
 import { personName, spaceName, tzOf } from "@/lib/data/select";
 import { deliverableProgress } from "@/lib/health";
 import { compareRank, rankBetween } from "@/lib/rank";
-import { dueToIso, formatDate, todayIn, toZoned } from "@/lib/dates";
+import { dueToIso, fmtDay, formatDate, todayIn, toZoned } from "@/lib/dates";
 import { PRIORITIES, type Deliverable, type DeliverableReview, type DeliverableStatus } from "@/lib/types";
 import { useUi } from "./shell/ui-state";
 import { TaskLine } from "./task/TaskRow";
@@ -211,7 +211,7 @@ function Versions({ d }: { d: Deliverable }) {
               <Badge>v{v.version}</Badge>
               <span className="min-w-0 flex-1 truncate">{v.note ?? ""}</span>
               {v.link ? <a href={v.link} target="_blank" rel="noreferrer noopener" className="text-xs text-brand-600">Open</a> : null}
-              <span className="text-xs muted">{new Date(v.created_at).toLocaleDateString()}</span>
+              <span className="text-xs muted">{fmtDay(v.created_at)}</span>
             </li>
           ))}
         </ul>

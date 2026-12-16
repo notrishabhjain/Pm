@@ -27,7 +27,7 @@ function Tasks() {
 
   return (
     <div>
-      <PageHeader title={view ? view.name : "Tasks"} sub={view ? "Saved view" : "Every task in every space."} actions={<>
+      <PageHeader title={view ? view.name : "Tasks"} sub={view ? "Saved view" : "Everything you need to do, in one list."} actions={<>
         {views.length ? <Menu label="Views ▾" buttonClass="border line px-3 py-1.5" items={[
           { label: "All open tasks", onClick: () => { router.push("/tasks"); setFilters(OPEN_FILTER); } },
           ...views.map((v) => ({ label: `${v.pinned ? "📌 " : ""}${v.name}`, onClick: () => router.push(`/tasks?view=${v.id}`) })),

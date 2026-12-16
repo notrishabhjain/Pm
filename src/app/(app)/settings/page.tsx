@@ -1,5 +1,6 @@
 "use client";
 
+import { COMMON_ZONES, fmtStamp, offsetLabel, zoneLabel } from "@/lib/dates";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AI_ACTIONS, AI_MODULES } from "@shared/ai";
@@ -52,9 +53,26 @@ function useProfileSave() {
   }, [reload, toast, session]);
 }
 
-const ZONES: string[] = (() => {
+const ALL_ZONES: string[] = (() => {
   try { return (Intl as unknown as { supportedValuesOf: (k: string) => string[] }).supportedValuesOf("timeZone"); } catch { return ["Asia/Kolkata", "UTC"]; }
 })();
+
+/** India first, then the common zones, then everything else. */
+function ZonePicker({ value, onChange }: { value: string; onChange: (z: string) => void }) {
+  const common = new Set(COMMON_ZONES.map(([z]) => z));
+  const known = common.has(value) || ALL_ZONES.includes(value);
+  return (
+    <Select className="w-full" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Time zone">
+      <optgroup label="Common">
+        {COMMON_ZONES.map(([z, label]) => <option key={z} value={z}>{label}, {offsetLabel(z)}</option>)}
+      </optgroup>
+      <optgroup label="All zones">
+        {!known ? <option value={value}>{value}</option> : null}
+        {ALL_ZONES.filter((z) => !common.has(z)).map((z) => <option key={z} value={z}>{z.replace(/_/g, " ")} ({offsetLabel(z)})</option>)}
+      </optgroup>
+    </Select>
+  );
+}
 
 function ProfileTab() {
   const { data } = useStore();
@@ -66,7 +84,7 @@ function ProfileTab() {
       <Card title="You">
         <div className="grid grid-cols-2 gap-3">
           <Field label="Display name" className="col-span-2"><Input defaultValue={p.display_name ?? ""} onBlur={(e) => save({ display_name: e.target.value || null })} /></Field>
-          <Field label="Time zone"><Select className="w-full" value={p.time_zone} onChange={(e) => save({ time_zone: e.target.value })}>{ZONES.map((z) => <option key={z}>{z}</option>)}</Select></Field>
+          <Field label="Time zone" className="col-span-2" hint={`Due times, reminders, briefs and quiet hours all follow this. Now: ${zoneLabel(p.time_zone)}.`}><ZonePicker value={p.time_zone} onChange={(z) => save({ time_zone: z })} /></Field>
           <Field label="Week starts on"><Select className="w-full" value={p.week_start} onChange={(e) => save({ week_start: Number(e.target.value) })}>{["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d, i) => <option key={d} value={i}>{d}</option>)}</Select></Field>
           <Field label="Working hours from"><Input type="time" value={p.working_hours.start} onChange={(e) => save({ working_hours: { ...p.working_hours, start: e.target.value } })} /></Field>
           <Field label="to"><Input type="time" value={p.working_hours.end} onChange={(e) => save({ working_hours: { ...p.working_hours, end: e.target.value } })} /></Field>
@@ -218,7 +236,7 @@ function AiTab() {
               <li key={l.id} className="py-1.5">
                 <details>
                   <summary className="flex cursor-pointer flex-wrap gap-2">
-                    <span className="w-36 text-xs muted">{new Date(l.at).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}</span>
+                    <span className="w-36 text-xs muted">{fmtStamp(l.at)}</span>
                     <span className="font-medium">{l.feature}</span>
                     <span className="text-xs muted">{l.model}</span>
                     <Badge className={l.ok ? "" : "bg-red-100 text-red-800"}>{l.ok ? `${l.tokens_in + l.tokens_out} tokens` : "failed"}</Badge>
@@ -397,7 +415,7 @@ function SyncTab() {
           <ul className="divide-y line text-sm">
             {log.map((l) => (
               <li key={l.id} className={cx("flex flex-wrap gap-2 py-1.5", l.outcome === "conflict" && !l.seen && "bg-amber-50 dark:bg-amber-950/30")}>
-                <span className="w-36 text-xs muted">{new Date(l.at).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}</span>
+                <span className="w-36 text-xs muted">{fmtStamp(l.at)}</span>
                 <Badge>{l.direction === "in" ? "← phone" : "→ phone"}</Badge>
                 <span className="font-medium">{l.outcome}</span>
                 <span className="min-w-0 flex-1 truncate text-xs muted">{l.detail}{l.lost_value ? ` · lost: ${JSON.stringify(l.lost_value)}` : ""}</span>
@@ -516,7 +534,7 @@ function CalendarTab() {
                 <div className="font-medium">{c.name}</div>
                 <div className="truncate text-xs muted">{c.ics_url.replace(/(\/\/[^/]+\/).{8,}/, "$1…")}</div>
                 <div className={cx("text-xs", c.last_error ? "text-red-600" : "muted")}>
-                  {c.last_error ? `Last sync failed: ${c.last_error}` : c.last_synced_at ? `Synced ${new Date(c.last_synced_at).toLocaleString()}` : "Not synced yet"}
+                  {c.last_error ? `Last sync failed: ${c.last_error}` : c.last_synced_at ? `Synced ${fmtStamp(c.last_synced_at)}` : "Not synced yet"}
                 </div>
               </div>
               <button type="button" className="text-xs muted" aria-label={`Remove ${c.name}`} onClick={() => { if (confirm(`Remove ${c.name}? Its meetings disappear from the app.`)) void apply([{ op: "delete", entity: "calendar_source", id: c.id }], { label: "Calendar removed" }); }}>✕</button>

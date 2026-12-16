@@ -375,3 +375,72 @@ export function isOverdue(iso: string | null, hasTime: boolean, tz: string = DEF
   if (hasTime) return new Date(iso).getTime() < now.getTime();
   return toZoned(iso, tz).date < todayIn(tz, now);
 }
+
+// --------------------------------------------------------------------------
+// Display in the user's own zone (India by default)
+// --------------------------------------------------------------------------
+
+let displayTz: string = DEFAULT_TZ;
+/** Set once the profile has loaded; every timestamp the app prints follows it. */
+export function setDisplayTz(tz: string | null | undefined): void { displayTz = tz || DEFAULT_TZ; }
+export function getDisplayTz(): string { return displayTz; }
+
+const fmt = (tz: string, o: Intl.DateTimeFormatOptions) => {
+  try { return new Intl.DateTimeFormat("en-IN", { timeZone: tz, ...o }); } catch { return new Intl.DateTimeFormat("en-IN", { timeZone: DEFAULT_TZ, ...o }); }
+};
+
+/** "16 Dec, 3:42 pm" in the profile's zone. */
+export function fmtStamp(v: string | Date, tz: string = displayTz): string {
+  return fmt(tz, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(v));
+}
+/** "16 Dec 2026" in the profile's zone. */
+export function fmtDay(v: string | Date, tz: string = displayTz): string {
+  return fmt(tz, { day: "numeric", month: "short", year: "numeric" }).format(new Date(v));
+}
+/** "3:42 pm" */
+export function fmtClock(v: string | Date = new Date(), tz: string = displayTz): string {
+  return fmt(tz, { hour: "numeric", minute: "2-digit" }).format(new Date(v));
+}
+/** "Tuesday, 16 December" */
+export function fmtLongDay(v: string | Date = new Date(), tz: string = displayTz): string {
+  return fmt(tz, { weekday: "long", day: "numeric", month: "long" }).format(new Date(v));
+}
+/** Hour of day (0-23) in `tz`. */
+export function hourIn(tz: string = displayTz, now: Date = new Date()): number {
+  return Number(toZoned(now, tz).time.slice(0, 2));
+}
+
+/** "+5:30" style offset now. */
+export function offsetLabel(tz: string, now: Date = new Date()): string {
+  const m = tzOffsetMinutes(tz, now);
+  const sign = m < 0 ? "-" : "+";
+  const a = Math.abs(m);
+  return `UTC${sign}${Math.floor(a / 60)}${a % 60 ? `:${pad(a % 60)}` : ""}`;
+}
+
+const SHORT: Record<string, string> = {
+  "Asia/Kolkata": "IST", "Asia/Calcutta": "IST", "UTC": "UTC", "Etc/UTC": "UTC",
+  "Asia/Dubai": "GST", "Asia/Singapore": "SGT", "Europe/London": "UK", "Asia/Tokyo": "JST",
+  "Asia/Kathmandu": "NPT", "Asia/Dhaka": "BST", "Asia/Colombo": "IST (LK)",
+};
+/** A short name people recognise: IST for India. */
+export function zoneShort(tz: string): string {
+  return SHORT[tz] ?? tz.split("/").pop()!.replace(/_/g, " ");
+}
+
+/** The zones shown first in the picker; India leads. */
+export const COMMON_ZONES: [string, string][] = [
+  ["Asia/Kolkata", "India (IST)"], ["Asia/Dubai", "Dubai, Gulf"], ["Asia/Singapore", "Singapore"], ["Asia/Kathmandu", "Nepal"],
+  ["Asia/Dhaka", "Bangladesh"], ["Asia/Colombo", "Sri Lanka"], ["Europe/London", "London"], ["Europe/Berlin", "Central Europe"],
+  ["America/New_York", "US Eastern"], ["America/Chicago", "US Central"], ["America/Los_Angeles", "US Pacific"],
+  ["Australia/Sydney", "Sydney"], ["UTC", "UTC"],
+];
+/** "India (IST), UTC+5:30" for the picker and the header chip. */
+export function zoneLabel(tz: string, now: Date = new Date()): string {
+  const common = COMMON_ZONES.find(([z]) => z === tz || (tz === "Asia/Calcutta" && z === "Asia/Kolkata"));
+  return `${common ? common[1] : tz.replace(/_/g, " ")}, ${offsetLabel(tz, now)}`;
+}
+/** The zone this device is set to. */
+export function deviceZone(): string | null {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; }
+}

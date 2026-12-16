@@ -28,10 +28,11 @@
   color-scheme: dark;
 }
 
+html { font-size: 15px; }
 html, body { background: var(--bg); color: var(--ink); }
 body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 
-.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 0.75rem; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 0.875rem; box-shadow: 0 1px 2px rgb(15 23 42 / 0.04); }
 .muted { color: var(--muted); }
 .line { border-color: var(--line); }
 .hairline { border-top: 1px solid var(--line); }

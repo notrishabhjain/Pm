@@ -13,7 +13,7 @@ import { METHODOLOGY_LABEL } from "@/lib/methodology";
 import { NewProject } from "@/components/NewSpace";
 import { compareRank, rankBetween } from "@/lib/rank";
 import { formatDate, toZoned } from "@/lib/dates";
-import type { Health, Space } from "@/lib/types";
+import type { Domain, Health, Space } from "@/lib/types";
 import { useUi } from "@/components/shell/ui-state";
 import { Button, Check, cx, Empty, HealthDot, PageHeader, Select } from "@/components/ui";
 
@@ -30,8 +30,11 @@ function Portfolio() {
   const params = useSearchParams();
   const router = useRouter();
   const [showAll, setShowAll] = useState(false);
-  const [creating, setCreating] = useState(false);
-  useEffect(() => { if (params.get("new")) setCreating(true); }, [params]);
+  const [creating, setCreating] = useState<null | { kind: "project" | "personal"; domain: Domain }>(null);
+  useEffect(() => {
+    const n = params.get("new");
+    if (n) setCreating({ kind: n === "area" ? "personal" : "project", domain: params.get("domain") === "personal" ? "personal" : "work" });
+  }, [params]);
 
   const projects = data.spaces.filter((s) => s.kind === "project" && (showAll || (!s.archived_at && !["done", "cancelled"].includes(s.status)))).sort(compareRank);
 
@@ -53,7 +56,7 @@ function Portfolio() {
         actions={<>
           <Check label="Show done and archived" checked={showAll} onChange={setShowAll} />
           <Button onClick={() => openAi({ action: "portfolio_attention" })}>✨ What needs attention?</Button>
-          <Button tone="primary" onClick={() => setCreating(true)}>New project</Button>
+          <Button tone="primary" onClick={() => setCreating({ kind: "project", domain: "work" })}>New project</Button>
         </>} />
       {projects.length ? (
         <div className="panel overflow-x-auto">
@@ -69,7 +72,7 @@ function Portfolio() {
           </table>
         </div>
       ) : <Empty>No projects yet. Make one to get a board, backlog, deliverables and more.</Empty>}
-      {creating ? <NewProject onClose={() => { setCreating(false); if (params.get("new")) router.replace("/portfolio"); }} /> : null}
+      {creating ? <NewProject kind={creating.kind} domain={creating.domain} onClose={() => { setCreating(null); if (params.get("new")) router.replace("/portfolio"); }} /> : null}
     </div>
   );
 }

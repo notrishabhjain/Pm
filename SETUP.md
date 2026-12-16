@@ -33,6 +33,12 @@ After that, it runs by itself whenever a change under `supabase/` lands on
 `main`. It skips migrations it has already applied. Without GitHub Actions,
 paste each migration file into the dashboard's SQL Editor, in file-name order.
 
+The newest file, `20261217000800_pm_clarity.sql`, adds task types, Work and
+Personal areas and the list of turned-down TaskMind maybes. It labels your
+existing tasks without marking them as edited, and gives an existing account
+three Work areas once (archive any you do not want). The Deploy to Supabase
+action applies it with the rest.
+
 Every file is safe to run again. Every table starts with `pm_`, and nothing in
 TaskMind's own tables changes shape. The sync file adds triggers on
 `public.tasks` only if that table exists, so if you ever set up TaskMind
@@ -70,7 +76,7 @@ Run them in order, after the earlier files.
 
 Sign-up is closed. Use the account you already use for TaskMind; if you don't
 have one, create it under **Authentication → Users → Add user**. The first
-sign-in creates your PM profile, default statuses and an Inbox.
+sign-in creates your PM profile, default statuses, India time zone, and starter Work and Personal areas.
 
 Turn on two-step sign-in later from **Settings → Account** in the app.
 
@@ -88,7 +94,7 @@ The same **Deploy to Supabase** run deploys all seven functions: `ai`,
 - **`calendar`** reads your calendars' ICS addresses. It accepts only
   `https` (or `webcal`) addresses on public hosts, reads at most 5 MB, and
   keeps meetings from 30 days back to 60 days ahead.
-- **`ai-background`** makes the Inbox and promise suggestions you turn on in
+- **`ai-background`** makes suggestions for To review and promise scanning you turn on in
   **Settings → AI**. It runs only for the scheduler, uses your key, honours
   your cap and switches, and never changes data: it leaves suggestions for
   you to apply.
@@ -100,7 +106,7 @@ The same **Deploy to Supabase** run deploys all seven functions: `ai`,
   scoped, revocable, limited to 120 calls a minute and logged. Its writes go
   through the same change sets as the app.
 - **`inbound`** (Release 3) turns forwarded email and the Slack message
-  shortcut into Inbox items.
+  shortcut into items under To review.
 
 `api` and `inbound` check their own credentials (a token, a private address,
 a Slack signature), so they are deployed with JWT checking off (`--no-verify-jwt`). Neither needs

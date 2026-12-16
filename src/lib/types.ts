@@ -5,6 +5,9 @@ export type Category = "todo" | "doing" | "waiting" | "done" | "dropped";
 export type Methodology = "scrum" | "kanban" | "scrumban" | "waterfall" | "shapeup" | "custom";
 export type Health = "green" | "amber" | "red";
 export type ItemType = "epic" | "story" | "task" | "bug" | "spike" | "subtask";
+/** What a task is, read from its words by the database (you can override it). */
+export type WorkKind = "task" | "commitment" | "deliverable" | "followup";
+export type Domain = "work" | "personal";
 
 interface Base {
   id: string;
@@ -53,6 +56,8 @@ export interface BriefSlot { on: boolean; at?: string }
 export interface Space extends Base {
   name: string;
   kind: "project" | "personal";
+  /** Work or Personal, for projects and areas alike */
+  domain: Domain;
   methodology: Methodology;
   status: "idea" | "planned" | "active" | "on_hold" | "done" | "cancelled";
   health: Health;
@@ -162,6 +167,9 @@ export interface Task extends Base {
   item_type: ItemType;
   title: string;
   notes: string | null;
+  /** task, commitment, deliverable or follow-up; set from the words unless kind_source is "user" */
+  work_kind: WorkKind;
+  kind_source: "auto" | "user";
   status_id: string | null;
   category: Category;
   priority: Priority;
@@ -327,6 +335,10 @@ export interface TaskFilters {
   space_ids?: string[];
   priorities?: Priority[];
   categories?: Category[];
+  /** only these labels (task, commitment, deliverable, follow-up) */
+  kinds?: WorkKind[];
+  /** only spaces that are Work or Personal; tasks with no space count as both */
+  domain?: Domain;
   person_id?: string;
   tag?: string;
   due_from?: string;
@@ -487,6 +499,9 @@ export const ENTITY_TABLE: Record<Entity, string> = {
 
 export const PRIORITIES: Priority[] = ["P0", "P1", "P2", "P3"];
 export const CATEGORIES: Category[] = ["todo", "doing", "waiting", "done", "dropped"];
+export const KINDS: WorkKind[] = ["task", "commitment", "deliverable", "followup"];
+export const KIND_LABEL: Record<WorkKind, string> = { task: "Task", commitment: "Commitment", deliverable: "Deliverable", followup: "Follow-up" };
+export const KIND_PLURAL: Record<WorkKind, string> = { task: "Tasks", commitment: "Commitments", deliverable: "Deliverables", followup: "Follow-ups" };
 export const CATEGORY_LABEL: Record<Category, string> = {
   todo: "To do", doing: "Doing", waiting: "Waiting", done: "Done", dropped: "Dropped",
 };

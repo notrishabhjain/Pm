@@ -68,7 +68,7 @@ These wake the functions on a timer.
 | --- | --- | --- |
 | `reminders` | `* * * * *` (every minute) | Push and email reminders, briefs, scheduled report drafts, webhook deliveries |
 | `calendar` | `*/5 * * * *` (every 5 minutes) | Reads the calendars you added |
-| `ai-background` | `0 * * * *` (hourly) | Inbox and promise suggestions, only if you turned them on |
+| `ai-background` | `0 * * * *` (hourly) | Suggestions for To review and promise scanning, only if you turned them on |
 
 The database schedules its own jobs (reminders queue, sprint snapshots, trash, briefs, routines); you set nothing up for those.
 
@@ -98,7 +98,7 @@ PM updates itself: when a change lands on `main`, Vercel rebuilds the site and *
 
 ## Connect
 
-Connect the phone first, then map TaskMind into PM, then add your key and calendar. Sign in to PM with the same login the phone uses. The first sign-in creates your profile, default statuses and an Inbox.
+Connect the phone first, then map TaskMind into PM, then add your key and calendar. Sign in to PM with the same login the phone uses. The first sign-in creates your profile (set to India time, IST), default statuses, an Inbox, and a few starter areas under **Work** (Product & strategy, Team & people, Stakeholders) and **Personal** (Home, Money, Health, Family). Archive or rename any you do not want.
 
 ### The phone (TaskMind 1.44 or later)
 
@@ -114,7 +114,7 @@ Open **Settings → TaskMind sync**.
 
 1. Map each TaskMind matter, area or tag to a PM project, or mark it ignored. A matter mapped to a project works both ways: filing a task into that project in PM moves it to the matter on the phone.
 2. Choose **Bring in all TaskMind tasks** once to backfill.
-3. Approve or reject TaskMind's "maybe" items from the Inbox when they appear.
+3. Decide on TaskMind's "maybe" items under **To review → From TaskMind** when they appear.
 4. Use **Pause sync** if you ever need the two apps to stop talking.
 
 Check it works:
@@ -139,17 +139,29 @@ Open **Settings → Notifications** on each device to turn on push, set quiet ho
 
 ## Everyday use
 
-Start each day on **Today**, capture everything into the **Inbox**, and file it when you have a minute.
+PM keeps three things apart so the list in front of you is only what you have to act on:
+
+| Screen | What is on it |
+| --- | --- |
+| **Today** (and **All tasks**) | Your real tasks, in order of what to do first. Nothing here is waiting for a decision. |
+| **To review** | Decisions waiting for you: the "maybe" tasks your phone found in TaskMind, and things you captured. None of it is a task until you say so. |
+| **Discarded** | Tasks you dropped, TaskMind maybes you turned down, captured notes you dismissed, and deleted items. Nothing is lost; each can be brought back. |
+
+Tidying up never creates work. The badge on **To review** counts only decisions (a TaskMind maybe or a captured note). Tasks that merely have no project are listed under **Needs a home**, which is optional and not counted.
+
+### Time zone
+
+PM runs on **India time (IST, UTC+5:30)** unless you change it. The clock beside the search bar always shows the time in the zone PM is using, and every due time, reminder, brief and log stamp follows it. If your phone or laptop is set to a different zone, a bar says so and asks whether to **Keep IST** or **Use this device's zone**. Change it any time under **Settings → Profile → Time zone**; India is at the top of the list.
 
 ### Today
 
 Today shows, top to bottom:
 
-- **Focus:** up to five items you chose for today (the number is set in Settings). Drag tasks in, or use **✨ Plan my day** to have AI propose them.
-- **Overdue**, **Due today** and **Chase today** (tasks waiting on someone whose chase date has come, and promises owed to you).
-- **Suggested:** the next best tasks, each with its reason.
-- **Check assumptions** and **Promises due soon**.
-- **Close out the day:** move what is left to tomorrow or later.
+- **To review banner:** shown only when decisions are waiting; it takes you to **To review**.
+- **Do now:** up to five items you chose for today (the number is set in Settings). Drag tasks in, or use **✨ Plan my day** to have AI propose them.
+- **Needs action:** one card with **Overdue** (with **All to today** and **All to tomorrow**), **Due today** and **Chase today** (tasks waiting on someone whose chase date has come, and promises owed to you).
+- **Suggested:** the next four best tasks, each with its reason.
+- **Also worth a look** (folded away): promises due soon, assumptions to check, and **Close out the day**, which opens itself after your close-out time.
 - Today's meetings and free time from your calendar, beside the list. Drag a task onto free time to block it.
 
 ### Capture and quick add
@@ -168,16 +180,35 @@ Press **q** (or **n**) anywhere, or the **+ Add** button, and type one line. Mar
 
 Example: `Send deck to @asha #payments !p1 fri 5pm ~30m`.
 
-Other ways into the Inbox:
+Other ways to capture something for review:
 
-- **Brain dump** on the Inbox page: one item per line, or paste messy text and choose **✨ Split with AI**.
+- **Brain dump** under **To review → Captured**: one item per line, or paste messy text and choose **✨ Split with AI**.
 - **Share to PM** from your phone's share sheet (installed app).
-- **Import CSV / JSON** on the Inbox page.
+- **Import CSV / JSON** on the **To review** page.
 - Forwarded email, the Slack shortcut and the API (see Integrations).
 
-### The Inbox
+### To review
 
-Every captured item waits here until you file it. **File ▾** on an item makes it a task (in the Inbox or any project), a promise you owe, or one owed to you; it can also split the item with AI or dismiss it. **✨ Triage with AI** proposes a home for each item; nothing moves until you apply. The Inbox also shows TaskMind "maybe" items to approve, background AI suggestions, and tasks without a project.
+Open **To review** from the sidebar (or the bottom bar on a phone). It has three tabs:
+
+- **From TaskMind:** "maybe" items your phone was not sure about, with how sure it was and the words it came from. **Add to my tasks** makes a real task (and tells the phone); **Not a task** sends it to **Discarded**.
+- **Captured:** things you typed, forwarded, shared or dumped in. **Make a task** turns one into a task; **More** makes it a promise you owe or one owed to you, or splits it with AI; **Discard** sets it aside. **✨ Triage with AI** proposes a home for each; nothing moves until you apply.
+- **Needs a home:** tasks that have no project or area yet. **Move to** files them. This is tidying, so it is never counted on the badge.
+
+### Task types
+
+Every task carries a type, worked out from its title and notes. You do not have to set anything:
+
+| Type | Typical words |
+| --- | --- |
+| **Commitment** | "I promised", "I owe", "will send", "agreed to", "assured", Hinglish like "bola" or "bhej dunga" |
+| **Deliverable** | BRD, PRD, spec, roadmap, deck, proposal, runbook, "prepare the report", "draft the plan" |
+| **Follow-up** | "follow up", "chase", "ping", "check in with", "circle back", or any task waiting on a person |
+| **Task** | Everything else (shown without a badge) |
+
+The type shows as a coloured badge on the row. To correct it, open the task and use **What it is** (Task, Commitment, Deliverable, Follow-up); **Automatic** hands control back. The rules are fixed words, not AI, so they work without a key and are the same for tasks that arrive from the phone.
+
+On **All tasks**, the chips at the top (All, Tasks, Commitments, Deliverables, Follow-ups) filter by type, with counts, and **Work** / **Personal** filter by where the task lives. **More filters** has the rest.
 
 ### Working with a task
 
@@ -191,11 +222,11 @@ Click any task to open its drawer. There you set status, priority, project, date
 
 - **Ctrl K** (⌘K on Mac) or **/** opens the command bar: search everything, jump to any page, or type a request in plain words for AI.
 - Every change shows a toast with **Undo**. A task's drawer lists its full history, and **✨ Why did this change?** explains it.
-- Deleted items sit in **Trash** for 30 days.
+- Deleted items sit in **Discarded → Deleted** for 30 days.
 
 ## Projects and methods
 
-Each project follows a method, and the method decides its workflow and tabs. Personal **areas** (Home, Health, Finance) are simpler spaces with a board and a list.
+Each project follows a method, and the method decides its workflow and tabs. **Areas** are simpler spaces with a board and a list, for ongoing responsibilities rather than something with an end. Every project or area belongs to **Work** or **Personal**, so your professional and private lives sit apart in the sidebar. Use **＋** beside **Work** or **Personal** to add one, or change it later in the space's settings (**Belongs to**).
 
 ### Create a project
 
@@ -268,7 +299,7 @@ These are the things a PM tracks besides tasks. Each has its own page in the sid
 
 A commitment is a promise with a person and a date: something **I owe** someone, or something **owed to me**.
 
-- Add one with quick add (`I owe Asha the deck fri`), from **File ▾** in the Inbox, or on the **Commitments** page.
+- Add one with quick add (`I owe Asha the deck fri`), from **More** under **To review → Captured**, or on the **Commitments** page.
 - Moving a date is a renegotiation: choose **Renegotiate date…** and give a reason. The old date, the reason and a slip count are kept.
 - Close it as **Kept**, **Broken**, **Renegotiated** or **Cancelled**. Mark one **At risk** early.
 - For promises owed to you, set a chase date. **✨ Draft a nudge** writes a polite follow-up for you to send.
@@ -334,7 +365,7 @@ A routine is a checklist that comes round on a rule, for example a monthly statu
 
 The **Weekly review** takes about 15 minutes and goes step by step:
 
-1. **Empty the Inbox.**
+1. **Clear To review.**
 2. **Overdue:** reschedule, do or drop each.
 3. **Gone quiet:** tasks untouched for three weeks.
 4. **Waiting on others:** chase or close.
@@ -388,7 +419,7 @@ AI runs only when you press a **✨** button or turn on background suggestions, 
 | Area | Actions |
 | --- | --- |
 | Today and planning | Plan my day, Write my morning brief, Help with the weekly review, What needs attention? |
-| Inbox | Split text into items, Triage inbox |
+| To review | Split text into items, Triage captured items |
 | Tasks and backlog | Break into sub-tasks, Sharpen title, estimate and priority, Refine backlog, Propose a sprint, Where does this belong? |
 | Sprints | Write stand-up digest, Summarise the retrospective |
 | Promises and deliverables | Find promises in text, Spot commitments likely to slip, Draft a nudge, Draft acceptance criteria, Do the tasks cover it? |
@@ -403,7 +434,7 @@ AI runs only when you press a **✨** button or turn on background suggestions, 
 - **Redaction:** email addresses and phone numbers are masked before sending.
 - **Log:** keep a record of each call, with its token count.
 - **Actions:** turn any action off, and edit the instructions behind it (with a reset to the default).
-- **Background suggestions:** Inbox triage and promise scanning, run hourly. They leave suggestions in the Inbox to apply or dismiss.
+- **Background suggestions:** Inbox triage and promise scanning, run hourly. They leave suggestions under **To review → Captured** to apply or dismiss.
 
 A project marked **Never send to AI** in its settings is left out of every request.
 
@@ -411,7 +442,7 @@ A project marked **Never send to AI** in its settings is left out of every reque
 
 All integrations are optional and live under **Settings → Integrations**. None of them can be used by anyone without your private address, token or signing secret.
 
-### Forward email to your Inbox
+### Forward email to PM
 
 1. Choose **Make my addresses** and copy the address shown (`…/functions/v1/inbound/email?t=…`).
 2. In an inbound-mail provider, create a route that POSTs each message to that address:
@@ -424,20 +455,20 @@ All integrations are optional and live under **Settings → Integrations**. None
 | Resend | Domains → Inbound → webhook for `email.received` |
 | Cloudflare Email Routing | An Email Worker that POSTs JSON `{from, subject, text}` to the URL |
 
-3. Forward an email to the provider's address. It arrives in the Inbox with the subject and what was written; the quoted thread and signature are dropped.
+3. Forward an email to the provider's address. It arrives under **To review → Captured** with the subject and what was written; the quoted thread and signature are dropped.
 
 Mail is accepted only from your sign-in address and the addresses under **Also accept mail from**. Everything else is refused and listed under **Recent messages**. If the address ever leaks, choose **Make new addresses**; the old ones stop working at once (the Slack address changes too).
 
-### Slack: Add to PM Inbox
+### Slack: Add to PM
 
 1. Copy the manifest shown on the screen; its Request URL is already filled in. (Make your addresses first.)
 2. At api.slack.com/apps choose **Create New App → From an app manifest**, pick your workspace, paste the manifest, and install the app.
 3. From the app's **Basic Information**, copy the **Signing Secret** and save it in PM.
-4. On any Slack message, open **⋯ More actions → Add to PM Inbox**. Only you see the confirmation. The Inbox item links back with **Open in Slack**.
+4. On any Slack message, open **⋯ More actions → Add to PM Inbox**. Only you see the confirmation. The captured item links back with **Open in Slack**.
 
 ### Link previews
 
-Paste a Jira, Linear, GitHub or Google Docs link into a task's notes or an Inbox item to see its title and status. Public GitHub links and public pages work without a token. For private items, save a read-only token:
+Paste a Jira, Linear, GitHub or Google Docs link into a task's notes or a captured item to see its title and status. Public GitHub links and public pages work without a token. For private items, save a read-only token:
 
 - **GitHub:** a fine-grained token with read access to Issues and Pull requests.
 - **Linear:** a personal API key.
@@ -459,16 +490,16 @@ Tokens are stored in Vault and used only to read previews. A preview that fails 
 | `GET /v1/tasks/:id` | One task |
 | `POST /v1/tasks` | Create a task: `{"title":"…","priority":"P1","due_at":"…"}` |
 | `PATCH /v1/tasks/:id` | Change a task, e.g. `{"category":"done"}` |
-| `DELETE /v1/tasks/:id` | Move a task to Trash |
+| `DELETE /v1/tasks/:id` | Move a task to Discarded → Deleted |
 | `GET` / `POST /v1/commitments`, `PATCH /v1/commitments/:id` | Promises |
 | `GET /v1/deliverables`, `GET /v1/objectives` | Deliverables; objectives with key results and progress |
-| `POST /v1/inbox` | Capture `{"text":"…"}` into the Inbox |
+| `POST /v1/inbox` | Capture `{"text":"…"}` for review |
 
 Calls are limited to 120 a minute and listed under **Recent calls**. Writes go through the same change history as the app, so they can be undone. **Revoke** stops a token on its next call.
 
 ### Webhooks
 
-1. **Add webhook:** a name, an `https` address, and the events (all task events, task created, completed, changed or deleted, commitment and deliverable events, Inbox item captured).
+1. **Add webhook:** a name, an `https` address, and the events (all task events, task created, completed, changed or deleted, commitment and deliverable events, captured item added).
 2. **Test** sends a `ping` within a minute.
 3. **Secret** shows the signing secret; check each delivery by computing HMAC-SHA256 of the raw body with it and comparing with the `X-PM-Signature-256: sha256=…` header.
 
@@ -491,8 +522,8 @@ Each delivery is JSON `{event, at, delivery, data}`. Failed deliveries are retri
 
 ### Your data
 
-- **Export everything:** **Download zip (data and files)** or **Data only (JSON)**. It includes items still in Trash and attached files, but not your AI key.
-- **Trash:** deleted items stay 30 days and can be restored from **Trash** in the sidebar; then they are removed for good.
+- **Export everything:** **Download zip (data and files)** or **Data only (JSON)**. It includes items still in Discarded → Deleted and attached files, but not your AI key.
+- **Deleted items:** they stay 30 days and can be restored from **Discarded → Deleted** in the sidebar; then they are removed for good.
 - **Attachments:** add files to tasks, deliverables, notes, promises, risks and decisions (up to 25 MB each). Only you can open them.
 
 ### Keyboard shortcuts

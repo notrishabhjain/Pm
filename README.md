@@ -17,8 +17,21 @@ project and sign-in with **TaskMind** and keeps tasks in two-way sync with it.
   - Suggestions come with reasons.
   - Close-out at the end of the day, which carries unfinished Focus items over.
   - AI morning brief and day plan.
-- **Inbox:** brain dump (one line, one item), AI split, filing, and CSV/JSON
-  import.
+- **To review:** the screen for decisions, kept apart from your task list.
+  - "Maybe" tasks from TaskMind: add to tasks, or turn down.
+  - Captured items: brain dump (one line, one item), AI split, filing, and
+    CSV/JSON import.
+  - Tasks without a project ("Needs a home"), which is tidying and never
+    counted on the badge.
+- **Discarded:** dropped tasks, turned-down TaskMind maybes, dismissed notes and
+  deleted items, each with a way back.
+- **Task types:** every task is marked task, commitment, deliverable or
+  follow-up from its title and notes (rule-based, no AI key needed, also for
+  tasks arriving from the phone). It can be overridden per task.
+- **Work and Personal:** every project or area belongs to one of the two, with
+  starter areas for each, and the task list filters by both type and domain.
+- **India time:** profile time zone defaults to Asia/Kolkata; the header shows
+  the live time in IST and warns if the device is in another zone.
 - **Quick add** (`q`): natural-language dates, priorities, tags and spaces, plus
   "owe / owed" markers that create commitments.
 - **Command bar** (`Ctrl/Cmd-K`): search, navigation, and Ask AI.
@@ -132,7 +145,7 @@ Against the release plan in the requirements doc:
   - meeting prep sheets;
   - notes linked to events;
   - prep and "what was agreed?" prompts.
-- Inbox: TaskMind "maybe" items to approve or reject, and background AI
+- To review: TaskMind "maybe" items to approve or reject, and background AI
   suggestions to apply or dismiss.
 - Reports:
   - Word and Excel export;

@@ -2,33 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { useStore } from "@/lib/data/store";
-import { isOpenTask, isTaskOverdue, personName, spaceName, statusFor, tzOf } from "@/lib/data/select";
+import { isOpenTask, isTaskOverdue, kindOf, personName, spaceName, statusFor, tzOf } from "@/lib/data/select";
 import { addDays, dueToIso, todayIn, toZoned } from "@/lib/dates";
 import { compareRank } from "@/lib/rank";
-import { CATEGORIES, CATEGORY_LABEL, PRIORITIES, type Category, type Op, type Priority, type Task, type TaskFilters } from "@/lib/types";
-import { fieldLabel, groupKey, matchesField } from "@/lib/customFields";
+import { CATEGORIES, CATEGORY_LABEL, KIND_PLURAL, KINDS, PRIORITIES, type Category, type Domain, type Op, type Priority, type Task, type TaskFilters, type WorkKind } from "@/lib/types";
+import { fieldLabel, groupKey } from "@/lib/customFields";
 import type { CustomField } from "@/lib/types";
+import { filterTasks } from "@/lib/taskFilter";
 import { DraggableTaskRow } from "./task/TaskRow";
-import { Button, Check, Empty, Input, Menu, Select } from "./ui";
-
-export function filterTasks(tasks: Task[], f: TaskFilters, tz: string, fields: CustomField[] = []): Task[] {
-  const text = f.text?.trim().toLowerCase();
-  const customs = fields.filter((cf) => f.custom?.[cf.id]?.trim());
-  return tasks.filter((t) => {
-    if (t.deleted_at) return false;
-    if (customs.some((cf) => !matchesField(t, cf, f.custom![cf.id]))) return false;
-    if (f.space_ids?.length && !f.space_ids.includes(t.space_id ?? "inbox")) return false;
-    if (f.priorities?.length && !f.priorities.includes(t.priority)) return false;
-    if (f.categories?.length && !f.categories.includes(t.category)) return false;
-    if (f.person_id && t.assignee_person_id !== f.person_id && t.waiting_person_id !== f.person_id) return false;
-    if (f.tag && !t.tags.some((x) => x.toLowerCase() === f.tag!.toLowerCase())) return false;
-    const due = t.due_at ? toZoned(t.due_at, tz).date : null;
-    if (f.due_from && (!due || due < f.due_from)) return false;
-    if (f.due_to && (!due || due > f.due_to)) return false;
-    if (text && !t.title.toLowerCase().includes(text) && !(t.notes ?? "").toLowerCase().includes(text)) return false;
-    return true;
-  });
-}
+import { Button, Check, Chip, Empty, Input, KIND_ICON, Menu, Select } from "./ui";
 
 type Group = NonNullable<TaskFilters["group_by"]>;
 
@@ -42,11 +24,18 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
   const tz = tzOf(data);
   const today = todayIn(tz);
   const [sel, setSel] = useState<Set<string>>(new Set());
+  const [more, setMore] = useState(false);
   const fields = useMemo(() => (spaceId ? data.customFields.filter((f) => f.space_id === spaceId).sort((a, b) => a.position - b.position) : []), [data.customFields, spaceId]);
-  const list = useMemo(() => filterTasks(tasks, filters, tz, fields).sort((a, b) => {
+  // counts on the type chips ignore the type filter itself, so they say what each chip would show
+  const kindCounts = useMemo(() => {
+    const c: Record<WorkKind, number> = { task: 0, commitment: 0, deliverable: 0, followup: 0 };
+    for (const t of filterTasks(tasks, { ...filters, kinds: undefined }, tz, fields, data.spaces)) c[kindOf(t)]++;
+    return c;
+  }, [tasks, filters, tz, fields, data.spaces]);
+  const list = useMemo(() => filterTasks(tasks, filters, tz, fields, data.spaces).sort((a, b) => {
     const da = a.due_at ?? "9999", db = b.due_at ?? "9999";
     return da === db ? compareRank(a, b) : da < db ? -1 : 1;
-  }), [tasks, filters, tz, fields]);
+  }), [tasks, filters, tz, fields, data.spaces]);
 
   const group = (filters.group_by ?? "none") as Group;
   const groups = useMemo(() => {
@@ -86,50 +75,75 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-        <Input className="w-48" placeholder="Filter text" value={filters.text ?? ""} onChange={(e) => set({ text: e.target.value })} aria-label="Filter text" />
-        {!hideSpaceFilter ? (
-          <Select aria-label="Space" value={filters.space_ids?.[0] ?? ""} onChange={(e) => set({ space_ids: e.target.value ? [e.target.value] : [] })}>
-            <option value="">All spaces</option>
-            <option value="inbox">Inbox</option>
-            {data.spaces.filter((s) => !s.archived_at).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+      <div className="mb-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Type">
+          <Chip active={!filters.kinds?.length} onClick={() => set({ kinds: [] })}>All</Chip>
+          {KINDS.map((k) => (
+            <Chip key={k} active={filters.kinds?.length === 1 && filters.kinds[0] === k} count={kindCounts[k]}
+              onClick={() => set({ kinds: filters.kinds?.length === 1 && filters.kinds[0] === k ? [] : [k] })}>
+              <span aria-hidden>{KIND_ICON[k]}</span>{KIND_PLURAL[k]}
+            </Chip>
+          ))}
+          {!hideSpaceFilter ? (
+            <span className="ml-auto flex items-center gap-2" role="group" aria-label="Work or personal">
+              {(["work", "personal"] as Domain[]).map((d) => (
+                <Chip key={d} active={filters.domain === d} onClick={() => set({ domain: filters.domain === d ? undefined : d })}>{d === "work" ? "💼 Work" : "🏠 Personal"}</Chip>
+              ))}
+            </span>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <Input className="w-56" placeholder="Search tasks" value={filters.text ?? ""} onChange={(e) => set({ text: e.target.value })} aria-label="Filter text" />
+          <Select aria-label="Status" value={filters.categories?.join(",") ?? ""} onChange={(e) => set({ categories: e.target.value ? (e.target.value.split(",") as Category[]) : [] })}>
+            <option value="todo,doing,waiting">Open</option>
+            <option value="">Any status</option>
+            {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
           </Select>
+          <Select aria-label="Group by" value={group} onChange={(e) => set({ group_by: e.target.value as Group })}>
+            <option value="none">No grouping</option>
+            <option value="due">Group by due</option>
+            <option value="space">Group by project or area</option>
+            <option value="status">Group by status</option>
+            <option value="person">Group by person</option>
+            <option value="deliverable">Group by deliverable</option>
+            {fields.map((f) => <option key={f.id} value={`field:${f.id}`}>Group by {f.name}</option>)}
+          </Select>
+          <button type="button" aria-expanded={more} onClick={() => setMore((v) => !v)} className="rounded-lg px-2 py-1.5 text-sm text-brand-600 hover:bg-black/5">
+            {more ? "Fewer filters" : "More filters"}
+          </button>
+        </div>
+        {more ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border line bg-[var(--panel)] p-3 text-sm">
+            {!hideSpaceFilter ? (
+              <Select aria-label="Space" value={filters.space_ids?.[0] ?? ""} onChange={(e) => set({ space_ids: e.target.value ? [e.target.value] : [] })}>
+                <option value="">All projects and areas</option>
+                <option value="inbox">No project or area</option>
+                {data.spaces.filter((s) => !s.archived_at).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </Select>
+            ) : null}
+            <Select aria-label="Priority" value={filters.priorities?.[0] ?? ""} onChange={(e) => set({ priorities: e.target.value ? [e.target.value as Priority] : [] })}>
+              <option value="">Any priority</option>
+              {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
+            </Select>
+            <Select aria-label="Person" value={filters.person_id ?? ""} onChange={(e) => set({ person_id: e.target.value || undefined })}>
+              <option value="">Anyone</option>
+              {data.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </Select>
+            <Input className="w-28" placeholder="Tag" value={filters.tag ?? ""} onChange={(e) => set({ tag: e.target.value || undefined })} aria-label="Tag" />
+            <label className="flex items-center gap-1 text-xs muted">Due from <Input type="date" className="w-36" value={filters.due_from ?? ""} onChange={(e) => set({ due_from: e.target.value || undefined })} /></label>
+            <label className="flex items-center gap-1 text-xs muted">to <Input type="date" className="w-36" value={filters.due_to ?? ""} onChange={(e) => set({ due_to: e.target.value || undefined })} /></label>
+            {fields.map((f) => f.kind === "select" ? (
+              <Select key={f.id} aria-label={f.name} value={filters.custom?.[f.id] ?? ""} onChange={(e) => set({ custom: { ...filters.custom, [f.id]: e.target.value } })}>
+                <option value="">Any {f.name}</option>
+                <option value="(empty)">No {f.name}</option>
+                {f.options.map((o) => <option key={o}>{o}</option>)}
+              </Select>
+            ) : (
+              <Input key={f.id} className="w-32" aria-label={f.name} placeholder={f.kind === "text" ? f.name : `${f.name} >=…`} title={f.kind === "text" ? undefined : "Use >= or <=, or (empty)"}
+                value={filters.custom?.[f.id] ?? ""} onChange={(e) => set({ custom: { ...filters.custom, [f.id]: e.target.value } })} />
+            ))}
+          </div>
         ) : null}
-        <Select aria-label="Status" value={filters.categories?.join(",") ?? ""} onChange={(e) => set({ categories: e.target.value ? (e.target.value.split(",") as Category[]) : [] })}>
-          <option value="todo,doing,waiting">Open</option>
-          <option value="">Any status</option>
-          {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
-        </Select>
-        <Select aria-label="Priority" value={filters.priorities?.[0] ?? ""} onChange={(e) => set({ priorities: e.target.value ? [e.target.value as Priority] : [] })}>
-          <option value="">Any priority</option>
-          {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
-        </Select>
-        <Select aria-label="Person" value={filters.person_id ?? ""} onChange={(e) => set({ person_id: e.target.value || undefined })}>
-          <option value="">Anyone</option>
-          {data.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </Select>
-        <Input className="w-28" placeholder="Tag" value={filters.tag ?? ""} onChange={(e) => set({ tag: e.target.value || undefined })} aria-label="Tag" />
-        <label className="flex items-center gap-1 text-xs muted">Due from <Input type="date" className="w-36" value={filters.due_from ?? ""} onChange={(e) => set({ due_from: e.target.value || undefined })} /></label>
-        <label className="flex items-center gap-1 text-xs muted">to <Input type="date" className="w-36" value={filters.due_to ?? ""} onChange={(e) => set({ due_to: e.target.value || undefined })} /></label>
-        <Select aria-label="Group by" value={group} onChange={(e) => set({ group_by: e.target.value as Group })}>
-          <option value="none">No grouping</option>
-          <option value="due">Group by due</option>
-          <option value="space">Group by space</option>
-          <option value="status">Group by status</option>
-          <option value="person">Group by person</option>
-          <option value="deliverable">Group by deliverable</option>
-          {fields.map((f) => <option key={f.id} value={`field:${f.id}`}>Group by {f.name}</option>)}
-        </Select>
-        {fields.map((f) => f.kind === "select" ? (
-          <Select key={f.id} aria-label={f.name} value={filters.custom?.[f.id] ?? ""} onChange={(e) => set({ custom: { ...filters.custom, [f.id]: e.target.value } })}>
-            <option value="">Any {f.name}</option>
-            <option value="(empty)">No {f.name}</option>
-            {f.options.map((o) => <option key={o}>{o}</option>)}
-          </Select>
-        ) : (
-          <Input key={f.id} className="w-32" aria-label={f.name} placeholder={f.kind === "text" ? f.name : `${f.name} >=…`} title={f.kind === "text" ? undefined : "Use >= or <=, or (empty)"}
-            value={filters.custom?.[f.id] ?? ""} onChange={(e) => set({ custom: { ...filters.custom, [f.id]: e.target.value } })} />
-        ))}
       </div>
 
       {chosen.length ? (

@@ -121,7 +121,7 @@ Secrets** and add:
 | --- | --- | --- |
 | `reminders` | `* * * * *` (every minute) | push and email reminders, briefs, scheduled report drafts, webhook deliveries and retries |
 | `calendar` | `*/5 * * * *` (every 5 minutes) | reads the ICS calendars you added |
-| `ai-background` | `0 * * * *` (every hour) | Inbox and promise suggestions, only for users who turned them on |
+| `ai-background` | `0 * * * *` (every hour) | Suggestions for the To review screen and promise scanning, only for users who turned them on |
 
 The database schedules its own jobs too (reminders, sprint snapshots, trash,
 briefs and routines). You don't add those.
@@ -190,7 +190,7 @@ briefs and routines). You don't add those.
 
 ## G. Integrations (Release 3, all optional; in Settings → Integrations)
 
-**Forward email to your Inbox**
+**Forward email to PM**
 1. Choose **Make my addresses**, then copy the email address it shows.
 2. In your inbound-mail provider, create an inbound route or webhook that
    POSTs to that address:
@@ -203,7 +203,7 @@ briefs and routines). You don't add those.
    | Resend | Domains → Inbound → webhook for `email.received` |
    | Cloudflare Email Routing | Email Worker that `fetch`es the URL with JSON `{from, subject, text}` |
 
-3. Forward a mail to the provider's address. It appears in the Inbox with the
+3. Forward a mail to the provider's address. It appears under To review → Captured with the
    subject and what was written.
 
 Only your sign-in address and the addresses on the allow list are accepted.

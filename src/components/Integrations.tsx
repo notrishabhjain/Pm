@@ -1,5 +1,6 @@
 "use client";
 
+import { fmtClock, fmtDay, fmtStamp } from "@/lib/dates";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { errorText, useStore } from "@/lib/data/store";
@@ -96,7 +97,7 @@ function ForwardEmail() {
           <summary className="cursor-pointer muted">Recent messages</summary>
           <ul className="mt-1 space-y-0.5 text-xs">
             {log.map((l, i) => (
-              <li key={i}>{new Date(l.created_at).toLocaleString()} · {l.kind} · {l.sender ?? "?"} · {l.accepted ? "added" : `refused: ${l.reason}`}</li>
+              <li key={i}>{fmtStamp(l.created_at)} · {l.kind} · {l.sender ?? "?"} · {l.accepted ? "added" : `refused: ${l.reason}`}</li>
             ))}
           </ul>
         </details>
@@ -282,8 +283,8 @@ curl -H "Authorization: Bearer pmw_…" ${base}/tasks?category=todo`}</Code>
                 <td className="py-1">{t.name}</td>
                 <td className="font-mono text-xs">{t.prefix}…</td>
                 <td>{t.scopes.join(", ")}</td>
-                <td className="text-xs">{t.last_used_at ? new Date(t.last_used_at).toLocaleString() : "Never"}</td>
-                <td className="text-xs">{t.expires_at ? new Date(t.expires_at).toLocaleDateString() : "Never"}</td>
+                <td className="text-xs">{t.last_used_at ? fmtStamp(t.last_used_at) : "Never"}</td>
+                <td className="text-xs">{t.expires_at ? fmtDay(t.expires_at) : "Never"}</td>
                 <td className="text-right"><Button size="sm" tone="danger" onClick={async () => { await supabase.rpc("pm_revoke_api_token", { p_id: t.id }); await load(); }}>Revoke</Button></td>
               </tr>
             ))}
@@ -294,7 +295,7 @@ curl -H "Authorization: Bearer pmw_…" ${base}/tasks?category=todo`}</Code>
         <details className="mt-2 text-sm">
           <summary className="cursor-pointer muted">Recent calls</summary>
           <ul className="mt-1 space-y-0.5 font-mono text-xs">
-            {calls.map((c, i) => <li key={i}>{new Date(c.at).toLocaleTimeString()} {c.method} {c.path} → {c.status ?? "…"}</li>)}
+            {calls.map((c, i) => <li key={i}>{fmtClock(c.at)} {c.method} {c.path} → {c.status ?? "…"}</li>)}
           </ul>
         </details>
       ) : null}
@@ -354,7 +355,7 @@ function Webhooks() {
               </div>
               <div className="text-xs muted">
                 {h.events.join(", ")}
-                {h.last_sent_at ? ` · last delivered ${new Date(h.last_sent_at).toLocaleString()}` : ""}
+                {h.last_sent_at ? ` · last delivered ${fmtStamp(h.last_sent_at)}` : ""}
                 {h.last_error ? ` · last error: ${h.last_error}` : ""}
                 {h.failures ? ` · ${h.failures} failure${h.failures === 1 ? "" : "s"} in a row` : ""}
               </div>
@@ -367,7 +368,7 @@ function Webhooks() {
           <summary className="cursor-pointer muted">Recent deliveries</summary>
           <ul className="mt-1 space-y-0.5 text-xs">
             {deliveries.map((d) => (
-              <li key={d.id}>{new Date(d.created_at).toLocaleString()} · {d.event} · {d.state}{d.status_code ? ` (${d.status_code})` : ""}{d.error ? ` · ${d.error}` : ""}{d.attempts > 1 ? ` · try ${d.attempts}` : ""}</li>
+              <li key={d.id}>{fmtStamp(d.created_at)} · {d.event} · {d.state}{d.status_code ? ` (${d.status_code})` : ""}{d.error ? ` · ${d.error}` : ""}{d.attempts > 1 ? ` · try ${d.attempts}` : ""}</li>
             ))}
           </ul>
         </details>
