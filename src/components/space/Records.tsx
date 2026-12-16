@@ -8,6 +8,7 @@ import { formatDate, startOfWeek, todayIn } from "@/lib/dates";
 import type { Decision, Health, RaidItem, Space, StatusUpdate } from "@/lib/types";
 import { useUi } from "../shell/ui-state";
 import { Badge, Button, Card, cx, Empty, Field, HealthDot, Input, Menu, Modal, Select, Tabs, Textarea } from "../ui";
+import { Attachments } from "../Attachments";
 
 const RAID_STATUS: Record<RaidItem["kind"], RaidItem["status"][]> = {
   risk: ["open", "mitigating", "occurred", "closed"],
@@ -103,6 +104,7 @@ function RaidEditor({ item, kind, space, onClose }: { item: RaidItem | null; kin
         ) : null}
         {kind === "assumption" ? <Field label="Validate by"><Input type="date" value={f.validate_by ?? ""} onChange={(e) => set({ validate_by: e.target.value || null })} /></Field> : null}
         <Field label="Owner"><Select className="w-full" value={f.owner_person_id ?? ""} onChange={(e) => set({ owner_person_id: e.target.value || null })}><option value="">Me</option>{data.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></Field>
+        {item ? <div className="col-span-2"><Attachments entityType="raid" entityId={item.id} /></div> : null}
       </div>
     </Modal>
   );
@@ -162,6 +164,7 @@ function DecisionEditor({ d, spaceId, onClose }: { d: Decision | null; spaceId?:
         <Field label="Decided on"><Input type="date" value={f.decided_on ?? ""} onChange={(e) => set({ decided_on: e.target.value || null })} /></Field>
         <Field label="Space" className="col-span-2"><Select className="w-full" value={f.space_id ?? ""} onChange={(e) => set({ space_id: e.target.value || null })}><option value="">None</option>{data.spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
         {d?.source_quote ? <p className="col-span-2 border-l-2 border-brand-500 pl-2 text-xs italic">“{d.source_quote}”</p> : null}
+        {d ? <div className="col-span-2"><Attachments entityType="decision" entityId={d.id} /></div> : null}
       </div>
     </Modal>
   );

@@ -6,12 +6,13 @@ import { useDndMonitor, useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useStore } from "@/lib/data/store";
 import { isOpenTask, isTaskOverdue, tzOf, personName } from "@/lib/data/select";
-import { addDays, dueToIso, formatDue, todayIn, toZoned } from "@/lib/dates";
+import { addDays, dueToIso, formatDate, formatDue, todayIn, toZoned } from "@/lib/dates";
 import { rankBetween, ranksAfter } from "@/lib/rank";
 import { suggest } from "@/lib/scoring";
 import type { Commitment, Op, Task } from "@/lib/types";
 import { useUi } from "@/components/shell/ui-state";
 import { DraggableTaskRow, SortableTaskRow } from "@/components/task/TaskRow";
+import { DayAgenda } from "@/components/DayAgenda";
 import { Button, Card, cx, Empty, PageHeader, PriorityBadge, Spinner } from "@/components/ui";
 
 const byFocus = (a: Task, b: Task) => ((a.focus_rank ?? "") < (b.focus_rank ?? "") ? -1 : (a.focus_rank ?? "") > (b.focus_rank ?? "") ? 1 : 0);
@@ -37,8 +38,10 @@ export default function TodayPage() {
 
   const suggestions = useMemo(() => suggest(open, data.commitments, {
     tz, spaces: data.spaces, links: data.links, people: data.people, commitments: data.commitments,
-    openIds: new Set(open.map((t) => t.id)),
-  }, focusIds), [open, data.commitments, data.spaces, data.links, data.people, tz, focus.length]);
+    openIds: new Set(open.map((t) => t.id)), weights: data.profile?.score_weights ?? undefined,
+  }, focusIds), [open, data.commitments, data.spaces, data.links, data.people, data.profile?.score_weights, tz, focus.length]);
+  // FR-RSK-4: assumptions whose validate-by date has come
+  const toValidate = data.raid.filter((r) => r.kind === "assumption" && r.status === "open" && r.validate_by && r.validate_by <= today);
 
   const addToFocus = async (t: Task, index = focus.length) => {
     if (focus.length >= focusSize && !focusIds.has(t.id)) {
@@ -165,6 +168,26 @@ export default function TodayPage() {
               </ul>
             ) : <Empty>No suggestions: nothing pressing.</Empty>}
           </Card>
+
+          <DayAgenda day={today} focus={focus} />
+
+          {toValidate.length ? (
+            <Card title={`Check assumptions (${toValidate.length})`}>
+              <ul className="space-y-2">
+                {toValidate.map((r) => (
+                  <li key={r.id} className="text-sm">
+                    <div className="truncate">{r.title}</div>
+                    <div className="flex items-center gap-1.5 text-xs muted">
+                      <span className="min-w-0 flex-1 truncate">{data.spaces.find((s) => s.id === r.space_id)?.name} · check by {formatDate(r.validate_by)}</span>
+                      <Button size="sm" onClick={() => apply([{ op: "update", entity: "raid", id: r.id, fields: { status: "validated" } }], { label: "Assumption confirmed" })}>Confirmed</Button>
+                      <Button size="sm" onClick={() => apply([{ op: "update", entity: "raid", id: r.id, fields: { status: "invalid" } }], { label: "Assumption marked wrong" })}>Wrong</Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs muted">A wrong assumption is a risk: add one on the project&apos;s RAID tab if it needs action.</p>
+            </Card>
+          ) : null}
 
           {oweSoon.length ? (
             <Card title="Promises due soon">

@@ -28,6 +28,7 @@ export default function PersonPage() {
   return (
     <div>
       <PageHeader title={p.name} sub={[p.role, p.organisation].filter(Boolean).join(", ")} actions={<>
+        <Link href={`/prep?people=${p.id}`} className="inline-flex items-center rounded-lg border line px-3 py-1.5 text-sm hover:bg-black/5">Prep sheet</Link>
         <Button onClick={() => openAi({ action: "person_brief", focus: { entity: "person", id: p.id } })}>✨ Brief me</Button>
         <Button tone="ghost" onClick={async () => { await apply([{ op: "delete", entity: "person", id: p.id }], { label: "Moved to Trash" }); router.push("/people"); }}>Delete</Button>
       </>} />

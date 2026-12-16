@@ -6,12 +6,13 @@ import { AI_ACTIONS, AI_MODULES } from "@shared/ai";
 import { supabase } from "@/lib/supabase";
 import { errorText, useStore } from "@/lib/data/store";
 import { MAPPING_TABLE } from "@/lib/sync/mapping";
+import { WEIGHT_KEYS } from "@/lib/scoring";
 import { pushConfigured, pushSupported, subscribePush, unsubscribePush } from "@/lib/push";
 import { PRIORITIES, type AiCallLog, type AiProvider, type Profile, type SyncLogRow, type TmMapping } from "@/lib/types";
 import { useSession } from "@/components/AuthGate";
 import { Badge, Button, Card, Check, cx, download, Empty, Field, Input, Modal, PageHeader, Select, Tabs, Textarea } from "@/components/ui";
 
-type Tab = "profile" | "ai" | "sync" | "notifications" | "account" | "data";
+type Tab = "profile" | "ai" | "sync" | "calendar" | "notifications" | "account" | "data";
 
 export default function SettingsPage() {
   return <Suspense><Settings /></Suspense>;
@@ -25,12 +26,13 @@ function Settings() {
     <div>
       <PageHeader title="Settings" />
       <Tabs label="Settings" value={tab} onChange={(t) => router.replace(`/settings?tab=${t}`)} tabs={[
-        { id: "profile", label: "Profile" }, { id: "ai", label: "AI" }, { id: "sync", label: "TaskMind sync" },
+        { id: "profile", label: "Profile" }, { id: "ai", label: "AI" }, { id: "sync", label: "TaskMind sync" }, { id: "calendar", label: "Calendar" },
         { id: "notifications", label: "Notifications" }, { id: "account", label: "Account" }, { id: "data", label: "Your data" },
       ]} />
       {tab === "profile" ? <ProfileTab /> : null}
       {tab === "ai" ? <AiTab /> : null}
       {tab === "sync" ? <SyncTab /> : null}
+      {tab === "calendar" ? <CalendarTab /> : null}
       {tab === "notifications" ? <NotifyTab /> : null}
       {tab === "account" ? <AccountTab /> : null}
       {tab === "data" ? <DataTab /> : null}
@@ -77,6 +79,22 @@ function ProfileTab() {
           {PRIORITIES.map((k) => (
             <Field key={k} label={`${k} means`}><Input defaultValue={p.priority_labels[k]} onBlur={(e) => save({ priority_labels: { ...p.priority_labels, [k]: e.target.value } })} /></Field>
           ))}
+        </div>
+      </Card>
+      <Card title="What Today suggests" className="lg:col-span-2" actions={p.score_weights ? <Button size="sm" tone="ghost" onClick={() => save({ score_weights: null })}>Reset</Button> : null}>
+        <p className="mb-3 text-sm muted">How much each reason counts when Today picks suggestions. 0 turns a reason off; 2 counts it double.</p>
+        <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+          {WEIGHT_KEYS.map(({ key, label }) => {
+            const v = p.score_weights?.[key] ?? 1;
+            return (
+              <label key={key} className="flex items-center gap-2 text-sm">
+                <span className="w-40 shrink-0">{label}</span>
+                <input type="range" min={0} max={3} step={0.5} value={v} aria-label={`${label} weight`} className="min-w-0 flex-1 accent-brand-600"
+                  onChange={(e) => save({ score_weights: { ...(p.score_weights ?? {}), [key]: Number(e.target.value) } })} />
+                <span className="w-8 text-right tabular-nums text-xs muted">×{v}</span>
+              </label>
+            );
+          })}
         </div>
       </Card>
     </div>
@@ -160,7 +178,24 @@ function AiTab() {
           </div>
         ) : null}
       </Card>
-      <Card title="AI actions" actions={<span className="text-xs muted">Turn any off; edit its instruction</span>}>
+      {p ? (
+        <Card title="In the background" actions={<span className="text-xs muted">Uses your key; never changes anything by itself</span>}>
+          <div className="space-y-2">
+            <Check label="Sort new Inbox items into tasks, promises and decisions" checked={!!p.ai_background?.inbox_triage} onChange={(v) => save({ ai_background: { ...p.ai_background, inbox_triage: v } })} />
+            <Check label="Each day, flag promises that look likely to slip" checked={!!p.ai_background?.commitment_scan} onChange={(v) => save({ ai_background: { ...p.ai_background, commitment_scan: v } })} />
+            <p className="text-xs muted">Suggestions wait in the Inbox for you to apply or dismiss. They count towards the daily cap, follow the switches below, and leave out never-send spaces.</p>
+          </div>
+        </Card>
+      ) : null}
+      <Card title="AI actions" actions={<>
+        <span className="text-xs muted">Turn any off; edit its instruction</span>
+        {Object.values(settings).some((x) => x.prompt_override) ? <Button size="sm" tone="ghost" onClick={async () => {
+          if (!confirm("Put every edited instruction back to the default?")) return;
+          for (const [feature, x] of Object.entries(settings)) if (x.prompt_override) await supabase.rpc("pm_ai_set_feature", { p_feature: feature, p_enabled: x.enabled, p_prompt: null });
+          void load();
+        }}>Reset all instructions</Button> : null}
+      </>}>
+        <p className="mb-3 text-xs muted">An edited instruction replaces the default one for that action. The reply format, the rule that every change must point at a real item, and the quote check for text the AI reads are added by the server and cannot be edited, so a bad instruction makes poorer suggestions but cannot change anything without your say-so. If an action starts giving odd answers, reset it.</p>
         <div className="space-y-3">
           {AI_MODULES.map((m) => {
             const acts = AI_ACTIONS.filter((a) => a.module === m);
@@ -274,6 +309,7 @@ function ActionRow({ id, label, prompt, s, onSaved }: { id: string; label: strin
       {edit ? (
         <div className="ml-6 mt-1 space-y-1">
           <Textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={prompt} />
+          {text ? <details className="text-xs muted"><summary className="cursor-pointer">Default instruction</summary><p className="mt-1 whitespace-pre-wrap">{prompt}</p></details> : null}
           <div className="flex gap-2">
             <Button size="sm" onClick={() => set(enabled, text || null)}>Save instruction</Button>
             {s?.prompt_override ? <Button size="sm" tone="ghost" onClick={() => { setText(""); void set(enabled, null); }}>Use default</Button> : null}
@@ -406,12 +442,100 @@ function NotifyTab() {
         </div>
         {msg ? <p role="status" className="mt-2 text-sm">{msg}</p> : null}
       </Card>
+      <Card title="Briefs" actions={<span className="text-xs muted">In the bell, and by push or email if on</span>}>
+        <div className="space-y-3">
+          {([["morning", "Morning brief", "Focus, what is due and what to chase"], ["evening", "Evening close-out", "What is still open, and tomorrow"]] as const).map(([k, label, help]) => (
+            <div key={k} className="flex items-center gap-3">
+              <div className="min-w-0 flex-1"><Check label={label} checked={p.briefs[k].on} onChange={(v) => save({ briefs: { ...p.briefs, [k]: { ...p.briefs[k], on: v } } })} /><span className="ml-6 block text-xs muted">{help}</span></div>
+              <Input type="time" aria-label={`${label} time`} className="w-32" value={p.briefs[k].at ?? (k === "morning" ? "08:30" : "18:30")} disabled={!p.briefs[k].on}
+                onChange={(e) => save({ briefs: { ...p.briefs, [k]: { ...p.briefs[k], at: e.target.value } } })} />
+            </div>
+          ))}
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1"><Check label="Weekly review reminder" checked={p.briefs.weekly.on} onChange={(v) => save({ briefs: { ...p.briefs, weekly: { ...p.briefs.weekly, on: v } } })} /><span className="ml-6 block text-xs muted">Promises slipping, projects not updated</span></div>
+            <Select aria-label="Weekly day" value={p.briefs.weekly.day ?? 5} disabled={!p.briefs.weekly.on} onChange={(e) => save({ briefs: { ...p.briefs, weekly: { ...p.briefs.weekly, day: Number(e.target.value) } } })}>
+              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, i) => <option key={d} value={i}>{d}</option>)}
+            </Select>
+            <Input type="time" aria-label="Weekly time" className="w-32" value={p.briefs.weekly.at ?? "16:00"} disabled={!p.briefs.weekly.on}
+              onChange={(e) => save({ briefs: { ...p.briefs, weekly: { ...p.briefs.weekly, at: e.target.value } } })} />
+          </div>
+          <p className="text-xs muted">A brief with nothing to say is not sent.</p>
+        </div>
+      </Card>
       <Card title="Quiet hours">
         <div className="grid grid-cols-2 gap-3">
           <Check label="No push or email during quiet hours" checked={p.quiet_hours.enabled} onChange={(v) => save({ quiet_hours: { ...p.quiet_hours, enabled: v } })} />
           <span />
           <Field label="From"><Input type="time" value={p.quiet_hours.start} onChange={(e) => save({ quiet_hours: { ...p.quiet_hours, start: e.target.value } })} /></Field>
           <Field label="To"><Input type="time" value={p.quiet_hours.end} onChange={(e) => save({ quiet_hours: { ...p.quiet_hours, end: e.target.value } })} /></Field>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Calendar (FR-PLN-2, FR-MTG-4): read-only ICS feeds
+// ---------------------------------------------------------------------------
+
+function CalendarTab() {
+  const { data, apply, reload, toast } = useStore();
+  const save = useProfileSave();
+  const [name, setName] = useState("Work");
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const p = data.profile;
+  const valid = /^(https|webcal):\/\/[^\s]+$/i.test(url.trim());
+  const sync = async () => {
+    setBusy(true);
+    const { data: res, error } = await supabase.functions.invoke("calendar", { body: {} });
+    setBusy(false);
+    const r = res as { ok?: number; failed?: number } | null;
+    if (error) toast({ text: `Sync failed: ${errorText(error)}`, tone: "error" });
+    else if (r?.failed) toast({ text: `${r.failed} calendar${r.failed === 1 ? "" : "s"} could not be read. See the error below.`, tone: "error" });
+    else toast({ text: "Calendar synced", tone: "ok" });
+    await reload();
+  };
+  const add = async () => {
+    if (!valid) return;
+    const res = await apply([{ op: "create", entity: "calendar_source", fields: { name: name.trim() || "Calendar", ics_url: url.trim() } }], { label: "Calendar added" });
+    if (res) { setUrl(""); await sync(); }
+  };
+  if (!p) return null;
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card title="Calendars" actions={data.calendarSources.length ? <Button size="sm" onClick={sync} disabled={busy}>{busy ? "Syncing…" : "Sync now"}</Button> : null}>
+        <ul className="space-y-2">
+          {data.calendarSources.map((c) => (
+            <li key={c.id} className="flex items-start gap-2 text-sm">
+              <input type="color" aria-label={`${c.name} colour`} className="mt-0.5 h-5 w-6 shrink-0 cursor-pointer" value={c.colour ?? "#64748b"}
+                onChange={(e) => apply([{ op: "update", entity: "calendar_source", id: c.id, fields: { colour: e.target.value } }], { quiet: true })} />
+              <div className="min-w-0 flex-1">
+                <div className="font-medium">{c.name}</div>
+                <div className="truncate text-xs muted">{c.ics_url.replace(/(\/\/[^/]+\/).{8,}/, "$1…")}</div>
+                <div className={cx("text-xs", c.last_error ? "text-red-600" : "muted")}>
+                  {c.last_error ? `Last sync failed: ${c.last_error}` : c.last_synced_at ? `Synced ${new Date(c.last_synced_at).toLocaleString()}` : "Not synced yet"}
+                </div>
+              </div>
+              <button type="button" className="text-xs muted" aria-label={`Remove ${c.name}`} onClick={() => { if (confirm(`Remove ${c.name}? Its meetings disappear from the app.`)) void apply([{ op: "delete", entity: "calendar_source", id: c.id }], { label: "Calendar removed" }); }}>✕</button>
+            </li>
+          ))}
+          {!data.calendarSources.length ? <li className="text-sm muted">No calendars yet.</li> : null}
+        </ul>
+        <div className="mt-4 grid gap-2 border-t line pt-3">
+          <Field label="Name"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
+          <Field label="Secret ICS address" hint="In Outlook: Settings → Calendar → Shared calendars → Publish a calendar → ICS. In Google Calendar: Settings → your calendar → Secret address in iCal format. The app only reads it.">
+            <Input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…/calendar.ics" />
+          </Field>
+          <div><Button tone="primary" onClick={add} disabled={!valid || busy}>Add and sync</Button></div>
+        </div>
+        <p className="mt-3 text-xs muted">Meetings from 30 days back to 60 days ahead are kept, and refreshed every few minutes. The address is a secret: anyone with it can read the calendar.</p>
+      </Card>
+      <Card title="Meeting prompts">
+        <div className="space-y-2">
+          <Check label="Remind me to prepare, 30 minutes before a meeting" checked={p.meeting_prompts.prep} onChange={(v) => save({ meeting_prompts: { ...p.meeting_prompts, prep: v } })} />
+          <Check label="After a meeting with no notes, ask what was agreed" checked={p.meeting_prompts.agreed} onChange={(v) => save({ meeting_prompts: { ...p.meeting_prompts, agreed: v } })} />
+          <p className="text-xs muted">Turn either off for one meeting from the Calendar page.</p>
         </div>
       </Card>
     </div>
@@ -498,30 +622,56 @@ const EXPORT_TABLES = [
   "pm_profile", "pm_space", "pm_workflow_status", "pm_task", "pm_commitment", "pm_commitment_change", "pm_deliverable", "pm_person", "pm_project_person",
   "pm_sprint", "pm_sprint_snapshot", "pm_phase", "pm_link", "pm_raid_item", "pm_decision", "pm_note", "pm_status_update", "pm_inbox_item", "pm_review",
   "pm_saved_view", "pm_report_template", "pm_tm_mapping", "pm_tm_link",
+  "pm_custom_field", "pm_routine", "pm_deliverable_review", "pm_deliverable_version", "pm_weekly_plan",
+  "pm_calendar_source", "pm_calendar_event", "pm_attachment", "pm_ai_suggestion",
 ];
 
 function DataTab() {
-  const [busy, setBusy] = useState(false);
-  const exportAll = async () => {
-    setBusy(true);
-    const out: Record<string, unknown[]> = {};
-    for (const t of EXPORT_TABLES) {
-      const rows: unknown[] = [];
-      for (let from = 0; ; from += 1000) {
-        const { data, error } = await supabase.from(t).select("*").range(from, from + 999);
-        if (error || !data) break;
-        rows.push(...data);
-        if (data.length < 1000) break;
+  const [busy, setBusy] = useState<string | null>(null);
+  const exportAll = async (withFiles: boolean) => {
+    setBusy("Reading tables…");
+    try {
+      const out: Record<string, unknown[]> = {};
+      for (const t of EXPORT_TABLES) {
+        const rows: unknown[] = [];
+        for (let from = 0; ; from += 1000) {
+          const { data, error } = await supabase.from(t).select("*").range(from, from + 999);
+          if (error || !data) break;
+          rows.push(...data);
+          if (data.length < 1000) break;
+        }
+        out[t] = rows;
       }
-      out[t] = rows;
+      const day = new Date().toISOString().slice(0, 10);
+      const json = JSON.stringify({ exported_at: new Date().toISOString(), version: 2, tables: out }, null, 2);
+      if (!withFiles) { download(`pm-workspace-export-${day}.json`, json, "application/json"); return; }
+      // FR-DAT-5: a zip with data.json and every attachment still stored
+      const { default: JSZip } = await import("jszip");
+      const zip = new JSZip();
+      zip.file("data.json", json);
+      const files = (out.pm_attachment ?? []) as { id: string; name: string; path: string; deleted_at: string | null }[];
+      let n = 0, missing = 0;
+      for (const f of files) {
+        setBusy(`Adding files ${++n} of ${files.length}…`);
+        const { data: blob, error } = await supabase.storage.from("pm-attachments").download(f.path);
+        if (error || !blob) { missing++; continue; }
+        zip.file(`attachments/${f.id}-${f.name.replace(/[\\/:*?"<>|]+/g, "_")}`, blob);
+      }
+      if (missing) zip.file("attachments/MISSING.txt", `${missing} file(s) could not be read and are not included.`);
+      setBusy("Packing…");
+      download(`pm-workspace-export-${day}.zip`, await zip.generateAsync({ type: "blob" }), "application/zip");
+    } finally {
+      setBusy(null);
     }
-    download(`pm-workspace-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ exported_at: new Date().toISOString(), version: 1, tables: out }, null, 2), "application/json");
-    setBusy(false);
   };
   return (
     <Card title="Export everything">
-      <p className="mb-3 text-sm muted">One JSON file with every table of yours, including deleted items still in Trash. Your AI key is not included.</p>
-      <Button tone="primary" onClick={exportAll} disabled={busy}>{busy ? "Exporting…" : "Download JSON"}</Button>
+      <p className="mb-3 text-sm muted">Every table of yours, including deleted items still in Trash, and the files attached to items. Your AI key is not included.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button tone="primary" onClick={() => exportAll(true)} disabled={!!busy}>Download zip (data and files)</Button>
+        <Button onClick={() => exportAll(false)} disabled={!!busy}>Data only (JSON)</Button>
+      </div>
+      {busy ? <p role="status" className="mt-2 text-sm muted">{busy}</p> : null}
     </Card>
   );
 }

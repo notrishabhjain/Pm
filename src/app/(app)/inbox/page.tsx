@@ -8,6 +8,7 @@ import { importFields, rowsFromText, type ImportRow } from "@/lib/import";
 import type { InboxItem, Op } from "@/lib/types";
 import { useUi } from "@/components/shell/ui-state";
 import { DraggableTaskRow } from "@/components/task/TaskRow";
+import { AiSuggestions, TaskMindMaybes } from "@/components/InboxExtras";
 import { Button, Card, Empty, Menu, Modal, PageHeader, Select, Textarea } from "@/components/ui";
 
 /** Inbox (FR-CAP-2..7): capture fast, triage later, import in bulk. */
@@ -107,6 +108,9 @@ export default function InboxPage() {
           ) : <Empty>Nothing waiting. Press Q anywhere to capture.</Empty>}
         </Card>
       </div>
+
+      <AiSuggestions />
+      <TaskMindMaybes />
 
       <Card className="mt-4" title={`Tasks without a space (${unfiled.length})`} actions={<span className="text-xs muted">Drag onto a space in the sidebar</span>}>
         {unfiled.length ? unfiled.map((t) => (

@@ -6,6 +6,7 @@ import { supabase } from "../supabase";
 import type {
   Commitment, Decision, Deliverable, InboxItem, Link, Note, NotificationRow, Op, Person, Phase, Profile, ProjectPerson,
   RaidItem, SavedView, Space, Sprint, StatusUpdate, Task, WorkflowStatus, Entity, ReportTemplate, TmLink, Review,
+  CustomField, Routine, DeliverableReview, DeliverableVersion, WeeklyPlan, CalendarSource, CalendarEvent, Attachment, AiSuggestion,
 } from "../types";
 import { ENTITY_TABLE } from "../types";
 
@@ -37,9 +38,23 @@ export interface Data {
   notifications: NotificationRow[];
   tmLinks: TmLink[];
   reviews: Review[];
+  customFields: CustomField[];
+  routines: Routine[];
+  deliverableReviews: DeliverableReview[];
+  deliverableVersions: DeliverableVersion[];
+  weeklyPlans: WeeklyPlan[];
+  calendarSources: CalendarSource[];
+  /** events from 30 days back to 60 days ahead */
+  events: CalendarEvent[];
+  attachments: Attachment[];
+  /** background AI suggestions still waiting for a decision */
+  suggestions: AiSuggestion[];
 }
 
-const TABLES: { key: keyof Data; table: string; soft: boolean }[] = [
+ 
+type Narrow = (q: any) => any;
+const DAY = 86_400_000;
+const TABLES: { key: keyof Data; table: string; soft: boolean; narrow?: Narrow }[] = [
   { key: "spaces", table: "pm_space", soft: true },
   { key: "statuses", table: "pm_workflow_status", soft: true },
   { key: "tasks", table: "pm_task", soft: true },
@@ -59,12 +74,24 @@ const TABLES: { key: keyof Data; table: string; soft: boolean }[] = [
   { key: "reportTemplates", table: "pm_report_template", soft: true },
   { key: "tmLinks", table: "pm_tm_link", soft: false },
   { key: "reviews", table: "pm_review", soft: true },
+  { key: "customFields", table: "pm_custom_field", soft: true },
+  { key: "routines", table: "pm_routine", soft: true },
+  { key: "deliverableReviews", table: "pm_deliverable_review", soft: true },
+  { key: "deliverableVersions", table: "pm_deliverable_version", soft: true },
+  { key: "weeklyPlans", table: "pm_weekly_plan", soft: true },
+  { key: "calendarSources", table: "pm_calendar_source", soft: true },
+  { key: "events", table: "pm_calendar_event", soft: true, narrow: (q) => q
+      .gte("ends_at", new Date(Date.now() - 30 * DAY).toISOString()).lte("starts_at", new Date(Date.now() + 60 * DAY).toISOString()) },
+  { key: "attachments", table: "pm_attachment", soft: true },
+  { key: "suggestions", table: "pm_ai_suggestion", soft: false, narrow: (q) => q.eq("status", "pending") },
 ];
 
 const ENTITY_KEY: Partial<Record<Entity, keyof Data>> = {
   task: "tasks", space: "spaces", status: "statuses", person: "people", project_person: "projectPeople", sprint: "sprints",
   phase: "phases", deliverable: "deliverables", commitment: "commitments", link: "links", raid: "raid", decision: "decisions",
   note: "notes", update: "updates", inbox: "inbox", saved_view: "savedViews", report_template: "reportTemplates", review: "reviews",
+  custom_field: "customFields", routine: "routines", deliverable_review: "deliverableReviews",
+  deliverable_version: "deliverableVersions", weekly_plan: "weeklyPlans", calendar_source: "calendarSources", attachment: "attachments",
 };
 
 /** PostgREST returns at most 1000 rows per request; page through. */
@@ -86,7 +113,10 @@ async function loadAll(): Promise<Data> {
   const [profile, notifications, ...rest] = await Promise.all([
     supabase.from("pm_profile").select("*").maybeSingle().then((r) => (r.data ?? null) as Profile | null),
     supabase.from("pm_notification").select("*").order("fire_at", { ascending: false }).limit(100).then((r) => (r.data ?? []) as NotificationRow[]),
-    ...TABLES.map((t) => fetchAll(t.table, (q) => (t.soft ? q.is("deleted_at", null) : q))),
+    ...TABLES.map((t) => fetchAll(t.table, (q) => {
+      const base = t.soft ? q.is("deleted_at", null) : q;
+      return t.narrow ? t.narrow(base) : base;
+    })),
   ]);
   const d: Record<string, unknown> = { profile, notifications };
   TABLES.forEach((t, i) => (d[t.key] = rest[i]));
@@ -96,7 +126,8 @@ async function loadAll(): Promise<Data> {
 const EMPTY: Data = {
   profile: null, spaces: [], statuses: [], tasks: [], commitments: [], deliverables: [], people: [], projectPeople: [],
   sprints: [], phases: [], raid: [], decisions: [], notes: [], updates: [], inbox: [], links: [], savedViews: [],
-  reportTemplates: [], notifications: [], tmLinks: [], reviews: [],
+  reportTemplates: [], notifications: [], tmLinks: [], reviews: [], customFields: [], routines: [], deliverableReviews: [],
+  deliverableVersions: [], weeklyPlans: [], calendarSources: [], events: [], attachments: [], suggestions: [],
 };
 
 // ---------------------------------------------------------------------------
@@ -137,7 +168,7 @@ function optimistic(prev: Data, ops: Op[]): Data {
     if (!key) continue;
     const list = [...((next[key] as unknown as { id: string }[]) ?? [])] as Record<string, unknown>[];
     if (op.op === "create") {
-      list.push({ id: op.id, created_at: now, updated_at: now, deleted_at: null, row_version: 1, tags: [], attendee_ids: [], ...op.fields });
+      list.push({ id: op.id, created_at: now, updated_at: now, deleted_at: null, row_version: 1, tags: [], attendee_ids: [], custom: {}, options: [], items: [], outcomes: [], retro_items: [], ...op.fields });
     } else if (op.op === "update") {
       const i = list.findIndex((r) => r.id === op.id);
       if (i >= 0) {

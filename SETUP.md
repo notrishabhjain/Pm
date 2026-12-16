@@ -37,6 +37,16 @@ They also schedule these jobs:
 | `pm-collect-reminders` | every minute | queues due reminders |
 | `pm-snapshot-sprints` | 23:55 IST | records burndown points |
 | `pm-purge-trash` | 03:00 IST | empties trash older than 30 days |
+| `pm-collect-briefs` | every minute | morning, evening and weekly briefs, and meeting prompts |
+| `pm-run-routines` | hourly, at :05 | makes routine checklists that have come round |
+
+The Release 2 file (`20261215000600_pm_r2.sql`) also creates a private
+Storage bucket, `pm-attachments`, with a 25 MB limit per file. Each user can
+reach only their own folder. If your project has no Storage, the file skips
+the bucket and attachments stay off.
+
+Already running Release 1? Run only the new file. Run it after the earlier
+files, never before.
 
 ## 2. Your account
 
@@ -51,12 +61,22 @@ Turn on two-step sign-in later from **Settings → Account** in the app.
 ```bash
 supabase functions deploy ai
 supabase functions deploy reminders
+supabase functions deploy calendar
+supabase functions deploy ai-background
 ```
 
-- **`ai`** is the only code that talks to an AI provider. It reads your key
-  from Vault and needs no secrets of its own.
+- **`ai`** is the only code that talks to an AI provider when you ask. It
+  reads your key from Vault and needs no secrets of its own.
 - **`reminders`** sends web push and email. It needs secrets only for the
-  channels you want.
+  channels you want. It also removes attachment files 30 days after you
+  delete them.
+- **`calendar`** reads your calendars' ICS addresses. It accepts only
+  `https` (or `webcal`) addresses on public hosts, reads at most 5 MB, and
+  keeps meetings from 30 days back to 60 days ahead.
+- **`ai-background`** makes the Inbox and promise suggestions you turn on in
+  **Settings → AI**. It runs only for the scheduler, uses your key, honours
+  your cap and switches, and never changes data: it leaves suggestions for
+  you to apply.
 
 ### Web push
 
@@ -89,6 +109,22 @@ follows:
 
 The database job queues reminders. This job sends them, and it skips anything
 inside your quiet hours.
+
+### Schedule the calendar and background AI
+
+Create two more jobs the same way:
+
+| Function | Schedule | Notes |
+| --- | --- | --- |
+| `calendar` | `*/5 * * * *` | syncs every user's calendars |
+| `ai-background` | `0 * * * *` | only does work for users who turned it on |
+
+Both must be called with the service-role key, or they sync nothing (the
+calendar) or refuse (background AI). In the job's **HTTP headers**, set
+`Authorization` to `Bearer <service_role key>`. The key then lives in the
+cron job, inside Supabase. Never put it anywhere else. Each user's
+**Sync now** button calls `calendar` with their own sign-in, and syncs only
+their calendars.
 
 ## 4. Web app on Vercel
 
@@ -126,8 +162,12 @@ from the installed app.
 2. **Settings → Sync:**
    - map each TaskMind area or tag to a project, or ignore it;
    - choose **Bring in all TaskMind tasks** to backfill.
-3. **Settings → Notifications:** turn on push for this device and set quiet
-   hours.
+3. **Settings → Calendar:** paste the secret ICS address of your work
+   calendar. Outlook gives you one under **Publish a calendar**; Google
+   Calendar calls it **Secret address in iCal format**. Meetings then appear on
+   Today, the Calendar, and in meeting prep.
+4. **Settings → Notifications:** turn on push for this device, set quiet
+   hours, and choose your briefs.
 
 ## TaskMind: what changes on the phone side
 

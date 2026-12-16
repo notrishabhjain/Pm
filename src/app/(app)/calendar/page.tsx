@@ -6,14 +6,20 @@ import { useDndMonitor, useDroppable } from "@dnd-kit/core";
 import { useStore } from "@/lib/data/store";
 import { isOpenTask, tzOf } from "@/lib/data/select";
 import { addDays, addMonths, dueToIso, endOfMonth, formatTime, startOfMonth, startOfWeek, todayIn, toZoned } from "@/lib/dates";
-import type { Task } from "@/lib/types";
+import { supabase } from "@/lib/supabase";
+import type { CalendarEvent, Task } from "@/lib/types";
 import { useUi } from "@/components/shell/ui-state";
 import { DraggableTaskRow } from "@/components/task/TaskRow";
-import { Button, cx, PageHeader, Tabs } from "@/components/ui";
+import { Button, Check, cx, Modal, PageHeader, Tabs } from "@/components/ui";
 
-/** Calendar (FR-CAL-1..3): tasks, promises and deliverables by date; drag to reschedule. */
+/** Calendar (FR-CAL-1..3, FR-PLN-2): meetings, time blocks, tasks, promises and deliverables by date; drag to reschedule. */
 export default function CalendarPage() {
   const { data, apply } = useStore();
+  const [event, setEvent] = useState<CalendarEvent | null>(null);
+  const colourOf = (e: CalendarEvent) => data.calendarSources.find((s) => s.id === e.source_id)?.colour ?? "#64748b";
+  const eventsOn = (d: string) => data.events.filter((e) => toZoned(e.starts_at, tz).date <= d && (toZoned(e.ends_at, tz).date > d || (toZoned(e.starts_at, tz).date === d)))
+    .sort((a, b) => Number(b.all_day) - Number(a.all_day) || a.starts_at.localeCompare(b.starts_at));
+  const blocksOn = (d: string) => data.tasks.filter((t) => !t.deleted_at && t.block_start && t.block_min && toZoned(t.block_start, tz).date === d && t.category !== "dropped");
   const { openTask } = useUi();
   const tz = tzOf(data);
   const today = todayIn(tz);
@@ -57,10 +63,21 @@ export default function CalendarPage() {
       <div className={cx("grid gap-2", mode === "week" ? "grid-cols-1 md:grid-cols-7" : "grid-cols-7")}>
         {days.map((d) => (
           <Day key={d} day={d} today={today} dim={mode === "month" && d.slice(5, 7) !== anchor.slice(5, 7)} compact={mode === "month"}>
+            {eventsOn(d).slice(0, mode === "month" ? 2 : 20).map((e) => (
+              <button key={e.id} type="button" onClick={() => setEvent(e)} className="block w-full truncate rounded border-l-2 bg-black/[0.04] px-1 text-left text-[11px] hover:bg-black/10 dark:bg-white/5" style={{ borderColor: colourOf(e) }}>
+                {e.all_day ? "" : `${formatTime(toZoned(e.starts_at, tz).time, data.profile?.clock24)} `}{e.title}
+              </button>
+            ))}
+            {mode === "month" && eventsOn(d).length > 2 ? <span className="block text-[11px] muted">+{eventsOn(d).length - 2} meetings</span> : null}
+            {mode === "week" ? blocksOn(d).map((t) => (
+              <button key={`b${t.id}`} type="button" onClick={() => openTask(t.id)} className="block w-full truncate rounded bg-brand-50 px-1 text-left text-[11px] text-brand-800 dark:bg-brand-900/30 dark:text-brand-100">
+                ⏱ {formatTime(toZoned(t.block_start!, tz).time, data.profile?.clock24)} {t.title}
+              </button>
+            )) : null}
             {delOn(d).map((x) => <Link key={x.id} href={`/s/${x.space_id}?tab=deliverables`} className="block truncate rounded bg-brand-100 px-1 text-[11px] text-brand-800">◆ {x.name}</Link>)}
             {comOn(d).map((c) => <Link key={c.id} href={`/commitments?id=${c.id}`} className="block truncate rounded bg-amber-100 px-1 text-[11px] text-amber-900">{c.direction === "owe" ? "I owe" : "Owed"}: {c.what}</Link>)}
             {mode === "week"
-              ? tasksOn(d).map((t) => <DraggableTaskRow key={t.id} t={t} showSpace={false} extra={t.due_has_time ? <span className="text-[10px] muted">{formatTime(toZoned(t.due_at!, tz).time, data.profile?.clock24)}</span> : null} />)
+              ? tasksOn(d).map((t) => <DraggableTaskRow key={t.id} t={t} showSpace={false} compact extra={t.due_has_time ? <span className="text-[10px] muted">{formatTime(toZoned(t.due_at!, tz).time, data.profile?.clock24)}</span> : null} />)
               : (() => {
                 const ts = tasksOn(d);
                 return <>
@@ -71,7 +88,42 @@ export default function CalendarPage() {
           </Day>
         ))}
       </div>
+      {!data.calendarSources.length ? <p className="mt-3 text-xs muted">Add your work calendar&apos;s ICS link in <Link href="/settings?tab=calendar" className="text-brand-600">Settings → Calendar</Link> to see meetings here.</p> : null}
+      {event ? <EventDialog e={data.events.find((x) => x.id === event.id) ?? event} onClose={() => setEvent(null)} /> : null}
     </div>
+  );
+}
+
+/** One meeting: when, who, and its prep and follow-up prompts (FR-MTG-4). */
+function EventDialog({ e, onClose }: { e: CalendarEvent; onClose: () => void }) {
+  const { data, reload, toast } = useStore();
+  const tz = tzOf(data);
+  const c24 = data.profile?.clock24;
+  const s = toZoned(e.starts_at, tz), en = toZoned(e.ends_at, tz);
+  const note = data.notes.find((n) => n.calendar_event_id === e.id && !n.deleted_at);
+  const set = async (fields: Partial<Pick<CalendarEvent, "prep_prompt" | "agreed_prompt">>) => {
+    const { error } = await supabase.from("pm_calendar_event").update(fields).eq("id", e.id);
+    if (error) toast({ text: error.message, tone: "error" });
+    await reload();
+  };
+  return (
+    <Modal open onClose={onClose} title={e.title} footer={<>
+      <Link href={`/prep?event=${e.id}`} className="rounded-lg border line px-3 py-1.5 text-sm hover:bg-black/5">Prep sheet</Link>
+      <Link href={`/notes?event=${e.id}`} className="rounded-lg border line px-3 py-1.5 text-sm hover:bg-black/5">{note ? "Open notes" : "Take notes"}</Link>
+      <span className="flex-1" />
+      <Button onClick={onClose}>Close</Button>
+    </>}>
+      <div className="space-y-2 text-sm">
+        <p>{e.all_day ? `${s.date} · all day` : `${s.date} · ${formatTime(s.time, c24)}–${formatTime(en.time, c24)}`}</p>
+        {e.location ? <p className="muted">{e.location}</p> : null}
+        {e.attendees.length ? <p className="text-xs muted">With {e.attendees.slice(0, 12).join(", ")}{e.attendees.length > 12 ? ` and ${e.attendees.length - 12} more` : ""}</p> : null}
+        <div className="space-y-1 border-t line pt-2">
+          <Check label="Remind me to prepare (30 minutes before)" checked={e.prep_prompt} onChange={(v) => set({ prep_prompt: v })} />
+          <Check label="Ask me what was agreed, after it ends" checked={e.agreed_prompt} onChange={(v) => set({ agreed_prompt: v })} />
+          {!data.profile?.meeting_prompts.prep && !data.profile?.meeting_prompts.agreed ? <p className="text-xs muted">Meeting prompts are off in Settings → Calendar.</p> : null}
+        </div>
+      </div>
+    </Modal>
   );
 }
 

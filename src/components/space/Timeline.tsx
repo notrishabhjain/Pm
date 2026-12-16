@@ -3,32 +3,21 @@
 import { useState } from "react";
 import { useStore } from "@/lib/data/store";
 import { tzOf } from "@/lib/data/select";
-import { addDays, daysBetween, formatDate, todayIn, toZoned } from "@/lib/dates";
+import { addDays, todayIn } from "@/lib/dates";
 import type { Phase, Space } from "@/lib/types";
-import { Badge, Button, Card, Check, cx, Empty, Field, Input, Modal, Textarea } from "../ui";
+import { Badge, Button, Card, Check, Field, Input, Modal, Textarea } from "../ui";
+import { Gantt } from "./Gantt";
 
 type Crit = Phase["entry_criteria"][number];
 
-/** Waterfall timeline (FR-MTH-9..10): phases with gates, deliverables as milestones. */
+/** Timeline (FR-MTH-9, FR-DND-6, FR-DLV-5): the drawn plan, then phases with gates. */
 export function Timeline({ space }: { space: Space }) {
   const { data, apply } = useStore();
   const tz = tzOf(data);
   const today = todayIn(tz);
   const phases = data.phases.filter((p) => p.space_id === space.id).sort((a, b) => a.position - b.position);
-  const dels = data.deliverables.filter((d) => d.space_id === space.id && d.due_at);
   const [name, setName] = useState("");
   const [gate, setGate] = useState<Phase | null>(null);
-
-  const dates = [
-    ...phases.flatMap((p) => [p.start_on, p.end_on]),
-    ...dels.map((d) => toZoned(d.due_at!, tz).date),
-    space.start_date, space.target_date, today,
-  ].filter((x): x is string => !!x).sort();
-  const from = dates[0] ?? today;
-  const to = dates.at(-1) ?? addDays(today, 30);
-  const span = Math.max(1, daysBetween(from, to) + 1);
-  const pos = (d: string) => `${(100 * daysBetween(from, d)) / span}%`;
-  const width = (a: string, b: string) => `${Math.max(0.8, (100 * (daysBetween(a, b) + 1)) / span)}%`;
 
   const add = async () => {
     if (!name.trim()) return;
@@ -40,37 +29,9 @@ export function Timeline({ space }: { space: Space }) {
 
   return (
     <div className="space-y-4">
-      <Card title="Timeline" actions={<span className="text-xs muted">{formatDate(from)} – {formatDate(to)}</span>}>
-        {phases.length || dels.length ? (
-          <div className="relative">
-            <div className="absolute inset-y-0 w-px bg-red-500" style={{ left: pos(today) }} title="Today" aria-hidden />
-            <ul className="space-y-2">
-              {phases.map((p) => (
-                <li key={p.id} className="relative h-8">
-                  {p.start_on && p.end_on ? (
-                    <div className={cx("absolute flex h-8 items-center truncate rounded px-2 text-xs font-medium text-white",
-                      p.gate_state === "passed" ? "bg-emerald-600" : p.gate_state === "failed" ? "bg-red-600" : "bg-brand-600")}
-                      style={{ left: pos(p.start_on), width: width(p.start_on, p.end_on) }} title={`${p.name}: ${formatDate(p.start_on)} – ${formatDate(p.end_on)}`}>
-                      {p.name}
-                    </div>
-                  ) : <span className="text-xs muted">{p.name} (no dates)</span>}
-                </li>
-              ))}
-              {dels.map((d) => {
-                const day = toZoned(d.due_at!, tz).date;
-                return (
-                  <li key={d.id} className="relative h-6">
-                    <span className="absolute -translate-x-1/2 text-brand-700" style={{ left: pos(day) }} aria-hidden>◆</span>
-                    <span className="absolute ml-3 whitespace-nowrap text-xs" style={{ left: pos(day) }}>{d.name} · {formatDate(day)}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ) : <Empty>Add phases with dates, and deliverables with due dates, to see the timeline.</Empty>}
-      </Card>
+      <Gantt space={space} />
 
-      <Card title="Phases and gates">
+      {space.methodology === "waterfall" || phases.length ? <Card title="Phases and gates">
         <ul className="divide-y line">
           {phases.map((p) => {
             const exitDone = p.exit_criteria.filter((c) => c.done).length;
@@ -91,7 +52,7 @@ export function Timeline({ space }: { space: Space }) {
           <Input placeholder="New phase (e.g. Discovery, Build, UAT, Launch)" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
           <Button tone="primary" onClick={add}>Add phase</Button>
         </div>
-      </Card>
+      </Card> : null}
       {gate ? <GateEditor p={data.phases.find((x) => x.id === gate.id) ?? gate} onClose={() => setGate(null)} /> : null}
     </div>
   );

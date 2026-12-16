@@ -53,3 +53,22 @@ export function linkedTo(d: Pick<Data, "links">, id: string): { otherId: string;
     .filter((l) => l.from_id === id || l.to_id === id)
     .map((l) => (l.from_id === id ? { otherId: l.to_id, otherType: l.to_type, kind: l.kind, linkId: l.id } : { otherId: l.from_id, otherType: l.from_type, kind: l.kind, linkId: l.id }));
 }
+
+/** FR-TSK-7: whether a task or deliverable is still open, for dependency checks. */
+export function openItemTest(data: Data, finishedId?: string): (id: string) => boolean {
+  const tasks = new Map(data.tasks.map((t) => [t.id, t]));
+  const dels = new Map(data.deliverables.map((d) => [d.id, d]));
+  return (id: string) => {
+    if (id === finishedId) return false;
+    const t = tasks.get(id);
+    if (t) return !t.deleted_at && t.category !== "done" && t.category !== "dropped";
+    const d = dels.get(id);
+    if (d) return !d.deleted_at && !["delivered", "accepted", "dropped"].includes(d.status);
+    return false;
+  };
+}
+
+/** The title of a task or deliverable. */
+export function itemTitle(data: Data, id: string): string {
+  return data.tasks.find((t) => t.id === id)?.title ?? data.deliverables.find((d) => d.id === id)?.name ?? "an item";
+}

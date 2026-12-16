@@ -22,9 +22,9 @@ import { useUi } from "./ui-state";
 import { Button, cx, HealthDot } from "../ui";
 
 const NAV: [string, string, string][] = [
-  ["/", "Today", "☀"], ["/inbox", "Inbox", "📥"], ["/portfolio", "Portfolio", "▦"], ["/tasks", "Tasks", "☑"],
+  ["/", "Today", "☀"], ["/inbox", "Inbox", "📥"], ["/plan", "Week plan", "🗓"], ["/portfolio", "Portfolio", "▦"], ["/tasks", "Tasks", "☑"],
   ["/commitments", "Commitments", "🤝"], ["/deliverables", "Deliverables", "📦"], ["/calendar", "Calendar", "📅"],
-  ["/people", "People", "👥"], ["/notes", "Notes", "📝"], ["/review", "Weekly review", "🔁"], ["/reports", "Reports", "📊"],
+  ["/people", "People", "👥"], ["/notes", "Notes", "📝"], ["/review", "Weekly review", "🔁"], ["/routines", "Routines", "↻"], ["/reports", "Reports", "📊"],
 ];
 
 /** The frame of every signed-in screen, and the one drag-and-drop context (FR-DND-1). */
@@ -213,6 +213,7 @@ function InboxLink({ active, count }: { active: boolean; count: number }) {
 function Bell() {
   const { data, reload } = useStore();
   const { openTask } = useUi();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const unread = data.notifications.filter((n) => !n.read_at && new Date(n.fire_at) <= new Date());
   return (
@@ -232,6 +233,7 @@ function Bell() {
                 <button type="button" className={cx("block w-full px-3 py-2 text-left text-sm hover:bg-black/5", !n.read_at && "font-medium")} onClick={async () => {
                   await supabase.rpc("pm_notifications_read", { p_id: n.id });
                   if (n.entity_type === "task" && n.entity_id) openTask(n.entity_id);
+                  else if (n.url) router.push(n.url);
                   setOpen(false);
                   void reload();
                 }}>

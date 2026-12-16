@@ -34,8 +34,18 @@ export interface Profile {
   ai_log: boolean;
   ai_daily_cap_tokens: number;
   onboarded_at: string | null;
+  /** FR-PRI-4: weights for Today's suggestions; null uses the defaults */
+  score_weights: Partial<Record<string, number>> | null;
+  /** FR-NTF-2 */
+  briefs: { morning: BriefSlot; evening: BriefSlot; weekly: BriefSlot & { day?: number } };
+  /** FR-MTG-4 */
+  meeting_prompts: { prep: boolean; agreed: boolean };
+  /** FR-AI-9 */
+  ai_background: { inbox_triage: boolean; commitment_scan: boolean };
   row_version: number;
 }
+
+export interface BriefSlot { on: boolean; at?: string }
 
 export interface Space extends Base {
   name: string;
@@ -92,7 +102,12 @@ export interface Sprint extends Base {
   completed_points: number | null;
   closed_at: string | null;
   retro: string | null;
+  /** FR-MTH-10 retrospective board */
+  retro_items: RetroItem[];
+  review_notes: string | null;
 }
+
+export interface RetroItem { id: string; col: "well" | "improve" | "action"; text: string; task_id?: string | null }
 
 export interface SprintSnapshot {
   sprint_id: string;
@@ -166,7 +181,7 @@ export interface Task extends Base {
   planned_for: string | null;
   focus_on: string | null;
   focus_rank: string | null;
-  source_type: "pm" | "taskmind" | "import" | "ai" | "note" | "recurrence";
+  source_type: "pm" | "taskmind" | "import" | "ai" | "note" | "recurrence" | "routine" | "template";
   source_label: string | null;
   evidence: string | null;
   tm_recurrence: string | null;
@@ -175,6 +190,12 @@ export interface Task extends Base {
   done_at: string | null;
   last_touched_at: string;
   reschedule_count: number;
+  /** FR-SRC-3: custom field values keyed by field id */
+  custom: Record<string, string | number | null>;
+  /** FR-PLN-2: a time block for this task */
+  block_start: string | null;
+  block_min: number | null;
+  routine_id: string | null;
   /** UI-only: a one-line reason shown under the title (suggestions) */
   reason_line?: string;
 }
@@ -196,6 +217,8 @@ export interface Commitment extends Base {
   notes: string | null;
   chase_on: string | null;
   closed_at: string | null;
+  /** FR-CMT-6: when you last nudged them */
+  nudged_at: string | null;
 }
 
 export interface CommitmentChange {
@@ -253,6 +276,7 @@ export interface Note extends Base {
   body: string;
   held_at: string | null;
   attendee_ids: string[];
+  calendar_event_id: string | null;
 }
 
 export interface StatusUpdate extends Base {
@@ -298,7 +322,9 @@ export interface TaskFilters {
   due_from?: string;
   due_to?: string;
   text?: string;
-  group_by?: "none" | "space" | "deliverable" | "due" | "person" | "status";
+  group_by?: "none" | "space" | "deliverable" | "due" | "person" | "status" | `field:${string}`;
+  /** FR-SRC-3: custom field filters keyed by field id */
+  custom?: Record<string, string>;
 }
 
 export interface ReportTemplate extends Base {
@@ -319,6 +345,7 @@ export interface NotificationRow {
   entity_id: string | null;
   fire_at: string;
   read_at: string | null;
+  url: string | null;
 }
 
 export interface HistoryRow {
@@ -400,7 +427,8 @@ export interface AiCallLog {
 export type Entity =
   | "task" | "space" | "status" | "person" | "project_person" | "sprint" | "phase" | "deliverable"
   | "commitment" | "link" | "raid" | "decision" | "note" | "update" | "inbox" | "review"
-  | "saved_view" | "report_template";
+  | "saved_view" | "report_template" | "custom_field" | "routine" | "deliverable_review" | "deliverable_version"
+  | "weekly_plan" | "calendar_source" | "attachment";
 
 export type Op =
   | { op: "create"; entity: Entity; id?: string; fields: Record<string, unknown> }
@@ -413,7 +441,9 @@ export const ENTITY_TABLE: Record<Entity, string> = {
   project_person: "pm_project_person", sprint: "pm_sprint", phase: "pm_phase", deliverable: "pm_deliverable",
   commitment: "pm_commitment", link: "pm_link", raid: "pm_raid_item", decision: "pm_decision", note: "pm_note",
   update: "pm_status_update", inbox: "pm_inbox_item", review: "pm_review", saved_view: "pm_saved_view",
-  report_template: "pm_report_template",
+  report_template: "pm_report_template", custom_field: "pm_custom_field", routine: "pm_routine",
+  deliverable_review: "pm_deliverable_review", deliverable_version: "pm_deliverable_version",
+  weekly_plan: "pm_weekly_plan", calendar_source: "pm_calendar_source", attachment: "pm_attachment",
 };
 
 export const PRIORITIES: Priority[] = ["P0", "P1", "P2", "P3"];
@@ -421,3 +451,109 @@ export const CATEGORIES: Category[] = ["todo", "doing", "waiting", "done", "drop
 export const CATEGORY_LABEL: Record<Category, string> = {
   todo: "To do", doing: "Doing", waiting: "Waiting", done: "Done", dropped: "Dropped",
 };
+
+// ---------------------------------------------------------------------------
+// Release 2
+// ---------------------------------------------------------------------------
+
+export interface CustomField extends Base {
+  space_id: string;
+  name: string;
+  kind: "text" | "select" | "date" | "number";
+  options: string[];
+  position: number;
+}
+
+export interface RoutineItem { title: string; offset_days?: number; priority?: Priority; estimate_min?: number | null; notes?: string }
+export interface Routine extends Base {
+  space_id: string | null;
+  name: string;
+  rule: string;
+  next_on: string;
+  items: RoutineItem[];
+  active: boolean;
+  last_run_on: string | null;
+}
+
+export interface DeliverableReview extends Base {
+  deliverable_id: string;
+  person_id: string;
+  status: "pending" | "approved" | "changes";
+  review_by: string | null;
+  decided_on: string | null;
+  note: string | null;
+  commitment_id: string | null;
+}
+
+export interface DeliverableVersion extends Base {
+  deliverable_id: string;
+  version: number;
+  note: string | null;
+  link: string | null;
+}
+
+export interface WeeklyOutcome { text: string; task_id?: string | null; done?: boolean }
+export interface WeeklyPlan extends Base {
+  week_start: string;
+  space_id: string | null;
+  outcomes: WeeklyOutcome[];
+}
+
+export interface CalendarSource extends Base {
+  name: string;
+  ics_url: string;
+  colour: string | null;
+  last_synced_at: string | null;
+  last_error: string | null;
+}
+
+export interface CalendarEvent extends Base {
+  source_id: string;
+  uid: string;
+  title: string;
+  starts_at: string;
+  ends_at: string;
+  all_day: boolean;
+  location: string | null;
+  attendees: string[];
+  prep_prompt: boolean;
+  agreed_prompt: boolean;
+}
+
+export interface Attachment extends Base {
+  entity_type: string;
+  entity_id: string;
+  name: string;
+  size_bytes: number;
+  mime: string | null;
+  path: string;
+}
+
+export interface AiSuggestion {
+  id: string;
+  owner: string;
+  action: string;
+  title: string;
+  proposals: { op: "create" | "update" | "delete"; entity: string; ref?: string; fields: Record<string, unknown>; reason: string; quote?: string }[];
+  dropped: { proposal: unknown; why: string }[];
+  known_refs: Record<string, { entity: string; id: string }>;
+  status: "pending" | "applied" | "dismissed";
+  ai_call_id: string | null;
+  created_at: string;
+  decided_at: string | null;
+}
+
+/** A TaskMind maybe (review item), as pm_tm_maybes() returns it */
+export interface TmMaybe {
+  id: string;
+  title: string;
+  notes: string | null;
+  due_at: string | null;
+  priority: string;
+  evidence: string | null;
+  confidence: number | null;
+  reasoning: string | null;
+  source_type: string;
+  source_label: string | null;
+  occurred_at: string;
+}

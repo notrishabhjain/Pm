@@ -6,10 +6,11 @@ import { personName, spaceName, tzOf } from "@/lib/data/select";
 import { deliverableProgress } from "@/lib/health";
 import { compareRank, rankBetween } from "@/lib/rank";
 import { dueToIso, formatDate, todayIn, toZoned } from "@/lib/dates";
-import { PRIORITIES, type Deliverable, type DeliverableStatus } from "@/lib/types";
+import { PRIORITIES, type Deliverable, type DeliverableReview, type DeliverableStatus } from "@/lib/types";
 import { useUi } from "./shell/ui-state";
 import { TaskLine } from "./task/TaskRow";
-import { Button, cx, Empty, Field, Input, Modal, PriorityBadge, Select, Textarea } from "./ui";
+import { Attachments } from "./Attachments";
+import { Badge, Button, cx, Empty, Field, Input, Modal, PriorityBadge, Select, Textarea } from "./ui";
 
 export const DELIVERABLE_STATUS: Record<DeliverableStatus, string> = {
   not_started: "Not started", in_progress: "In progress", in_review: "In review", delivered: "Delivered", accepted: "Accepted", rework: "Rework", dropped: "Dropped",
@@ -115,9 +116,111 @@ function DeliverableEditor({ id, onClose }: { id: string; onClose: () => void })
       </div>
       <h3 className="mb-1 mt-4 text-xs font-semibold uppercase muted">Linked tasks ({tasks.length})</h3>
       {tasks.length ? tasks.map((t) => <TaskLine key={t.id} t={t} showSpace={false} />) : <p className="text-xs muted">Set a task&apos;s Deliverable field to link it here.</p>}
+      <SignOff d={d} />
+      <Versions d={d} />
+      <div className="mt-4"><Attachments entityType="deliverable" entityId={d.id} /></div>
       {d.delivered_at || d.accepted_at ? (
         <p className="mt-3 text-xs muted">{d.delivered_at ? `Delivered ${formatDate(toZoned(d.delivered_at, tz).date)}. ` : ""}{d.accepted_at ? `Accepted ${formatDate(toZoned(d.accepted_at, tz).date)}.` : ""}</p>
       ) : null}
     </Modal>
+  );
+}
+
+const REVIEW_LABEL: Record<DeliverableReview["status"], string> = { pending: "Waiting", approved: "Approved", changes: "Changes asked" };
+
+/**
+ * FR-DLV-6: who must sign off. A review-by date makes an owed commitment
+ * (kept when they decide). When everyone has approved, offer Accepted.
+ */
+function SignOff({ d }: { d: Deliverable }) {
+  const { data, apply } = useStore();
+  const reviews = data.deliverableReviews.filter((r) => r.deliverable_id === d.id && !r.deleted_at);
+  const [person, setPerson] = useState("");
+  const [by, setBy] = useState("");
+  const allApproved = reviews.length > 0 && reviews.every((r) => r.status === "approved");
+  const save = (r: DeliverableReview, fields: Record<string, unknown>, label?: string) => apply([{ op: "update", entity: "deliverable_review", id: r.id, fields }], label ? { label } : { quiet: true });
+  const add = async () => {
+    if (!person) return;
+    if (await apply([{ op: "create", entity: "deliverable_review", fields: { deliverable_id: d.id, person_id: person, review_by: by || null } }], { label: "Reviewer added" })) { setPerson(""); setBy(""); }
+  };
+  const taken = new Set(reviews.map((r) => r.person_id));
+  return (
+    <div className="mt-4">
+      <h3 className="mb-1 text-xs font-semibold uppercase muted">Sign-off ({reviews.filter((r) => r.status === "approved").length}/{reviews.length})</h3>
+      {reviews.length ? (
+        <table className="w-full text-sm">
+          <tbody>
+            {reviews.map((r) => (
+              <tr key={r.id} className="border-b line">
+                <td className="py-1 pr-2">{personName(data, r.person_id)}</td>
+                <td className="pr-2">
+                  <Select aria-label="Decision" className="py-0.5 text-xs" value={r.status} onChange={(e) => save(r, { status: e.target.value }, `${personName(data, r.person_id)}: ${REVIEW_LABEL[e.target.value as DeliverableReview["status"]]}`)}>
+                    {Object.entries(REVIEW_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </Select>
+                </td>
+                <td className="pr-2"><Input type="date" aria-label="Review by" className="py-0.5 text-xs" value={r.review_by ?? ""} onChange={(e) => save(r, { review_by: e.target.value || null })} /></td>
+                <td className="w-full pr-2"><Input aria-label="Note" className="py-0.5 text-xs" placeholder="Note" defaultValue={r.note ?? ""} onBlur={(e) => e.target.value !== (r.note ?? "") && save(r, { note: e.target.value || null })} /></td>
+                <td className="whitespace-nowrap text-xs muted">{r.decided_on ? `on ${formatDate(r.decided_on)}` : ""}</td>
+                <td><button type="button" aria-label="Remove reviewer" className="px-1 text-xs muted" onClick={() => apply([{ op: "delete", entity: "deliverable_review", id: r.id }], { label: "Reviewer removed" })}>✕</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : <p className="text-xs muted">Add the people who must approve this. Giving a date adds a promise they owe you.</p>}
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Select aria-label="Reviewer" value={person} onChange={(e) => setPerson(e.target.value)}>
+          <option value="">Add reviewer…</option>
+          {data.people.filter((p) => !taken.has(p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </Select>
+        <Input type="date" aria-label="Review by" value={by} onChange={(e) => setBy(e.target.value)} className="w-40" />
+        <Button size="sm" onClick={add} disabled={!person}>Add</Button>
+      </div>
+      {allApproved && d.status !== "accepted" ? (
+        <div className="mt-2 flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm dark:bg-emerald-950/30">
+          <span>Everyone has approved.</span>
+          <Button size="sm" tone="primary" onClick={() => apply([{ op: "update", entity: "deliverable", id: d.id, fields: { status: "accepted" } }], { label: `${d.name}: Accepted` })}>Mark accepted</Button>
+        </div>
+      ) : null}
+      {reviews.some((r) => r.status === "changes") && d.status !== "rework" ? (
+        <div className="mt-2 flex items-center gap-2 text-sm text-amber-700">
+          <span>Changes were asked for.</span>
+          <Button size="sm" onClick={() => apply([{ op: "update", entity: "deliverable", id: d.id, fields: { status: "rework" } }], { label: `${d.name}: Rework` })}>Mark rework</Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** FR-DLV-7: the version log, newest first. */
+function Versions({ d }: { d: Deliverable }) {
+  const { data, apply } = useStore();
+  const versions = data.deliverableVersions.filter((v) => v.deliverable_id === d.id && !v.deleted_at).sort((a, b) => b.version - a.version);
+  const [note, setNote] = useState("");
+  const [link, setLink] = useState("");
+  const next = versions.length ? versions[0].version + 1 : Math.max(1, d.version);
+  const add = async () => {
+    if (await apply([{ op: "create", entity: "deliverable_version", fields: { deliverable_id: d.id, version: next, note: note.trim() || null, link: link.trim() || null } }], { label: `v${next} logged` })) { setNote(""); setLink(""); }
+  };
+  return (
+    <div className="mt-4">
+      <h3 className="mb-1 text-xs font-semibold uppercase muted">Versions</h3>
+      {versions.length ? (
+        <ul className="space-y-1 text-sm">
+          {versions.map((v) => (
+            <li key={v.id} className="flex items-baseline gap-2">
+              <Badge>v{v.version}</Badge>
+              <span className="min-w-0 flex-1 truncate">{v.note ?? ""}</span>
+              {v.link ? <a href={v.link} target="_blank" rel="noreferrer noopener" className="text-xs text-brand-600">Open</a> : null}
+              <span className="text-xs muted">{new Date(v.created_at).toLocaleDateString()}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Input className="min-w-0 flex-1" placeholder={`What changed in v${next}`} value={note} onChange={(e) => setNote(e.target.value)} />
+        <Input className="w-56" type="url" placeholder="Link (optional)" value={link} onChange={(e) => setLink(e.target.value)} />
+        <Button size="sm" onClick={add} disabled={!note.trim() && !link.trim()}>Log v{next}</Button>
+      </div>
+    </div>
   );
 }

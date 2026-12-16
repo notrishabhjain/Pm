@@ -37,24 +37,24 @@ export const METHODOLOGY_HELP: Record<Methodology, string> = {
 };
 
 export type ProjectTab =
-  | "overview" | "board" | "backlog" | "sprints" | "timeline" | "tasks" | "deliverables"
+  | "overview" | "board" | "backlog" | "sprints" | "timeline" | "tasks" | "matrix" | "deliverables"
   | "commitments" | "raid" | "decisions" | "updates" | "notes" | "people" | "metrics" | "settings";
 
 export const TAB_LABEL: Record<ProjectTab, string> = {
-  overview: "Overview", board: "Board", backlog: "Backlog", sprints: "Sprints", timeline: "Timeline", tasks: "Tasks",
+  overview: "Overview", board: "Board", backlog: "Backlog", sprints: "Sprints", timeline: "Timeline", tasks: "Tasks", matrix: "Matrix",
   deliverables: "Deliverables", commitments: "Commitments", raid: "RAID", decisions: "Decisions", updates: "Updates",
   notes: "Notes", people: "People", metrics: "Metrics", settings: "Settings",
 };
 
 export function tabsFor(methodology: Methodology, kind: "project" | "personal"): ProjectTab[] {
-  if (kind === "personal") return ["overview", "board", "tasks", "commitments", "notes", "settings"];
-  const common: ProjectTab[] = ["tasks", "deliverables", "commitments", "raid", "decisions", "updates", "notes", "people", "metrics", "settings"];
+  if (kind === "personal") return ["overview", "board", "tasks", "matrix", "commitments", "notes", "settings"];
+  const common: ProjectTab[] = ["tasks", "matrix", "deliverables", "commitments", "raid", "decisions", "updates", "notes", "people", "metrics", "settings"];
   switch (methodology) {
-    case "scrum": return ["overview", "board", "backlog", "sprints", ...common];
-    case "scrumban": return ["overview", "board", "backlog", "sprints", ...common];
-    case "kanban": return ["overview", "board", ...common];
+    case "scrum": return ["overview", "board", "backlog", "sprints", "timeline", ...common];
+    case "scrumban": return ["overview", "board", "backlog", "sprints", "timeline", ...common];
+    case "kanban": return ["overview", "board", "timeline", ...common];
     case "waterfall": return ["overview", "timeline", "board", ...common];
-    default: return ["overview", "board", "backlog", ...common];
+    default: return ["overview", "board", "backlog", "timeline", ...common];
   }
 }
 

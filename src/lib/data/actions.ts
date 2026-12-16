@@ -2,13 +2,14 @@
 
 import { useCallback } from "react";
 import { useStore } from "./store";
-import { statusFor, statusesOf } from "./select";
+import { itemTitle, openItemTest, statusFor, statusesOf } from "./select";
+import { newlyUnblocked } from "../deps";
 import { rankBetween, compareRank } from "../rank";
 import type { Category, Task } from "../types";
 
 /** Common task changes, each one change set through the one door. */
 export function useTaskActions() {
-  const { data, apply } = useStore();
+  const { data, apply, toast } = useStore();
 
   const update = useCallback((t: Pick<Task, "id">, fields: Record<string, unknown>, label?: string) =>
     apply([{ op: "update", entity: "task", id: t.id, fields }], { label }), [apply]);
@@ -18,7 +19,16 @@ export function useTaskActions() {
     return update(t, sid ? { status_id: sid } : { category }, label ?? (category === "done" ? `Done: ${t.title}` : undefined));
   }, [data, update]);
 
-  const complete = useCallback((t: Task) => setCategory(t, t.category === "done" ? "todo" : "done"), [setCategory]);
+  const complete = useCallback(async (t: Task) => {
+    const finishing = t.category !== "done";
+    const res = await setCategory(t, finishing ? "done" : "todo");
+    // FR-TSK-7: say what finishing this unblocked
+    if (res && finishing) {
+      const freed = newlyUnblocked(t.id, data.links, openItemTest(data, t.id));
+      if (freed.length) toast({ text: `Unblocked: ${freed.map((id) => itemTitle(data, id)).join(", ")}`, tone: "ok" });
+    }
+    return res;
+  }, [setCategory, data, toast]);
 
   const moveToSpace = useCallback((t: Task, spaceId: string | null) => {
     if (t.space_id === spaceId) return Promise.resolve(null);

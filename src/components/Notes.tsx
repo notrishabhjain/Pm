@@ -1,20 +1,34 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useStore } from "@/lib/data/store";
 import { spaceName, statusFor, tzOf } from "@/lib/data/select";
 import { fromZoned, toZoned, formatDate } from "@/lib/dates";
-import type { Note } from "@/lib/types";
+import type { CalendarEvent, Note, Person } from "@/lib/types";
+import { Attachments } from "./Attachments";
 import { MEETING_TEMPLATES } from "@/lib/templates";
 import { useUi } from "./shell/ui-state";
 import { Button, cx, Empty, Field, Input, Menu, Select, Textarea } from "./ui";
 
 /** Notes and meeting notes (FR-MTG-1..5): any line can become a task, a promise or a decision. */
-export function Notes({ spaceId, focusId }: { spaceId?: string; focusId?: string | null }) {
-  const { data, apply } = useStore();
+export function Notes({ spaceId, focusId, eventId }: { spaceId?: string; focusId?: string | null; eventId?: string | null }) {
+  const { data, apply, loading } = useStore();
   const [sel, setSel] = useState<string | null>(focusId ?? null);
   const [q, setQ] = useState("");
   useEffect(() => { if (focusId) setSel(focusId); }, [focusId]);
+  // FR-MTG-4: /notes?event=<id> opens that meeting's note, making it if needed
+  const made = useRef<string | null>(null);
+  useEffect(() => {
+    if (!eventId || loading || made.current === eventId) return;
+    const existing = data.notes.find((n) => n.calendar_event_id === eventId && !n.deleted_at);
+    if (existing) { setSel(existing.id); made.current = eventId; return; }
+    const ev = data.events.find((e) => e.id === eventId);
+    if (!ev) return;
+    made.current = eventId;
+    const id = crypto.randomUUID();
+    void apply([{ op: "create", entity: "note", id, fields: noteFromEvent(ev, data.people, spaceId ?? null) }], { label: `Note for ${ev.title}` }).then((r) => r && setSel(id));
+  }, [eventId, loading, data.notes, data.events, data.people, apply, spaceId]);
   const notes = data.notes.filter((n) => (!spaceId || n.space_id === spaceId) && (!q || (n.title + n.body).toLowerCase().includes(q.toLowerCase())))
     .sort((a, b) => (b.held_at ?? b.created_at).localeCompare(a.held_at ?? a.created_at));
   const note = data.notes.find((n) => n.id === sel);
@@ -81,10 +95,19 @@ function NoteEditor({ n, onDeleted }: { n: Note; onDeleted: () => void }) {
         ]} />
         <Menu label="⋯" items={[{ label: "Delete note", danger: true, onClick: async () => { await apply([{ op: "delete", entity: "note", id: n.id }], { label: "Moved to Trash" }); onDeleted(); } }]} />
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-4">
         <Field label="Kind"><Select className="w-full" value={n.kind} onChange={(e) => save({ kind: e.target.value })}><option value="meeting">Meeting</option><option value="general">Note</option></Select></Field>
         <Field label="When"><Input type="datetime-local" value={held ? `${held.date}T${held.time}` : ""} onChange={(e) => save({ held_at: e.target.value ? fromZoned(e.target.value.slice(0, 10), e.target.value.slice(11, 16), tz) : null })} /></Field>
         <Field label="Space"><Select className="w-full" value={n.space_id ?? ""} onChange={(e) => save({ space_id: e.target.value || null })}><option value="">None</option>{data.spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
+        <Field label="Calendar event" hint={n.attendee_ids.length || n.calendar_event_id ? <Link className="text-brand-600" href={`/prep?note=${n.id}`}>Prep sheet</Link> : undefined}>
+          <Select className="w-full" value={n.calendar_event_id ?? ""} onChange={(e) => {
+            const ev = data.events.find((x) => x.id === e.target.value);
+            void save(ev ? { calendar_event_id: ev.id, held_at: n.held_at ?? ev.starts_at, attendee_ids: n.attendee_ids.length ? n.attendee_ids : matchAttendees(ev, data.people) } : { calendar_event_id: null });
+          }}>
+            <option value="">None</option>
+            {nearbyEvents(data.events, n).map((ev) => <option key={ev.id} value={ev.id}>{toZoned(ev.starts_at, tz).date.slice(5)} {ev.all_day ? "" : toZoned(ev.starts_at, tz).time} · {ev.title}</option>)}
+          </Select>
+        </Field>
       </div>
       {n.kind === "meeting" ? (
         <Field label="Attendees">
@@ -118,6 +141,7 @@ function NoteEditor({ n, onDeleted }: { n: Note; onDeleted: () => void }) {
       ) : null}
       {n.kind === "meeting" ? <Field label="Agenda"><Textarea rows={3} value={agenda} onChange={(e) => setAgenda(e.target.value)} onBlur={() => agenda !== (n.agenda ?? "") && save({ agenda: agenda || null })} /></Field> : null}
       <Field label="Notes"><Textarea rows={12} value={body} onChange={(e) => setBody(e.target.value)} onBlur={() => body !== n.body && save({ body })} placeholder="- Asha will send the deck by Friday&#10;- Decided: launch moves to March&#10;- I'll review the pricing sheet" /></Field>
+      <Attachments entityType="note" entityId={n.id} />
       {lines.length ? (
         <details>
           <summary className="cursor-pointer text-xs font-semibold uppercase muted">Turn lines into items</summary>
@@ -138,4 +162,26 @@ function NoteEditor({ n, onDeleted }: { n: Note; onDeleted: () => void }) {
       ) : null}
     </div>
   );
+}
+
+/** People on the event, matched by email, then by name. */
+export function matchAttendees(ev: CalendarEvent, people: Person[]): string[] {
+  const out = new Set<string>();
+  for (const a of ev.attendees ?? []) {
+    const k = a.trim().toLowerCase();
+    const p = people.find((x) => !x.deleted_at && ((x.email && x.email.toLowerCase() === k) || x.name.toLowerCase() === k));
+    if (p) out.add(p.id);
+  }
+  return [...out];
+}
+
+export function noteFromEvent(ev: CalendarEvent, people: Person[], spaceId: string | null): Record<string, unknown> {
+  return { title: ev.title, kind: "meeting", body: "", space_id: spaceId, held_at: ev.starts_at, calendar_event_id: ev.id, attendee_ids: matchAttendees(ev, people) };
+}
+
+/** Events within two weeks of the note, plus the one it is linked to. */
+function nearbyEvents(events: CalendarEvent[], n: Note): CalendarEvent[] {
+  const at = Date.parse(n.held_at ?? n.created_at);
+  return events.filter((e) => e.id === n.calendar_event_id || Math.abs(Date.parse(e.starts_at) - at) < 14 * 86_400_000)
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at)).slice(0, 80);
 }

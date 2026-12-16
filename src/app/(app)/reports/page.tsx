@@ -8,15 +8,29 @@ import { PERIOD_LABEL, resolvePeriod, type PeriodPreset } from "@/lib/report/per
 import { toCsvFiles, toMarkdown } from "@/lib/report/render";
 import { toPdf } from "@/lib/report/pdf";
 import { useUi } from "@/components/shell/ui-state";
-import { Button, Card, Check, download, Field, Input, Menu, PageHeader, Select, Textarea } from "@/components/ui";
+import { toDocx, toXlsx } from "@/lib/report/office";
+import { Compare, MyMetrics } from "@/components/ReportExtras";
+import { Button, Card, Check, download, Field, Input, Menu, PageHeader, Select, Tabs, Textarea } from "@/components/ui";
 
 const SCOPES: Record<ScopeKind, string> = {
   my_tasks: "My tasks (everything)", project: "One project", projects: "Several projects", all_projects: "All projects", space: "One space (any kind)", person: "One person", sprint: "One sprint",
 };
 const ALL_SECTIONS = Object.keys(SECTION_LABEL) as SectionId[];
 
-/** The report builder (FR-RPT-1..10): any scope, any period, export to PDF, Markdown or CSV. Built in the browser. */
+/** Reports (FR-RPT-1..11): the builder, period comparison and personal metrics. */
 export default function ReportsPage() {
+  const [tab, setTab] = useState<"build" | "compare" | "metrics">("build");
+  return (
+    <div>
+      <PageHeader title="Reports" sub="Pick what, when and which sections. Nothing leaves your browser unless you ask AI for a narrative." />
+      <Tabs label="Reports" value={tab} onChange={setTab} tabs={[{ id: "build", label: "Build a report" }, { id: "compare", label: "Compare periods" }, { id: "metrics", label: "My metrics" }]} />
+      {tab === "build" ? <Builder /> : tab === "compare" ? <Compare /> : <MyMetrics />}
+    </div>
+  );
+}
+
+/** The report builder: any scope, any period, export to PDF, Word, Excel, Markdown or CSV. Built in the browser. */
+function Builder() {
   const { data, apply } = useStore();
   const { openAi } = useUi();
   const tz = tzOf(data);
@@ -58,7 +72,7 @@ export default function ReportsPage() {
 
   return (
     <div>
-      <PageHeader title="Reports" sub="Pick what, when and which sections. Nothing leaves your browser unless you ask AI for a narrative." actions={<>
+      <div className="no-print mb-3 flex justify-end gap-2">
         <Menu label="Templates ▾" buttonClass="border line px-3 py-1.5" items={[
           { label: TEMPLATES.project_status.name, onClick: () => applyTemplate("project_status") },
           { label: TEMPLATES.my_tasks.name, onClick: () => applyTemplate("my_tasks") },
@@ -69,7 +83,7 @@ export default function ReportsPage() {
           const name = prompt("Save these settings as a template named:", title || report.title);
           if (name) await apply([{ op: "create", entity: "report_template", fields: { name, scope, sections, relative_period: preset === "custom" ? null : preset, options: {} } }], { label: "Template saved" });
         }}>Save as template</Button>
-      </>} />
+      </div>
       <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
         <div className="no-print space-y-4">
           <Card title="What">
@@ -127,6 +141,8 @@ export default function ReportsPage() {
         <div>
           <div className="no-print mb-3 flex flex-wrap gap-2">
             <Button tone="primary" onClick={async () => download(`${fileBase}.pdf`, await toPdf(report))}>PDF</Button>
+            <Button onClick={async () => download(`${fileBase}.docx`, await toDocx(report))}>Word</Button>
+            <Button onClick={async () => download(`${fileBase}.xlsx`, await toXlsx(report))}>Excel</Button>
             <Button onClick={() => download(`${fileBase}.md`, toMarkdown(report), "text/markdown")}>Markdown</Button>
             <Button onClick={() => toCsvFiles(report).forEach((f, i) => setTimeout(() => download(`${fileBase}-${f.name}`, f.content, "text/csv"), i * 250))}>CSV</Button>
             <Button onClick={() => navigator.clipboard.writeText(toMarkdown(report))}>Copy</Button>

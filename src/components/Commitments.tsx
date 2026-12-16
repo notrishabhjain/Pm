@@ -7,7 +7,9 @@ import { personName, spaceName, tzOf } from "@/lib/data/select";
 import { dueToIso, formatDate, todayIn, toZoned } from "@/lib/dates";
 import { PRIORITIES, type Commitment, type CommitmentChange, type CommitmentStatus } from "@/lib/types";
 import { useUi } from "./shell/ui-state";
-import { Badge, Button, cx, Empty, Field, Input, Menu, Modal, PriorityBadge, Select, Tabs } from "./ui";
+import { nudgeDraft, type NudgeTone } from "@/lib/templates";
+import { Attachments } from "./Attachments";
+import { Badge, Button, cx, Empty, Field, Input, Menu, Modal, PriorityBadge, Select, Tabs, Textarea } from "./ui";
 
 export const COMMITMENT_STATUS: Record<CommitmentStatus, string> = {
   open: "Open", at_risk: "At risk", kept: "Kept", broken: "Broken", renegotiated: "Renegotiated", cancelled: "Cancelled",
@@ -140,6 +142,8 @@ function CommitmentDetail({ c }: { c: Commitment }) {
       <Field label="Priority"><Select className="w-full" value={c.priority} onChange={(e) => save({ priority: e.target.value })}>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</Select></Field>
       <Field label="Notes"><Input defaultValue={c.notes ?? ""} onBlur={(e) => e.target.value !== (c.notes ?? "") && save({ notes: e.target.value || null })} /></Field>
       {c.source_quote ? <p className="border-l-2 border-brand-500 pl-2 text-xs italic sm:col-span-2">“{c.source_quote}”</p> : null}
+      {c.direction === "owed" && !["kept", "cancelled", "broken"].includes(c.status) ? <Nudge c={c} /> : null}
+      <div className="sm:col-span-2"><Attachments entityType="commitment" entityId={c.id} /></div>
       {changes.length ? (
         <div className="sm:col-span-2">
           <h4 className="mb-1 text-xs font-semibold uppercase muted">Date changes</h4>
@@ -222,5 +226,36 @@ function Renegotiate({ c, onClose }: { c: Commitment; onClose: () => void }) {
         <Field label="Asked for by"><Input value={by} onChange={(e) => setBy(e.target.value)} /></Field>
       </div>
     </Modal>
+  );
+}
+
+/** FR-CMT-6: a nudge to copy and send yourself; logging it stamps when. */
+function Nudge({ c }: { c: Commitment }) {
+  const { data, apply, toast } = useStore();
+  const tz = tzOf(data);
+  const [tone, setTone] = useState<NudgeTone>(c.slip_count >= 1 ? "firm" : "friendly");
+  const person = data.people.find((p) => p.id === c.person_id) ?? null;
+  const [text, setText] = useState(() => nudgeDraft(c, person, tone, tz));
+  const pick = (t: NudgeTone) => { setTone(t); setText(nudgeDraft(c, person, t, tz)); };
+  const copy = async () => {
+    await navigator.clipboard.writeText(text);
+    toast({ text: "Copied. Paste it where you talk to them.", tone: "ok" });
+  };
+  return (
+    <div className="sm:col-span-2">
+      <div className="mb-1 flex items-center gap-2">
+        <h4 className="text-xs font-semibold uppercase muted">Nudge</h4>
+        <Select aria-label="Tone" className="py-0.5 text-xs" value={tone} onChange={(e) => pick(e.target.value as NudgeTone)}>
+          <option value="friendly">Friendly</option><option value="firm">Firm</option>
+        </Select>
+        {c.nudged_at ? <span className="text-xs muted">Last nudged {new Date(c.nudged_at).toLocaleDateString()}</span> : null}
+      </div>
+      <Textarea rows={3} aria-label="Nudge text" value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="mt-1 flex gap-2">
+        <Button size="sm" onClick={copy}>Copy</Button>
+        {person?.email ? <a className="self-center text-xs text-brand-600" href={`mailto:${person.email}?subject=${encodeURIComponent(c.what)}&body=${encodeURIComponent(text)}`}>Open in email</a> : null}
+        <Button size="sm" onClick={() => apply([{ op: "update", entity: "commitment", id: c.id, fields: { nudged_at: new Date().toISOString() } }], { label: "Nudge logged" })}>Log as nudged</Button>
+      </div>
+    </div>
   );
 }
