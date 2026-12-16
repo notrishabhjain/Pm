@@ -24,7 +24,7 @@ import { Button, cx, HealthDot } from "../ui";
 const NAV: [string, string, string][] = [
   ["/", "Today", "☀"], ["/inbox", "Inbox", "📥"], ["/plan", "Week plan", "🗓"], ["/portfolio", "Portfolio", "▦"], ["/tasks", "Tasks", "☑"],
   ["/commitments", "Commitments", "🤝"], ["/deliverables", "Deliverables", "📦"], ["/calendar", "Calendar", "📅"],
-  ["/people", "People", "👥"], ["/notes", "Notes", "📝"], ["/review", "Weekly review", "🔁"], ["/routines", "Routines", "↻"], ["/reports", "Reports", "📊"],
+  ["/people", "People", "👥"], ["/notes", "Notes", "📝"], ["/review", "Weekly review", "🔁"], ["/routines", "Routines", "↻"], ["/okrs", "OKRs", "◎"], ["/reports", "Reports", "📊"],
 ];
 
 /** The frame of every signed-in screen, and the one drag-and-drop context (FR-DND-1). */

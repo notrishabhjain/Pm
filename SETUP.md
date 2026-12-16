@@ -3,10 +3,14 @@
 PM Workspace runs on the **same Supabase project as TaskMind**, with the web app
 hosted on Vercel. Each step is done once. Allow about 30 minutes.
 
+> Setting up both apps, or connecting them? [DEPLOY.md](DEPLOY.md) walks
+> through Supabase, both Vercel projects, the phone and the integrations end
+> to end. This file has the detail for PM Workspace alone.
+
 ## What you need
 
 - The TaskMind Supabase project, with TaskMind's schema (`schema.sql` to
-  `schema_v6.sql`) already applied.
+  `schema_v7.sql`) already applied.
 - The Supabase CLI (`npm i -g supabase`), logged in with `supabase login`.
 - A Vercel account linked to GitHub.
 - Optional, for AI: an API key from Anthropic or from any OpenAI-compatible
@@ -45,8 +49,15 @@ Storage bucket, `pm-attachments`, with a 25 MB limit per file. Each user can
 reach only their own folder. If your project has no Storage, the file skips
 the bucket and attachments stay off.
 
-Already running Release 1? Run only the new file. Run it after the earlier
-files, never before.
+The Release 3 file (`20261216000700_pm_r3.sql`) adds the following, and
+schedules nothing new:
+- Shape Up cycles and bets, OKRs, and scheduled report drafts;
+- integrations, API tokens and webhooks.
+
+The `reminders` function prepares the drafts and delivers the webhooks.
+
+Upgrading from an earlier release? Run only the files you have not run yet.
+Run them in order, after the earlier files.
 
 ## 2. Your account
 
@@ -63,6 +74,9 @@ supabase functions deploy ai
 supabase functions deploy reminders
 supabase functions deploy calendar
 supabase functions deploy ai-background
+supabase functions deploy link-preview
+supabase functions deploy api --no-verify-jwt
+supabase functions deploy inbound --no-verify-jwt
 ```
 
 - **`ai`** is the only code that talks to an AI provider when you ask. It
@@ -77,6 +91,20 @@ supabase functions deploy ai-background
   **Settings → AI**. It runs only for the scheduler, uses your key, honours
   your cap and switches, and never changes data: it leaves suggestions for
   you to apply.
+- **`link-preview`** (Release 3) shows the title and state of Jira, Linear,
+  GitHub and Google Docs links. It uses the read-only tokens you save in
+  **Settings → Integrations**, and caches each answer for 6 hours. It fetches
+  only public `https` hosts, and checks the host again on every redirect.
+- **`api`** (Release 3) is the REST API for personal access tokens. It is
+  scoped, revocable, limited to 120 calls a minute and logged. Its writes go
+  through the same change sets as the app.
+- **`inbound`** (Release 3) turns forwarded email and the Slack message
+  shortcut into Inbox items.
+
+`api` and `inbound` check their own credentials (a token, a private address,
+a Slack signature), so they are deployed with `--no-verify-jwt`. Neither needs
+a secret of its own. DEPLOY.md, section G, covers setting up email
+forwarding, Slack, link previews, tokens and webhooks.
 
 ### Web push
 
@@ -147,6 +175,10 @@ their calendars.
    - add `https://<your-app>/reset` under **Redirect URLs**, so password-reset
      emails work.
 
+The `reminders` job also does two more things:
+- it prepares scheduled report drafts;
+- it delivers webhooks. Each request is signed with `X-PM-Signature-256`.
+
 ## 5. Install it
 
 Open the site in Chrome, Edge or Safari and choose **Install app**. On iPhone
@@ -168,20 +200,28 @@ from the installed app.
    Today, the Calendar, and in meeting prep.
 4. **Settings → Notifications:** turn on push for this device, set quiet
    hours, and choose your briefs.
+5. **Settings → Integrations** (optional):
+   - email forwarding and the Slack shortcut;
+   - link-preview tokens;
+   - API tokens and webhooks.
 
 ## TaskMind: what changes on the phone side
 
-Nothing needs to change in TaskMind for sync to work. Without changes:
-
+Sync works with any TaskMind build:
 - edits go both ways through `public.tasks`;
 - tasks created here go through `public.web_new_tasks`, as TaskMind's own web
   page does.
 
-One planned TaskMind update makes linking exact. Schema v7 makes the phone copy
-the `web_origin_id` of a `web_new_tasks` row onto the task it creates. Until
-that update ships, a new task is matched to its PM row by title, and the oldest
-pending row with that title wins. **Settings → Sync** shows any task that is
-still waiting to be linked.
+TaskMind 1.44, with `schema_v7.sql`, adds two things:
+
+- **Exact linking.** The phone copies the `web_new_tasks` row id onto the task
+  it makes, as `web_origin_id`, so each PM task is linked to the right phone
+  task. With older builds, a new task is matched by title, and the oldest
+  pending row wins. **Settings → Sync** shows any task still waiting to be
+  linked.
+- **Matters follow PM.** Filing a task into a space that is mapped to a
+  TaskMind matter moves it to that matter on the phone. Moving it to an
+  unmapped space leaves its matter alone; a task is never unfiled.
 
 ## Local development
 

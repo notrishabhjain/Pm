@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useStore } from "@/lib/data/store";
 import { tzOf } from "@/lib/data/select";
 import { buildReport, SECTION_LABEL, TEMPLATES, type Scope, type ScopeKind, type SectionId } from "@/lib/report/build";
@@ -10,6 +10,8 @@ import { toPdf } from "@/lib/report/pdf";
 import { useUi } from "@/components/shell/ui-state";
 import { toDocx, toXlsx } from "@/lib/report/office";
 import { Compare, MyMetrics } from "@/components/ReportExtras";
+import { ReportDrafts, ReportSections } from "@/components/ReportDrafts";
+import { useSearchParams } from "next/navigation";
 import { Button, Card, Check, download, Field, Input, Menu, PageHeader, Select, Tabs, Textarea } from "@/components/ui";
 
 const SCOPES: Record<ScopeKind, string> = {
@@ -19,12 +21,21 @@ const ALL_SECTIONS = Object.keys(SECTION_LABEL) as SectionId[];
 
 /** Reports (FR-RPT-1..11): the builder, period comparison and personal metrics. */
 export default function ReportsPage() {
-  const [tab, setTab] = useState<"build" | "compare" | "metrics">("build");
+  return <Suspense><Reports /></Suspense>;
+}
+
+function Reports() {
+  const params = useSearchParams();
+  const draftId = params.get("draft");
+  const { data } = useStore();
+  const [tab, setTab] = useState<"build" | "drafts" | "compare" | "metrics">(draftId ? "drafts" : "build");
+  useEffect(() => { if (draftId) setTab("drafts"); }, [draftId]);
+  const waiting = data.reportDrafts.filter((d) => !d.reviewed_at).length;
   return (
     <div>
       <PageHeader title="Reports" sub="Pick what, when and which sections. Nothing leaves your browser unless you ask AI for a narrative." />
-      <Tabs label="Reports" value={tab} onChange={setTab} tabs={[{ id: "build", label: "Build a report" }, { id: "compare", label: "Compare periods" }, { id: "metrics", label: "My metrics" }]} />
-      {tab === "build" ? <Builder /> : tab === "compare" ? <Compare /> : <MyMetrics />}
+      <Tabs label="Reports" value={tab} onChange={setTab} tabs={[{ id: "build", label: "Build a report" }, { id: "drafts", label: waiting ? `Scheduled (${waiting} new)` : "Scheduled" }, { id: "compare", label: "Compare periods" }, { id: "metrics", label: "My metrics" }]} />
+      {tab === "build" ? <Builder /> : tab === "drafts" ? <ReportDrafts openId={draftId} /> : tab === "compare" ? <Compare /> : <MyMetrics />}
     </div>
   );
 }
@@ -153,21 +164,7 @@ function Builder() {
             <h2 className="text-xl font-semibold">{report.title}</h2>
             <p className="mb-4 text-sm muted">{report.subtitle}</p>
             {needsIds && !ids.length ? <p className="text-sm text-amber-700">Choose which {kind === "person" ? "person" : kind === "sprint" ? "sprint" : "project"} to report on.</p> : null}
-            {report.sections.map((s) => (
-              <section key={s.id} className="mb-5">
-                <h3 className="mb-2 border-b line pb-1 text-sm font-semibold">{s.title}</h3>
-                {s.kind === "stats" && s.stats ? (
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{s.stats.map((x) => <div key={x.label} className="rounded-lg bg-black/[0.03] px-3 py-2 dark:bg-white/5"><div className="text-xs muted">{x.label}</div><div className="text-lg font-semibold">{x.value}</div></div>)}</div>
-                ) : s.kind === "table" && s.rows?.length ? (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead><tr className="text-left text-xs muted">{s.columns?.map((c) => <th key={c} className="py-1 pr-3">{c}</th>)}</tr></thead>
-                      <tbody>{s.rows.map((r, i) => <tr key={i} className="border-t line">{r.map((c, j) => <td key={j} className="py-1 pr-3 align-top">{c}</td>)}</tr>)}</tbody>
-                    </table>
-                  </div>
-                ) : s.kind === "text" && s.text ? <p className="whitespace-pre-wrap text-sm">{s.text}</p> : <p className="text-sm muted">{s.empty ?? "Nothing in this period."}</p>}
-              </section>
-            ))}
+            <ReportSections report={report} />
           </article>
         </div>
       </div>

@@ -2,6 +2,8 @@
 //
 // Sends web push and email for notifications pm_collect_reminders() created
 // (FR-NTF-1), honouring quiet hours and per-channel switches (FR-NTF-3).
+// Also prepares scheduled report drafts (FR-RPT-12) and sends webhook
+// deliveries (FR-INT-3).
 // Schedule it every minute from Supabase Cron ("Invoke Edge Function").
 // Rows are claimed with a lock so two runs never send the same reminder.
 //
@@ -10,6 +12,8 @@
 //   RESEND_API_KEY, REMINDER_FROM (optional, for email)
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3";
+import { hmacHex } from "../_shared/inbound.ts";
+import { isSafeUrl } from "../_shared/links.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC_KEY");
@@ -29,6 +33,7 @@ Deno.serve(async () => {
   const started = new Date().toISOString();
   await admin.rpc("pm_collect_reminders");
   await admin.rpc("pm_collect_briefs"); // FR-NTF-2 briefs and FR-MTG-4 meeting prompts
+  await admin.rpc("pm_collect_report_drafts"); // FR-RPT-12 scheduled drafts, announced below like any notification
   const { data: rows } = await admin
     .from("pm_notification")
     .select("id, owner, title, body, entity_type, entity_id, url")
@@ -83,6 +88,39 @@ Deno.serve(async () => {
     const { error } = await admin.storage.from("pm-attachments").remove(old.map((a: { path: string }) => a.path));
     if (!error) await admin.from("pm_attachment").delete().in("id", old.map((a: { id: string }) => a.id));
   }
+  // FR-INT-3: webhook deliveries, signed like GitHub's (X-PM-Signature-256: sha256=<HMAC of the body>)
+  const { data: due } = await admin.rpc("pm_webhook_claim", { p_limit: 50 });
+  for (const d of (due ?? []) as { id: number; url: string; secret: string; event: string; payload: unknown }[]) {
+    let status = 0;
+    let error: string | null = null;
+    if (!isSafeUrl(d.url)) {
+      error = "Only public https addresses";
+    } else {
+      const body = JSON.stringify(d.payload);
+      try {
+        const res = await fetch(d.url, {
+          method: "POST",
+          redirect: "manual",
+          headers: {
+            "Content-Type": "application/json",
+            "User-Agent": "pm-workspace-webhooks",
+            "X-PM-Event": d.event,
+            "X-PM-Delivery": String(d.id),
+            "X-PM-Signature-256": "sha256=" + (await hmacHex(d.secret, body)),
+          },
+          body,
+          signal: AbortSignal.timeout(10_000),
+        });
+        status = res.status;
+        if (!res.ok) error = `Answered ${res.status}`;
+        await res.body?.cancel();
+      } catch (e) {
+        error = (e as Error).name === "TimeoutError" ? "Timed out after 10 s" : "Could not connect";
+      }
+    }
+    await admin.rpc("pm_webhook_result", { p_id: d.id, p_status: status, p_error: error });
+  }
+
   await admin.from("pm_job_run").insert({ job: "reminders_send", started_at: started, ended_at: new Date().toISOString(), rows: sent });
   return new Response(JSON.stringify({ sent }), { headers: { "Content-Type": "application/json" } });
 });

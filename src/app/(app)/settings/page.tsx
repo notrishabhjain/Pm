@@ -10,9 +10,10 @@ import { WEIGHT_KEYS } from "@/lib/scoring";
 import { pushConfigured, pushSupported, subscribePush, unsubscribePush } from "@/lib/push";
 import { PRIORITIES, type AiCallLog, type AiProvider, type Profile, type SyncLogRow, type TmMapping } from "@/lib/types";
 import { useSession } from "@/components/AuthGate";
+import { IntegrationsTab } from "@/components/Integrations";
 import { Badge, Button, Card, Check, cx, download, Empty, Field, Input, Modal, PageHeader, Select, Tabs, Textarea } from "@/components/ui";
 
-type Tab = "profile" | "ai" | "sync" | "calendar" | "notifications" | "account" | "data";
+type Tab = "profile" | "ai" | "sync" | "calendar" | "notifications" | "integrations" | "account" | "data";
 
 export default function SettingsPage() {
   return <Suspense><Settings /></Suspense>;
@@ -27,13 +28,14 @@ function Settings() {
       <PageHeader title="Settings" />
       <Tabs label="Settings" value={tab} onChange={(t) => router.replace(`/settings?tab=${t}`)} tabs={[
         { id: "profile", label: "Profile" }, { id: "ai", label: "AI" }, { id: "sync", label: "TaskMind sync" }, { id: "calendar", label: "Calendar" },
-        { id: "notifications", label: "Notifications" }, { id: "account", label: "Account" }, { id: "data", label: "Your data" },
+        { id: "notifications", label: "Notifications" }, { id: "integrations", label: "Integrations" }, { id: "account", label: "Account" }, { id: "data", label: "Your data" },
       ]} />
       {tab === "profile" ? <ProfileTab /> : null}
       {tab === "ai" ? <AiTab /> : null}
       {tab === "sync" ? <SyncTab /> : null}
       {tab === "calendar" ? <CalendarTab /> : null}
       {tab === "notifications" ? <NotifyTab /> : null}
+      {tab === "integrations" ? <IntegrationsTab /> : null}
       {tab === "account" ? <AccountTab /> : null}
       {tab === "data" ? <DataTab /> : null}
     </div>

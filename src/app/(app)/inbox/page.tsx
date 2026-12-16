@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { LinkPreviews } from "@/components/LinkPreviews";
 import { useStore } from "@/lib/data/store";
 import { isOpenTask, statusFor, tzOf } from "@/lib/data/select";
 import { useTaskActions } from "@/lib/data/actions";
@@ -90,7 +91,11 @@ export default function InboxPage() {
                 <li key={i.id} className="flex items-start gap-2 py-2">
                   <div className="min-w-0 flex-1">
                     <p className="whitespace-pre-wrap break-words text-sm">{i.text}</p>
-                    <p className="text-[11px] muted">{i.source.replace("_", " ")} · {new Date(i.captured_at).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}</p>
+                    <p className="text-[11px] muted">
+                      {i.source.replace("_", " ")} · {new Date(i.captured_at).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}
+                      {i.source_url ? <> · <a className="underline" href={i.source_url} target="_blank" rel="noopener noreferrer">{i.source === "slack" ? "Open in Slack" : "Open the source"}</a></> : null}
+                    </p>
+                    <LinkPreviews text={i.text} className="mt-1" />
                   </div>
                   <Menu label="File ▾" items={[
                     { label: "Task in Inbox", onClick: () => toTask(i, null) },

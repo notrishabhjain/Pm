@@ -3,6 +3,8 @@
 import { Suspense, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useStore } from "@/lib/data/store";
+import { Cycles } from "@/components/space/Cycles";
+import { Okrs } from "@/components/Okrs";
 import { tabsFor, TAB_LABEL, METHODOLOGY_LABEL, type ProjectTab } from "@/lib/methodology";
 import { OPEN_FILTER, TaskList } from "@/components/TaskList";
 import { Deliverables } from "@/components/Deliverables";
@@ -48,6 +50,8 @@ function Space() {
       {tab === "board" ? <Board space={space} /> : null}
       {tab === "backlog" ? <Backlog space={space} /> : null}
       {tab === "sprints" ? <Sprints space={space} /> : null}
+      {tab === "cycles" ? <Cycles space={space} /> : null}
+      {tab === "okrs" ? <Okrs spaceId={space.id} /> : null}
       {tab === "timeline" ? <Timeline space={space} /> : null}
       {tab === "tasks" ? <TaskList tasks={data.tasks.filter((t) => t.space_id === space.id)} filters={filters} onFilters={setFilters} showSpace={false} hideSpaceFilter spaceId={space.id} /> : null}
       {tab === "matrix" ? <Matrix space={space} /> : null}

@@ -27,7 +27,7 @@ export PGOPTIONS="-c client_min_messages=warning"
 PSQL=(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -X)
 "${PSQL[@]}" -f "$HERE/stub_supabase.sql" >/dev/null
 # TaskMind's schema, as the shared project has it
-for f in "$HERE"/taskmind/schema.sql "$HERE"/taskmind/schema_v{2,3,4,5,6}.sql; do "${PSQL[@]}" -f "$f" >/dev/null; done
+for f in "$HERE"/taskmind/schema.sql "$HERE"/taskmind/schema_v{2,3,4,5,6,7}.sql; do "${PSQL[@]}" -f "$f" >/dev/null; done
 # Our migrations, twice, to prove they are safe to re-run
 for pass in 1 2; do
   for f in "$ROOT"/supabase/migrations/*.sql; do "${PSQL[@]}" -f "$f" >/dev/null; done

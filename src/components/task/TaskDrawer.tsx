@@ -8,6 +8,7 @@ import { children as kidsOf, statusesOf, tzOf, linkedTo, openItemTest } from "@/
 import { wouldCycle } from "@/lib/deps";
 import { parseFieldInput } from "@/lib/customFields";
 import { Attachments } from "../Attachments";
+import { LinkPreviews } from "../LinkPreviews";
 import { dueToIso, formatDate, toZoned, fromZoned } from "@/lib/dates";
 import { RULE_PRESETS, describeRule, isValidRule } from "@/lib/recurrence";
 import { rankBetween } from "@/lib/rank";
@@ -53,7 +54,14 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
   const due = t.due_at ? toZoned(t.due_at, tz) : null;
   const rem = t.reminder_at ? toZoned(t.reminder_at, tz) : null;
   const kids = kidsOf(data, t.id).filter((k) => !k.deleted_at);
-  const sprints = data.sprints.filter((s) => s.space_id === t.space_id && s.status !== "closed");
+  const sprints = data.sprints.filter((s) => s.space_id === t.space_id && s.status !== "closed" && s.kind !== "cooldown");
+  const bets = data.bets.filter((b) => b.space_id === t.space_id && (b.status !== "dropped" || b.id === t.bet_id));
+  const krs = data.keyResults.flatMap((k) => {
+    const o = data.objectives.find((x) => x.id === k.objective_id);
+    if (!o || ((o.status === "closed" || k.measure !== "tasks") && k.id !== t.key_result_id)) return [];
+    if (o.space_id && o.space_id !== t.space_id && k.id !== t.key_result_id) return [];
+    return [{ id: k.id, title: k.title, objective: o.title }];
+  });
   const deliverables = data.deliverables.filter((d) => d.space_id === t.space_id);
   const parents = data.tasks.filter((x) => x.space_id === t.space_id && x.id !== t.id && !x.deleted_at && (x.item_type === "epic" || x.item_type === "story" || !x.parent_task_id)).slice(0, 300);
   const link = data.tmLinks.find((l) => l.pm_task_id === t.id);
@@ -160,7 +168,23 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
                 {parents.map((p) => <option key={p.id} value={p.id}>{p.item_type === "epic" ? "Epic: " : ""}{p.title}</option>)}
               </Select>
             </Field>
+            {bets.length || t.bet_id ? (
+              <Field label="Bet">
+                <Select className="w-full" value={t.bet_id ?? ""} onChange={(e) => save({ bet_id: e.target.value || null })}>
+                  <option value="">—</option>
+                  {bets.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
+                </Select>
+              </Field>
+            ) : null}
           </>
+        ) : null}
+        {krs.length || t.key_result_id ? (
+          <Field label="Key result">
+            <Select className="w-full" value={t.key_result_id ?? ""} onChange={(e) => save({ key_result_id: e.target.value || null })}>
+              <option value="">—</option>
+              {krs.map((k) => <option key={k.id} value={k.id}>{k.objective}: {k.title}</option>)}
+            </Select>
+          </Field>
         ) : null}
         <Field label="Assignee">
           <Select className="w-full" value={t.assignee_person_id ?? ""} onChange={(e) => save({ assignee_person_id: e.target.value || null })}>
@@ -223,6 +247,7 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
       <Field label="Notes">
         <Textarea rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (t.notes ?? "") && save({ notes: notes || null })} />
       </Field>
+      <LinkPreviews text={t.notes} />
 
       <section>
         <h3 className="mb-1 text-xs font-semibold uppercase muted">Sub-tasks</h3>

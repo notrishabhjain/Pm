@@ -6,6 +6,7 @@ project and sign-in with **TaskMind** and keeps tasks in two-way sync with it.
 
 - Requirements (BRD, FRS, SRS): [`docs/requirements.md`](docs/requirements.md)
 - Setup and deployment: [`SETUP.md`](SETUP.md)
+- Deploying and connecting both apps: [`DEPLOY.md`](DEPLOY.md)
 
 ## What's in it
 
@@ -145,9 +146,30 @@ Against the release plan in the requirements doc:
   - two-step sign-in, share-to-Inbox, flow metrics, phases and gates,
     suggested health, and editable AI instructions with reset.
 
-**Release 3: not started.**
-- Integrations, public API, and Shape Up and OKR templates.
+**Release 3: built.**
+- Shape Up spaces:
+  - pitches and a bet list;
+  - six-week cycles with a fixed end, and cool-downs;
+  - a hill chart;
+  - a circuit breaker that sends unfinished bets back to shaping.
+- OKRs:
+  - objectives per quarter, for one space or across spaces;
+  - key results measured by linked tasks (drag tasks onto them) or by a number;
+  - progress, pace and closing scores.
+- Scheduled report drafts: a template on a weekly, monthly or weekday
+  schedule. It prepares a draft and notifies you; nothing is sent for you.
+- Link previews for Jira, Linear, GitHub and Google Docs, in task notes and
+  the Inbox.
+- Forward-to-Inbox email with a sender allow list. It works with Postmark,
+  SendGrid, Mailgun, Resend and Cloudflare.
+- A Slack "Add to PM Inbox" message shortcut. It checks Slack's signature.
+- Personal access tokens:
+  - a REST API (`/v1/tasks`, commitments, deliverables, objectives, inbox);
+  - scoped, revocable, limited to 120 calls a minute and logged.
+- Signed webhooks with retries.
 
-**TaskMind side: to be done separately.**
-- Schema v7 `web_origin_id`, which makes linking of tasks created here exact.
-  See SETUP.md.
+**TaskMind side: done (TaskMind 1.44, schema v7).**
+- Exact linking of tasks created here.
+- PM's matter mapping applied on the phone.
+
+See [DEPLOY.md](DEPLOY.md) to deploy and connect both apps.

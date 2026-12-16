@@ -10,7 +10,7 @@ const task = (o: Partial<Task>): Task => ({
   sprint_id: null, deliverable_id: null, phase_id: null, assignee_person_id: null, waiting_person_id: null, waiting_reason: null, chase_on: null,
   recurrence_rule: null, recurrence_spawned_id: null, tags: [], area: null, planned_for: null, focus_on: null, focus_rank: null, source_type: "pm",
   source_label: null, evidence: null, tm_recurrence: null, tm_matter_id: null, started_at: null, done_at: null, last_touched_at: "2026-12-14T00:00:00Z",
-  reschedule_count: 0, custom: {}, block_start: null, block_min: null, routine_id: null, ...o,
+  reschedule_count: 0, custom: {}, block_start: null, block_min: null, routine_id: null, bet_id: null, key_result_id: null, ...o,
 });
 const ctx: ScoreContext = {
   now, tz: "Asia/Kolkata",

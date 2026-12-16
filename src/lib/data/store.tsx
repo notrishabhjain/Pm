@@ -7,6 +7,7 @@ import type {
   Commitment, Decision, Deliverable, InboxItem, Link, Note, NotificationRow, Op, Person, Phase, Profile, ProjectPerson,
   RaidItem, SavedView, Space, Sprint, StatusUpdate, Task, WorkflowStatus, Entity, ReportTemplate, TmLink, Review,
   CustomField, Routine, DeliverableReview, DeliverableVersion, WeeklyPlan, CalendarSource, CalendarEvent, Attachment, AiSuggestion,
+  Bet, Objective, KeyResult, ReportDraft,
 } from "../types";
 import { ENTITY_TABLE } from "../types";
 
@@ -49,6 +50,12 @@ export interface Data {
   attachments: Attachment[];
   /** background AI suggestions still waiting for a decision */
   suggestions: AiSuggestion[];
+  /** FR-MTH-11 */
+  bets: Bet[];
+  objectives: Objective[];
+  keyResults: KeyResult[];
+  /** FR-RPT-12: the last 90 days of scheduled drafts */
+  reportDrafts: ReportDraft[];
 }
 
  
@@ -84,6 +91,11 @@ const TABLES: { key: keyof Data; table: string; soft: boolean; narrow?: Narrow }
       .gte("ends_at", new Date(Date.now() - 30 * DAY).toISOString()).lte("starts_at", new Date(Date.now() + 60 * DAY).toISOString()) },
   { key: "attachments", table: "pm_attachment", soft: true },
   { key: "suggestions", table: "pm_ai_suggestion", soft: false, narrow: (q) => q.eq("status", "pending") },
+  { key: "bets", table: "pm_bet", soft: true },
+  { key: "objectives", table: "pm_objective", soft: true },
+  { key: "keyResults", table: "pm_key_result", soft: true },
+  { key: "reportDrafts", table: "pm_report_draft", soft: false, narrow: (q) => q
+      .gte("created_at", new Date(Date.now() - 90 * DAY).toISOString()).order("created_at", { ascending: false }) },
 ];
 
 const ENTITY_KEY: Partial<Record<Entity, keyof Data>> = {
@@ -92,6 +104,7 @@ const ENTITY_KEY: Partial<Record<Entity, keyof Data>> = {
   note: "notes", update: "updates", inbox: "inbox", saved_view: "savedViews", report_template: "reportTemplates", review: "reviews",
   custom_field: "customFields", routine: "routines", deliverable_review: "deliverableReviews",
   deliverable_version: "deliverableVersions", weekly_plan: "weeklyPlans", calendar_source: "calendarSources", attachment: "attachments",
+  bet: "bets", objective: "objectives", key_result: "keyResults",
 };
 
 /** PostgREST returns at most 1000 rows per request; page through. */
@@ -128,6 +141,7 @@ const EMPTY: Data = {
   sprints: [], phases: [], raid: [], decisions: [], notes: [], updates: [], inbox: [], links: [], savedViews: [],
   reportTemplates: [], notifications: [], tmLinks: [], reviews: [], customFields: [], routines: [], deliverableReviews: [],
   deliverableVersions: [], weeklyPlans: [], calendarSources: [], events: [], attachments: [], suggestions: [],
+  bets: [], objectives: [], keyResults: [], reportDrafts: [],
 };
 
 // ---------------------------------------------------------------------------
