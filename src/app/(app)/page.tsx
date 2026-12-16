@@ -167,7 +167,7 @@ export default function TodayPage() {
                 {chases.length || owedChases.length ? (
                   <section aria-label="Chase today">
                     <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide muted">Chase today · {chases.length + owedChases.length}</h3>
-                    {chases.map((t) => <DraggableTaskRow key={t.id} t={t} extra={<span className="text-xs muted">{personName(data, t.waiting_person_id)}</span>} />)}
+                    {chases.map((t) => <DraggableTaskRow key={t.id} t={t} />)}
                     {owedChases.map((c) => <CommitmentLine key={c.id} c={c} tz={tz} />)}
                   </section>
                 ) : null}
@@ -246,13 +246,25 @@ export default function TodayPage() {
 
 function CommitmentLine({ c, tz }: { c: Commitment; tz: string }) {
   const { data } = useStore();
+  const area = c.space_id ? data.spaces.find((x) => x.id === c.space_id) : null;
+  const who = personName(data, c.person_id);
   return (
-    <Link href={`/commitments?id=${c.id}`} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-black/5">
-      <span className="text-xs">{c.direction === "owe" ? "I owe" : "Owed"}</span>
-      <span className="min-w-0 flex-1 truncate">{c.what}</span>
-      <span className="text-xs muted">{personName(data, c.person_id)}</span>
-      {c.due_at ? <span className="text-xs muted">{formatDue(c.due_at, false, tz)}</span> : null}
-      <PriorityBadge p={c.priority} />
+    <Link href={`/commitments?id=${c.id}`} className="flex items-start gap-2.5 rounded-lg px-2 py-2 text-sm hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
+      <span aria-hidden className="mt-0.5 w-4 shrink-0 text-center text-xs">🤝</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">{c.what}</span>
+        <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs muted">
+          <span className="font-medium text-[var(--ink)]/70">{c.direction === "owe" ? "I owe" : "Owed to me"}</span>
+          {who ? <span>{c.direction === "owe" ? "to" : "from"} {who}</span> : null}
+          <span className="inline-flex items-center gap-1">
+            <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: area?.colour ?? "#9ca3af" }} />{area ? area.name : "Unfiled"}
+          </span>
+        </span>
+      </span>
+      <span className="flex shrink-0 items-center gap-1.5">
+        {c.due_at ? <span className="whitespace-nowrap text-xs muted">{formatDue(c.due_at, false, tz)}</span> : <span className="whitespace-nowrap text-xs muted opacity-60">No date</span>}
+        <PriorityBadge p={c.priority} />
+      </span>
     </Link>
   );
 }

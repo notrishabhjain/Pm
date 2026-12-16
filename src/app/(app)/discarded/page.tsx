@@ -51,7 +51,7 @@ function Discarded() {
             {dropped.map((t) => (
               <li key={t.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
                 <span className="min-w-0 flex-1 truncate muted line-through">{t.title}</span>
-                <KindBadge k={kindOf(t)} />
+                <KindBadge k={kindOf(t)} by={t.kind_source} />
                 <span className="hidden text-xs muted sm:inline">{t.updated_at ? fmtDay(t.updated_at) : ""}</span>
                 <Button size="sm" onClick={() => restoreTask(t.id, t.space_id)}>Bring back</Button>
               </li>

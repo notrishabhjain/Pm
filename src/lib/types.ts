@@ -47,7 +47,7 @@ export interface Profile {
   /** FR-MTG-4 */
   meeting_prompts: { prep: boolean; agreed: boolean };
   /** FR-AI-9 */
-  ai_background: { inbox_triage: boolean; commitment_scan: boolean };
+  ai_background: { inbox_triage: boolean; commitment_scan: boolean; /** fill in details on new tasks; on unless false */ autofill?: boolean };
   row_version: number;
 }
 
@@ -169,7 +169,7 @@ export interface Task extends Base {
   notes: string | null;
   /** task, commitment, deliverable or follow-up; set from the words unless kind_source is "user" */
   work_kind: WorkKind;
-  kind_source: "auto" | "user";
+  kind_source: "auto" | "ai" | "user";
   status_id: string | null;
   category: Category;
   priority: Priority;
@@ -197,6 +197,8 @@ export interface Task extends Base {
   source_type: "pm" | "taskmind" | "import" | "ai" | "note" | "recurrence" | "routine" | "template";
   source_label: string | null;
   evidence: string | null;
+  /** when the AI last filled in this task's details */
+  ai_enriched_at?: string | null;
   tm_recurrence: string | null;
   tm_matter_id: string | null;
   started_at: string | null;

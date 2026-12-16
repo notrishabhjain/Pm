@@ -14,6 +14,7 @@ import { useTaskActions } from "@/lib/data/actions";
 import { compareRank } from "@/lib/rank";
 import { useReviewCount } from "@/lib/data/maybes";
 import { usePhoneSync, useSyncNow } from "@/lib/data/phoneSync";
+import { AutoEnrich } from "@/lib/data/enrich";
 import { ago, syncSummary } from "@/lib/syncText";
 import { domainOf, tzOf } from "@/lib/data/select";
 import { deviceZone, fmtClock, fmtStamp, setDisplayTz, zoneLabel, zoneShort } from "@/lib/dates";
@@ -108,6 +109,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Bell />
           </header>
           <TimeZoneNotice />
+          <AutoEnrich />
           {error ? <div role="alert" className="bg-red-50 px-4 py-2 text-sm text-red-800">Could not load your data: {error}</div> : null}
           <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-5 md:px-8 md:pb-10 md:pt-7">{children}</main>
         </div>

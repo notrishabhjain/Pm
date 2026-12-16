@@ -9,7 +9,7 @@ import { buildRequest, describeProposal, proposalsToOps, type Refs } from "@/lib
 import { useUi } from "../shell/ui-state";
 import { Button, Check, Modal, Spinner, Textarea } from "../ui";
 
-interface Reply extends AiResult { call_id: string | null; model?: string; tokens?: number }
+interface Reply extends AiResult { call_id: string | null; model?: string; tokens?: number; ms?: number }
 
 /**
  * The AI panel (FR-AI-3..8): what will be sent is shown first, exactly;
@@ -130,7 +130,7 @@ export function AiPanel() {
           ) : null}
         </div>
       ) : stage === "running" ? (
-        <div className="py-8"><Spinner label="Asking your AI…" /></div>
+        <div className="py-8"><Spinner label="Asking your AI… usually a few seconds" /></div>
       ) : reply ? (
         <div className="space-y-3">
           {reply.answer ? (
@@ -168,7 +168,7 @@ export function AiPanel() {
               <ul className="mt-1 list-disc pl-5">{reply.dropped.map((d, i) => <li key={i}>{d.why}</li>)}</ul>
             </details>
           ) : null}
-          <p className="text-[11px] muted">{reply.model}{reply.tokens ? ` · ${reply.tokens.toLocaleString()} tokens` : ""}</p>
+          <p className="text-[11px] muted">{reply.model}{reply.tokens ? ` · ${reply.tokens.toLocaleString()} tokens` : ""}{reply.ms ? ` · ${(reply.ms / 1000).toFixed(1)} s` : ""}</p>
         </div>
       ) : null}
     </Modal>

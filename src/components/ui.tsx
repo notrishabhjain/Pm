@@ -300,13 +300,18 @@ const KIND_CLS: Record<Exclude<WorkKind, "task">, string> = {
   followup: "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200",
 };
 export const KIND_ICON: Record<WorkKind, string> = { task: "☑", commitment: "🤝", deliverable: "📦", followup: "↩" };
-/** What a task is. Plain tasks show nothing, so only the ones that matter stand out. */
-export function KindBadge({ k, auto }: { k: WorkKind; auto?: boolean }) {
-  if (k === "task") return null;
+/**
+ * What a task is. Commitments, deliverables and follow-ups get a coloured pill; a plain task is
+ * a quiet word, shown on rows so every task visibly has a type. `by` says who decided: the words
+ * (auto), the AI, or you.
+ */
+export function KindBadge({ k, by, plain }: { k: WorkKind; by?: "auto" | "ai" | "user"; plain?: boolean }) {
+  const how = by === "ai" ? " (set by AI)" : by === "user" ? " (set by you)" : by === "auto" ? " (worked out from the words)" : "";
+  if (k === "task") return plain ? <span title={`Task${how}`} className="whitespace-nowrap">☑ Task</span> : null;
   return (
-    <span title={`${KIND_LABEL[k]}${auto ? " (worked out from the words)" : ""}`}
-      className={cx("inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] font-medium", KIND_CLS[k])}>
-      <span aria-hidden>{KIND_ICON[k]}</span><span className="sr-only sm:not-sr-only">{KIND_LABEL[k]}</span>
+    <span title={`${KIND_LABEL[k]}${how}`}
+      className={cx("inline-flex items-center gap-0.5 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium", KIND_CLS[k])}>
+      <span aria-hidden>{KIND_ICON[k]}</span><span>{KIND_LABEL[k]}</span>{by === "ai" ? <span aria-hidden title="Set by AI">✨</span> : null}
     </span>
   );
 }

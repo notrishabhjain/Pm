@@ -1,5 +1,6 @@
 "use client";
 
+import { queueEnrich } from "@/lib/data/enrich";
 import { useEffect, useRef, useState } from "react";
 import { fmtStamp } from "@/lib/dates";
 import { LinkPreviews } from "@/components/LinkPreviews";
@@ -59,7 +60,7 @@ export default function InboxPage() {
     return apply([
       { op: "create", entity: "task", id, fields: { title: i.text.slice(0, 500), space_id: spaceId, status_id: spaceId ? statusFor(data, spaceId, "todo") : null, source_type: "pm", source_label: "inbox" } },
       triage(i, `task:${id}`),
-    ], { label: "Made a task" });
+    ], { label: "Made a task" }).then((r) => { queueEnrich([id]); return r; });
   };
   const toCommitment = (i: InboxItem, direction: "owe" | "owed") => {
     const id = crypto.randomUUID();

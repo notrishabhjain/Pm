@@ -299,7 +299,9 @@ copy it. Nothing is ever sent on your behalf.
 - **PM Workspace:** nothing to do. When a change lands on `main`, Vercel
   rebuilds the site and **Deploy to Supabase** updates the database and
   functions. A green tick on the repository's **Actions** tab means it is
-  live.
+  live. The run applies new migrations and redeploys the `ai` and
+  `ai-background` functions, which is what makes AI answers faster after an
+  update.
 - **TaskMind:** if a release adds a `schema_v…sql` file, paste it into the SQL
   Editor as in A2. Vercel rebuilds TaskMind's web page by itself.
 - **Phone:** download the newest `taskmind.apk` from the `tm2` Releases page.

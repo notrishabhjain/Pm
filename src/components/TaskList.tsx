@@ -10,6 +10,8 @@ import { fieldLabel, groupKey } from "@/lib/customFields";
 import type { CustomField } from "@/lib/types";
 import { filterTasks } from "@/lib/taskFilter";
 import { DraggableTaskRow } from "./task/TaskRow";
+import { useAiReady, useEnrichNow } from "@/lib/data/enrich";
+import { isThin } from "@/lib/enrichRules";
 import { Button, Check, Chip, Empty, Input, KIND_ICON, Menu, Select } from "./ui";
 
 type Group = NonNullable<TaskFilters["group_by"]>;
@@ -20,9 +22,12 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
   /** when set, the space's custom fields are shown, filterable and groupable (FR-SRC-3) */
   spaceId?: string;
 }) {
-  const { data, apply } = useStore();
+  const { data, apply, toast } = useStore();
   const tz = tzOf(data);
   const today = todayIn(tz);
+  const aiReady = useAiReady();
+  const enrichNow = useEnrichNow();
+  const [filling, setFilling] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [more, setMore] = useState(false);
   const fields = useMemo(() => (spaceId ? data.customFields.filter((f) => f.space_id === spaceId).sort((a, b) => a.position - b.position) : []), [data.customFields, spaceId]);
@@ -36,6 +41,15 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
     const da = a.due_at ?? "9999", db = b.due_at ?? "9999";
     return da === db ? compareRank(a, b) : da < db ? -1 : 1;
   }), [tasks, filters, tz, fields, data.spaces]);
+
+  const thin = useMemo(() => list.filter(isThin), [list]);
+  const fillThin = async () => {
+    setFilling(true);
+    const r = await enrichNow(thin.slice(0, 8).map((t) => t.id));
+    setFilling(false);
+    if (r.error) toast({ text: r.error, tone: "error" });
+    else if (!r.filled) toast({ text: "The AI had nothing to add to these.", tone: "ok" });
+  };
 
   const group = (filters.group_by ?? "none") as Group;
   const groups = useMemo(() => {
@@ -108,6 +122,11 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
             <option value="deliverable">Group by deliverable</option>
             {fields.map((f) => <option key={f.id} value={`field:${f.id}`}>Group by {f.name}</option>)}
           </Select>
+          {aiReady.data?.hasKey && aiReady.data.actionOn && thin.length ? (
+            <Button size="sm" disabled={filling} onClick={fillThin} title="Adds a description, type, priority and project to tasks that have none. Only blanks are filled; you can undo it.">
+              {filling ? "Filling in…" : `✨ Fill in details (${Math.min(thin.length, 8)}${thin.length > 8 ? " of " + thin.length : ""})`}
+            </Button>
+          ) : null}
           <button type="button" aria-expanded={more} onClick={() => setMore((v) => !v)} className="rounded-lg px-2 py-1.5 text-sm text-brand-600 hover:bg-black/5">
             {more ? "Fewer filters" : "More filters"}
           </button>

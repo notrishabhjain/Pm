@@ -1,7 +1,7 @@
 import { actionById, type AiRequest, type ContextItem, type Proposal } from "@shared/ai";
 import { daysBetween, dueToIso, todayIn, toZoned, DEFAULT_TZ } from "../dates";
 import type { Data } from "../data/store";
-import type { Commitment, Deliverable, Entity, Note, Op, Person, RaidItem, Space, Sprint, Task } from "../types";
+import { KINDS, type Commitment, type Deliverable, type Entity, type Note, type Op, type Person, type RaidItem, type Space, type Sprint, type Task, type WorkKind } from "../types";
 import { statusFor } from "../data/select";
 
 /**
@@ -51,7 +51,7 @@ export class Refs {
 }
 
 export interface Focus { entity: string; id: string }
-export interface BuildArgs { focus?: Focus | null; input?: string; source?: string; facts?: Record<string, unknown>; spaceId?: string | null }
+export interface BuildArgs { focus?: Focus | null; focusIds?: string[]; input?: string; source?: string; facts?: Record<string, unknown>; spaceId?: string | null }
 
 const short = (s: string | null | undefined, n = 280) => (s ? (s.length > n ? s.slice(0, n) + "…" : s) : undefined);
 const open = (t: Task) => !t.deleted_at && ["todo", "doing", "waiting"].includes(t.category);
@@ -89,8 +89,8 @@ export class ContextBuilder {
   person(p: Person) {
     this.push(p.id, clean({ ref: this.refs.ref("person", p.id)!, type: "person", name: p.name, org: p.organisation, role: p.role, importance: p.importance }));
   }
-  people() {
-    this.data.people.forEach((p) => this.person(p));
+  people(limit = 60) {
+    this.data.people.slice(0, limit).forEach((p) => this.person(p));
   }
   task(t: Task) {
     const status = this.data.statuses.find((s) => s.id === t.status_id)?.name;
@@ -100,7 +100,8 @@ export class ContextBuilder {
       space: this.refs.ref("space", t.space_id), parent: this.refs.ref("task", t.parent_task_id), sprint: this.refs.ref("sprint", t.sprint_id),
       deliverable: this.refs.ref("deliverable", t.deliverable_id), points: t.story_points, estimate_min: t.estimate_min,
       waiting_on: this.personName(t.waiting_person_id), assignee: this.personName(t.assignee_person_id), tags: t.tags,
-      from: t.source_type === "taskmind" ? "TaskMind" : undefined, notes: short(t.notes, 200),
+      from: t.source_type === "taskmind" ? "TaskMind" : undefined, notes: short(t.notes, 140),
+      quote: short(t.evidence, 200), kind: t.work_kind !== "task" ? t.work_kind : undefined,
       untouched_days: daysBetween(toZoned(t.last_touched_at, this.tz).date, todayIn(this.tz)) || undefined,
       done_on: t.done_at ? toZoned(t.done_at, this.tz).date : undefined, slipped: t.reschedule_count || undefined,
     }));
@@ -137,8 +138,15 @@ export class ContextBuilder {
   note(n: Note) {
     this.push(n.id, clean({ ref: this.refs.ref("note", n.id)!, type: "note", sid: n.space_id, title: n.title, held: n.held_at ? toZoned(n.held_at, this.tz).date : undefined, attendees: n.attendee_ids.map((i) => this.personName(i)).filter(Boolean) }));
   }
-  openTasks(limit = 400, filter: (t: Task) => boolean = () => true) {
-    this.data.tasks.filter((t) => open(t) && filter(t)).slice(0, limit).forEach((t) => this.task(t));
+  /**
+   * Open tasks, the most pressing first: a long list is cut at the limit, and
+   * what gets cut should be what matters least. Shorter lists mean faster answers.
+   */
+  openTasks(limit = 250, filter: (t: Task) => boolean = () => true) {
+    const rank = (t: Task) => (t.due_at ? Date.parse(t.due_at) : Number.MAX_SAFE_INTEGER);
+    this.data.tasks.filter((t) => open(t) && filter(t))
+      .sort((a, b) => a.priority.localeCompare(b.priority) || rank(a) - rank(b))
+      .slice(0, limit).forEach((t) => this.task(t));
   }
 }
 
@@ -161,7 +169,7 @@ export function buildRequest(actionId: string, data: Data, args: BuildArgs = {})
       b.openTasks(200, (t) => !t.space_id);
       break;
     case "sync_duplicates":
-      b.openTasks(400);
+      b.openTasks(300);
       break;
     case "space_draft_structure": {
       const s = data.spaces.find((x) => x.id === f?.id);
@@ -175,9 +183,16 @@ export function buildRequest(actionId: string, data: Data, args: BuildArgs = {})
     case "decision_draft":
       b.spaces();
       b.people();
-      b.openTasks(150);
-      data.commitments.filter(openC).slice(0, 100).forEach((c) => b.commitment(c));
+      // Only enough to spot a duplicate: the text being split is what matters here.
+      b.openTasks(40);
+      data.commitments.filter(openC).slice(0, 40).forEach((c) => b.commitment(c));
       break;
+    case "task_enrich": {
+      b.spaces();
+      b.people(40);
+      (args.focusIds ?? (f ? [f.id] : [])).slice(0, 8).forEach((id) => { const t = T(id); if (t) b.task(t); });
+      break;
+    }
     case "meeting_extract":
     case "agenda_draft": {
       const n = data.notes.find((x) => x.id === f?.id);
@@ -310,12 +325,12 @@ export function buildRequest(actionId: string, data: Data, args: BuildArgs = {})
       // command bar, search, report Q&A: a broad picture
       b.spaces();
       b.people();
-      if (sid) b.openTasks(400, (t) => t.space_id === sid);
-      b.openTasks(400);
-      data.commitments.filter(openC).forEach((c) => b.commitment(c));
+      if (sid) b.openTasks(200, (t) => t.space_id === sid);
+      b.openTasks(250);
+      data.commitments.filter(openC).slice(0, 80).forEach((c) => b.commitment(c));
       data.deliverables.filter((d) => !["accepted", "dropped"].includes(d.status)).forEach((d) => b.deliverable(d));
       data.sprints.filter((s) => s.status !== "closed").forEach((s) => b.sprint(s));
-      data.decisions.slice(0, 60).forEach((d) => b.decision(d));
+      data.decisions.slice(0, 30).forEach((d) => b.decision(d));
       data.raid.filter((r) => ["open", "mitigating"].includes(r.status)).forEach((r) => b.raid(r));
       break;
   }
@@ -397,6 +412,7 @@ export function proposalsToOps(proposals: Proposal[], refs: Refs, data: Data): O
         out.person_id = id;
       }
     }
+    if (entity === "task" && "work_kind" in out && !KINDS.includes(out.work_kind as WorkKind)) delete out.work_kind;
     if (entity === "task" && typeof out.category === "string") {
       const t = data.tasks.find((x) => x.id === (out.id as string));
       const sid = statusFor(data, (out.space_id as string) ?? t?.space_id ?? null, out.category as Task["category"]);
@@ -418,6 +434,7 @@ export function proposalsToOps(proposals: Proposal[], refs: Refs, data: Data): O
       const fields = fix(entity, p.fields, p.quote);
       if (entity === "task") {
         fields.source_type = "ai";
+        if (typeof fields.work_kind === "string") fields.kind_source = "ai";
         if (fields.space_id && !fields.status_id) fields.status_id = statusFor(data, fields.space_id as string, "todo");
       }
       if (entity === "commitment") fields.source_type = p.quote ? "quote" : "ai";
@@ -428,9 +445,12 @@ export function proposalsToOps(proposals: Proposal[], refs: Refs, data: Data): O
       if (p.op === "delete") ops.push({ op: "delete", entity, id: target.id });
       else {
         const fields = fix(entity, { ...p.fields }, undefined);
-        if (entity === "task" && fields.space_id) {
+        if (entity === "task") {
           const t = data.tasks.find((x) => x.id === target.id);
-          if (t && t.space_id !== fields.space_id && !fields.status_id) fields.status_id = statusFor(data, fields.space_id as string, t.category);
+          if (fields.space_id && t && t.space_id !== fields.space_id && !fields.status_id) fields.status_id = statusFor(data, fields.space_id as string, t.category);
+          // A type the user chose is theirs: the AI may label what is automatic, never overrule a choice.
+          if (t?.kind_source === "user") { delete fields.work_kind; delete fields.kind_source; }
+          else if (typeof fields.work_kind === "string") fields.kind_source = "ai";
         }
         ops.push({ op: "update", entity, id: target.id, fields: { ...fields, _reason: p.reason || undefined } });
       }

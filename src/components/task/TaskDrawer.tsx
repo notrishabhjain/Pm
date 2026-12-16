@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useStore } from "@/lib/data/store";
 import { useTaskActions } from "@/lib/data/actions";
-import { children as kidsOf, kindOf, statusesOf, tzOf, linkedTo, openItemTest } from "@/lib/data/select";
+import { children as kidsOf, domainOf, kindOf, statusesOf, tzOf, linkedTo, openItemTest } from "@/lib/data/select";
+import { useAiReady, useEnrichNow } from "@/lib/data/enrich";
 import { wouldCycle } from "@/lib/deps";
 import { parseFieldInput } from "@/lib/customFields";
 import { Attachments } from "../Attachments";
@@ -33,6 +34,7 @@ export function TaskDrawer() {
       <div className="flex items-center gap-2">
         <span className="truncate">{t.title}</span>
         <Menu label="✨ AI" items={[
+          { label: "Fill in details and classify", onClick: () => openAi({ action: "task_enrich", focus: { entity: "task", id: t.id } }) },
           { label: "Break into sub-tasks", onClick: () => openAi({ action: "task_breakdown", focus: { entity: "task", id: t.id } }) },
           { label: "Sharpen title, estimate and priority", onClick: () => openAi({ action: "task_improve", focus: { entity: "task", id: t.id } }) },
           { label: "Why did this change?", onClick: () => openAi({ action: "history_explain", focus: { entity: "task", id: t.id } }) },
@@ -82,181 +84,219 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
     } }], { label: "Sub-task added" });
   };
 
+  const kindLabel = (k: WorkKind) => KIND_LABEL[k] + (t.kind_source === "ai" && k === kindOf(t) ? " (set by AI)" : "");
+  const area = t.space_id ? data.spaces.find((x) => x.id === t.space_id) : null;
+  const enrichNow = useEnrichNow();
+  const aiReady = useAiReady();
+  const [filling, setFilling] = useState(false);
+  const { toast } = useStore();
+  const fill = async () => {
+    setFilling(true);
+    const r = await enrichNow([t.id], { force: true });
+    setFilling(false);
+    if (r.error) toast({ text: r.error, tone: "error" });
+    else if (!r.filled) toast({ text: "Nothing more to add: it already has what its words say.", tone: "ok" });
+  };
+
   return (
     <div className="space-y-4">
       <InlineText value={t.title} ariaLabel="Title" className="text-lg font-semibold" onSave={(v) => v && save({ title: v })} />
-      {t.evidence ? <p className="border-l-2 border-brand-500 pl-2 text-xs italic muted">“{t.evidence}”</p> : null}
+      {t.evidence ? (
+        <p className="border-l-2 border-brand-500 pl-2 text-xs italic muted">
+          “{t.evidence}”{t.source_label ? <span className="not-italic"> · {t.source_label}</span> : null}
+        </p>
+      ) : null}
 
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Status">
-          {statuses.length ? (
-            <Select className="w-full" value={t.status_id ?? ""} onChange={(e) => save({ status_id: e.target.value })}>
-              {statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </Select>
-          ) : (
-            <Select className="w-full" value={t.category} onChange={(e) => save({ category: e.target.value })}>
-              {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
-            </Select>
-          )}
-        </Field>
-        <Field label="Priority">
-          <Select className="w-full" value={t.priority} onChange={(e) => save({ priority: e.target.value })}>
-            {PRIORITIES.map((p) => <option key={p} value={p}>{p} · {data.profile?.priority_labels?.[p] ?? ""}</option>)}
-          </Select>
-        </Field>
-        <Field label="What it is" hint={t.kind_source === "user" ? "Set by you." : "Worked out from the words. Change it if it is wrong."}>
-          <Select className="w-full" value={t.kind_source === "user" ? kindOf(t) : "auto"} onChange={(e) => {
-            const v = e.target.value;
-            if (v === "auto") save({ kind_source: "auto" }, "Back to automatic");
-            else save({ work_kind: v, kind_source: "user" }, "Label changed");
-          }}>
-            <option value="auto">Automatic ({KIND_LABEL[kindOf(t)]})</option>
-            {KINDS.map((k: WorkKind) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
-          </Select>
-        </Field>
-        <Field label="Project or area">
-          <Select className="w-full" value={t.space_id ?? ""} onChange={(e) => {
-            const sid = e.target.value || null;
-            const st = sid ? statusesOf(data, sid) : [];
-            save({ space_id: sid, status_id: (st.find((s) => s.category === t.category) ?? st[0])?.id ?? null, sprint_id: null, deliverable_id: null, phase_id: null }, "Moved");
-          }}>
-            <option value="">None (unfiled)</option>
-            {data.spaces.filter((s) => !s.archived_at).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </Select>
-        </Field>
-        <Field label="Item type">
-          <Select className="w-full" value={t.item_type} onChange={(e) => save({ item_type: e.target.value })}>
-            {ITEM_TYPES.map((i) => <option key={i} value={i}>{ITEM_TYPE_LABEL[i]}</option>)}
-          </Select>
-        </Field>
-        <Field label="Due date">
-          <div className="flex gap-1">
-            <Input type="date" value={due?.date ?? ""} onChange={(e) => {
-              if (!e.target.value) save({ due_at: null, due_has_time: false });
-              else save(dueToIso(e.target.value, t.due_has_time ? due?.time ?? null : null, tz));
-            }} />
-            <Input type="time" aria-label="Due time" className="w-28" value={t.due_has_time ? due?.time ?? "" : ""} disabled={!due} onChange={(e) => {
-              if (due) save(dueToIso(due.date, e.target.value || null, tz));
-            }} />
-          </div>
-        </Field>
-        <Field label="Reminder">
-          <Input type="datetime-local" value={rem ? `${rem.date}T${rem.time}` : ""} onChange={(e) => {
-            const v = e.target.value;
-            save({ reminder_at: v ? fromZoned(v.slice(0, 10), v.slice(11, 16), tz) : null });
-          }} />
-        </Field>
-        <Field label="Estimate (minutes)">
-          <Input type="number" min={0} defaultValue={t.estimate_min ?? ""} key={`e${t.estimate_min}`} onBlur={(e) => {
-            const v = e.target.value === "" ? null : Number(e.target.value);
-            if (v !== t.estimate_min) save({ estimate_min: v });
-          }} />
-        </Field>
-        <Field label="Story points">
-          <Select className="w-full" value={t.story_points ?? ""} onChange={(e) => save({ story_points: e.target.value === "" ? null : Number(e.target.value) })}>
-            <option value="">—</option>
-            {[0, 1, 2, 3, 5, 8, 13, 21].map((n) => <option key={n} value={n}>{n}</option>)}
-          </Select>
-        </Field>
-        {t.space_id ? (
-          <>
-            <Field label="Sprint">
-              <Select className="w-full" value={t.sprint_id ?? ""} onChange={(e) => save({ sprint_id: e.target.value || null })}>
-                <option value="">Backlog</option>
-                {sprints.map((s) => <option key={s.id} value={s.id}>{s.name}{s.status === "active" ? " (active)" : ""}</option>)}
-              </Select>
-            </Field>
-            <Field label="Deliverable">
-              <Select className="w-full" value={t.deliverable_id ?? ""} onChange={(e) => save({ deliverable_id: e.target.value || null })}>
-                <option value="">—</option>
-                {deliverables.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </Select>
-            </Field>
-            <Field label="Parent">
-              <Select className="w-full" value={t.parent_task_id ?? ""} onChange={(e) => save({ parent_task_id: e.target.value || null })}>
-                <option value="">—</option>
-                {parents.map((p) => <option key={p.id} value={p.id}>{p.item_type === "epic" ? "Epic: " : ""}{p.title}</option>)}
-              </Select>
-            </Field>
-            {bets.length || t.bet_id ? (
-              <Field label="Bet">
-                <Select className="w-full" value={t.bet_id ?? ""} onChange={(e) => save({ bet_id: e.target.value || null })}>
-                  <option value="">—</option>
-                  {bets.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
-                </Select>
-              </Field>
-            ) : null}
-          </>
-        ) : null}
-        {krs.length || t.key_result_id ? (
-          <Field label="Key result">
-            <Select className="w-full" value={t.key_result_id ?? ""} onChange={(e) => save({ key_result_id: e.target.value || null })}>
-              <option value="">—</option>
-              {krs.map((k) => <option key={k.id} value={k.id}>{k.objective}: {k.title}</option>)}
+      <section aria-label="Description" className="space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-xs font-semibold uppercase muted">Description</h3>
+          {aiReady.data?.hasKey ? (
+            <Button size="sm" tone="ghost" disabled={filling} onClick={fill}>{filling ? "Filling in…" : "✨ Fill in details"}</Button>
+          ) : null}
+        </div>
+        <Textarea rows={4} value={notes} placeholder="What is this, why does it matter, and what is the next step?"
+          onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (t.notes ?? "") && save({ notes: notes || null })} />
+        {t.ai_enriched_at ? <p className="text-[11px] muted">✨ Details filled in by AI on {fmtStamp(t.ai_enriched_at)}. Edit anything; it is yours now.</p> : null}
+      </section>
+
+      <section aria-label="Classification" className="rounded-lg border line p-3">
+        <h3 className="mb-2 text-xs font-semibold uppercase muted">Where it stands</h3>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Type" hint={t.kind_source === "user" ? "Set by you." : t.kind_source === "ai" ? "Set by AI from the details." : "Worked out from the words. Change it if it is wrong."}>
+            <Select className="w-full" value={t.kind_source === "auto" ? "auto" : kindOf(t)} onChange={(e) => {
+              const v = e.target.value;
+              if (v === "auto") save({ kind_source: "auto" }, "Back to automatic");
+              else save({ work_kind: v, kind_source: "user" }, "Type changed");
+            }}>
+              <option value="auto">Automatic{t.kind_source === "auto" ? ` (${KIND_LABEL[kindOf(t)]})` : ""}</option>
+              {KINDS.map((k: WorkKind) => <option key={k} value={k}>{kindLabel(k)}</option>)}
             </Select>
           </Field>
-        ) : null}
-        <Field label="Assignee">
-          <Select className="w-full" value={t.assignee_person_id ?? ""} onChange={(e) => save({ assignee_person_id: e.target.value || null })}>
-            <option value="">Me</option>
-            {data.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </Select>
-        </Field>
-      </div>
-
-      <fieldset className="rounded-lg border line p-3">
-        <legend className="px-1 text-xs font-medium muted">Waiting on someone</legend>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Person">
-            <Select className="w-full" value={t.waiting_person_id ?? ""} onChange={(e) => {
-              const pid = e.target.value || null;
-              const fields: Record<string, unknown> = { waiting_person_id: pid };
-              if (pid && t.category !== "waiting") {
-                const w = statuses.find((s) => s.category === "waiting");
-                if (w) fields.status_id = w.id; else fields.category = "waiting";
-              }
-              save(fields);
+          <Field label="Project or area" hint={area ? (domainOf(area) === "personal" ? "Personal" : "Work") : undefined}>
+            <Select className="w-full" value={t.space_id ?? ""} onChange={(e) => {
+              const sid = e.target.value || null;
+              const st = sid ? statusesOf(data, sid) : [];
+              save({ space_id: sid, status_id: (st.find((s) => s.category === t.category) ?? st[0])?.id ?? null, sprint_id: null, deliverable_id: null, phase_id: null }, "Moved");
             }}>
-              <option value="">—</option>
+              <option value="">None (unfiled)</option>
+              {data.spaces.filter((s) => !s.archived_at).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </Select>
+          </Field>
+          <Field label="Priority">
+            <Select className="w-full" value={t.priority} onChange={(e) => save({ priority: e.target.value })}>
+              {PRIORITIES.map((p) => <option key={p} value={p}>{p} · {data.profile?.priority_labels?.[p] ?? ""}</option>)}
+            </Select>
+          </Field>
+          <Field label="Status">
+            {statuses.length ? (
+              <Select className="w-full" value={t.status_id ?? ""} onChange={(e) => save({ status_id: e.target.value })}>
+                {statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </Select>
+            ) : (
+              <Select className="w-full" value={t.category} onChange={(e) => save({ category: e.target.value })}>
+                {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
+              </Select>
+            )}
+          </Field>
+          <Field label="Due date">
+            <div className="flex gap-1">
+              <Input type="date" value={due?.date ?? ""} onChange={(e) => {
+                if (!e.target.value) save({ due_at: null, due_has_time: false });
+                else save(dueToIso(e.target.value, t.due_has_time ? due?.time ?? null : null, tz));
+              }} />
+              <Input type="time" aria-label="Due time" className="w-28" value={t.due_has_time ? due?.time ?? "" : ""} disabled={!due} onChange={(e) => {
+                if (due) save(dueToIso(due.date, e.target.value || null, tz));
+              }} />
+            </div>
+          </Field>
+          <Field label="Who">
+            <Select className="w-full" value={t.assignee_person_id ?? ""} onChange={(e) => save({ assignee_person_id: e.target.value || null })}>
+              <option value="">Me</option>
               {data.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </Select>
           </Field>
-          <Field label="Chase on">
-            <Input type="date" value={t.chase_on ?? ""} onChange={(e) => save({ chase_on: e.target.value || null })} />
+        </div>
+      </section>
+
+      <details className="rounded-lg border line p-3">
+        <summary className="cursor-pointer text-xs font-semibold uppercase muted">Planning, repeats, tags and more</summary>
+        <div className="mt-3 space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Reminder">
+              <Input type="datetime-local" value={rem ? `${rem.date}T${rem.time}` : ""} onChange={(e) => {
+                const v = e.target.value;
+                save({ reminder_at: v ? fromZoned(v.slice(0, 10), v.slice(11, 16), tz) : null });
+              }} />
+            </Field>
+            <Field label="Estimate (minutes)">
+              <Input type="number" min={0} defaultValue={t.estimate_min ?? ""} key={`e${t.estimate_min}`} onBlur={(e) => {
+                const v = e.target.value === "" ? null : Number(e.target.value);
+                if (v !== t.estimate_min) save({ estimate_min: v });
+              }} />
+            </Field>
+            <Field label="Story points">
+              <Select className="w-full" value={t.story_points ?? ""} onChange={(e) => save({ story_points: e.target.value === "" ? null : Number(e.target.value) })}>
+                <option value="">—</option>
+                {[0, 1, 2, 3, 5, 8, 13, 21].map((n) => <option key={n} value={n}>{n}</option>)}
+              </Select>
+            </Field>
+            <Field label="Structure" hint="Where it sits in a plan: epic, story, sub-task">
+              <Select className="w-full" value={t.item_type} onChange={(e) => save({ item_type: e.target.value })}>
+                {ITEM_TYPES.map((i) => <option key={i} value={i}>{ITEM_TYPE_LABEL[i]}</option>)}
+              </Select>
+            </Field>
+            {t.space_id ? (
+              <>
+                <Field label="Sprint">
+                  <Select className="w-full" value={t.sprint_id ?? ""} onChange={(e) => save({ sprint_id: e.target.value || null })}>
+                    <option value="">Backlog</option>
+                    {sprints.map((s) => <option key={s.id} value={s.id}>{s.name}{s.status === "active" ? " (active)" : ""}</option>)}
+                  </Select>
+                </Field>
+                <Field label="Deliverable">
+                  <Select className="w-full" value={t.deliverable_id ?? ""} onChange={(e) => save({ deliverable_id: e.target.value || null })}>
+                    <option value="">—</option>
+                    {deliverables.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  </Select>
+                </Field>
+                <Field label="Parent">
+                  <Select className="w-full" value={t.parent_task_id ?? ""} onChange={(e) => save({ parent_task_id: e.target.value || null })}>
+                    <option value="">—</option>
+                    {parents.map((p) => <option key={p.id} value={p.id}>{p.item_type === "epic" ? "Epic: " : ""}{p.title}</option>)}
+                  </Select>
+                </Field>
+                {bets.length || t.bet_id ? (
+                  <Field label="Bet">
+                    <Select className="w-full" value={t.bet_id ?? ""} onChange={(e) => save({ bet_id: e.target.value || null })}>
+                      <option value="">—</option>
+                      {bets.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
+                    </Select>
+                  </Field>
+                ) : null}
+              </>
+            ) : null}
+            {krs.length || t.key_result_id ? (
+              <Field label="Key result">
+                <Select className="w-full" value={t.key_result_id ?? ""} onChange={(e) => save({ key_result_id: e.target.value || null })}>
+                  <option value="">—</option>
+                  {krs.map((k) => <option key={k.id} value={k.id}>{k.objective}: {k.title}</option>)}
+                </Select>
+              </Field>
+            ) : null}
+          </div>
+
+          <fieldset className="rounded-lg border line p-3">
+            <legend className="px-1 text-xs font-medium muted">Waiting on someone</legend>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Person">
+                <Select className="w-full" value={t.waiting_person_id ?? ""} onChange={(e) => {
+                  const pid = e.target.value || null;
+                  const fields: Record<string, unknown> = { waiting_person_id: pid };
+                  if (pid && t.category !== "waiting") {
+                    const w = statuses.find((s) => s.category === "waiting");
+                    if (w) fields.status_id = w.id; else fields.category = "waiting";
+                  }
+                  save(fields);
+                }}>
+                  <option value="">—</option>
+                  {data.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </Select>
+              </Field>
+              <Field label="Chase on">
+                <Input type="date" value={t.chase_on ?? ""} onChange={(e) => save({ chase_on: e.target.value || null })} />
+              </Field>
+              <Field label="For what" className="col-span-2">
+                <Input defaultValue={t.waiting_reason ?? ""} key={`w${t.waiting_reason}`} onBlur={(e) => e.target.value !== (t.waiting_reason ?? "") && save({ waiting_reason: e.target.value || null })} />
+              </Field>
+            </div>
+          </fieldset>
+
+          <Field label="Repeats" hint={t.recurrence_rule ? `${describeRule(t.recurrence_rule)}. The next one is made when this is done.` : undefined}>
+            <div className="flex gap-2">
+              <Select className="flex-1" value={RULE_PRESETS.some((p) => p.rule === t.recurrence_rule) ? t.recurrence_rule ?? "" : "custom"} onChange={(e) => {
+                if (e.target.value !== "custom") save({ recurrence_rule: e.target.value || null });
+              }}>
+                {RULE_PRESETS.map((p) => <option key={p.label} value={p.rule ?? ""}>{p.label}</option>)}
+                <option value="custom">Custom…</option>
+              </Select>
+              <Input className="w-40" placeholder="CUSTOM:3d or AFTER:14d" value={customRule} onChange={(e) => setCustomRule(e.target.value.toUpperCase())}
+                onKeyDown={(e) => { if (e.key === "Enter" && isValidRule(customRule)) { save({ recurrence_rule: customRule }); setCustomRule(""); } }} />
+            </div>
           </Field>
-          <Field label="For what" className="col-span-2">
-            <Input defaultValue={t.waiting_reason ?? ""} key={`w${t.waiting_reason}`} onBlur={(e) => e.target.value !== (t.waiting_reason ?? "") && save({ waiting_reason: e.target.value || null })} />
+
+          <CustomFields t={t} save={save} />
+
+          <TimeBlock t={t} save={save} tz={tz} />
+
+          <Field label="Tags" hint="Comma separated">
+            <Input value={tags} onChange={(e) => setTags(e.target.value)} onBlur={() => {
+              const next = tags.split(",").map((x) => x.trim()).filter(Boolean);
+              if (next.join(",") !== t.tags.join(",")) save({ tags: next });
+            }} />
           </Field>
         </div>
-      </fieldset>
+      </details>
 
-      <Field label="Repeats" hint={t.recurrence_rule ? `${describeRule(t.recurrence_rule)}. The next one is made when this is done.` : undefined}>
-        <div className="flex gap-2">
-          <Select className="flex-1" value={RULE_PRESETS.some((p) => p.rule === t.recurrence_rule) ? t.recurrence_rule ?? "" : "custom"} onChange={(e) => {
-            if (e.target.value !== "custom") save({ recurrence_rule: e.target.value || null });
-          }}>
-            {RULE_PRESETS.map((p) => <option key={p.label} value={p.rule ?? ""}>{p.label}</option>)}
-            <option value="custom">Custom…</option>
-          </Select>
-          <Input className="w-40" placeholder="CUSTOM:3d or AFTER:14d" value={customRule} onChange={(e) => setCustomRule(e.target.value.toUpperCase())}
-            onKeyDown={(e) => { if (e.key === "Enter" && isValidRule(customRule)) { save({ recurrence_rule: customRule }); setCustomRule(""); } }} />
-        </div>
-      </Field>
-
-      <CustomFields t={t} save={save} />
-
-      <TimeBlock t={t} save={save} tz={tz} />
-
-      <Field label="Tags" hint="Comma separated">
-        <Input value={tags} onChange={(e) => setTags(e.target.value)} onBlur={() => {
-          const next = tags.split(",").map((x) => x.trim()).filter(Boolean);
-          if (next.join(",") !== t.tags.join(",")) save({ tags: next });
-        }} />
-      </Field>
-
-      <Field label="Notes">
-        <Textarea rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (t.notes ?? "") && save({ notes: notes || null })} />
-      </Field>
       <LinkPreviews text={t.notes} />
 
       <section>
