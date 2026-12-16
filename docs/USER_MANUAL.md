@@ -27,58 +27,48 @@ The manual follows the order you will use it in: deploy once, connect once, then
 
 ## Deploy
 
-Deploying takes about 45 minutes, once. You need the Supabase CLI (`npm i -g supabase`, then `supabase login`), a Vercel account linked to GitHub, and the `tm2` and `pm` repositories.
+Deploying takes about 45 minutes, once, and happens entirely on three websites: supabase.com, github.com and vercel.com. You don't need a terminal or the Supabase CLI. You need accounts on all three, with Vercel signed in through GitHub, and access to the `tm2` and `pm` repositories.
 
-### 1. Supabase database
+### 1. Supabase project and TaskMind's tables
 
-1. Use the Supabase project TaskMind already uses. If you have none, create one at supabase.com in the region nearest you (Mumbai for India).
-2. In **SQL Editor**, run TaskMind's files from the `tm2` repository in order: `supabase/schema.sql`, then `schema_v2.sql` to `schema_v7.sql`. Skip any you have run before; every file is safe to run twice.
-3. From the `pm` repository, run the PM migrations:
+1. Use the Supabase project TaskMind already uses. If you have none, choose **New project** at supabase.com, in the region nearest you (Mumbai for India).
+2. Run TaskMind's files from the `tm2` repository, in order: `supabase/schema.sql`, then `schema_v2.sql` to `schema_v7.sql`. Skip any you have run before; every file is safe to run twice. For each file, open it on github.com and press **Copy raw file** (the copy icon above the code). Then, in Supabase, open **SQL Editor → New query**, paste, and press **Run**. "Success. No rows returned" means it worked.
+3. Under **Authentication → Users → Add user → Create new user**, create your login with **Auto Confirm User** ticked. Skip this if TaskMind already has your user; both apps and the phone share one login.
+4. Copy four values into a note:
 
-   ```bash
-   supabase link --project-ref <project-ref>
-   supabase db push
-   ```
+| Value | Where to find it |
+| --- | --- |
+| Project ID | **Project Settings → General**: 20 letters, like `abcdefghijklmnopqrst` |
+| Project URL | **Project Settings → Data API**, or the **Connect** button: `https://<project-id>.supabase.co` |
+| anon key | **Project Settings → API Keys**: the `anon` or publishable key |
+| Access token | Your avatar → **Account preferences → Access Tokens → Generate new token**. Name it "GitHub deploy"; it is shown once. |
 
-   Or paste each file in `supabase/migrations/` into the SQL Editor in file-name order. Run them after TaskMind's files.
-4. Under **Authentication → Users → Add user**, create your login with **Auto Confirm** ticked. Skip this if TaskMind already has your user; both apps and the phone share one login.
-5. From **Project Settings → API**, copy the **Project URL** and the **anon (publishable) key**. Never put the `service_role` key in Vercel, on the phone or in any browser code.
+Never put the `service_role` key or the access token in Vercel, on the phone or in any browser code.
 
-### 2. Edge Functions
+### 2. PM's tables and functions, from GitHub
 
-From the `pm` repository:
+The `pm` repository has a **Deploy to Supabase** button. It installs PM's tables and its seven server functions into your project.
 
-```bash
-supabase functions deploy ai
-supabase functions deploy reminders
-supabase functions deploy calendar
-supabase functions deploy ai-background
-supabase functions deploy link-preview
-supabase functions deploy api --no-verify-jwt
-supabase functions deploy inbound --no-verify-jwt
-```
+1. On github.com, open the `pm` repository, then **Settings → Secrets and variables → Actions → New repository secret**. Add `SUPABASE_ACCESS_TOKEN` with the access token, and `SUPABASE_PROJECT_ID` with the Project ID. GitHub keeps them encrypted.
+2. Open the **Actions** tab, choose **Deploy to Supabase**, then **Run workflow**. The first time, tick **Also make new web-push keys**. Press the green **Run workflow** button.
+3. Wait about three minutes for the green tick, then open the run. Its summary shows your **web-push public key**; copy it for step 4.
 
-`api` and `inbound` check their own tokens and Slack's signature, so they are deployed with `--no-verify-jwt`.
+A red cross means a step failed: open it to read why. Usually the token was mistyped or revoked; make a new one and update the secret. From now on the button runs by itself whenever a change to the database or functions lands on `main`, and pressing it again is always safe.
 
-Optional secrets, only for the channels you want:
-
-```bash
-# web push
-npx web-push generate-vapid-keys
-supabase secrets set VAPID_PUBLIC_KEY=<public> VAPID_PRIVATE_KEY=<private> VAPID_SUBJECT=mailto:<you>
-# email reminders and briefs through Resend
-supabase secrets set RESEND_API_KEY=<key> REMINDER_FROM="PM Workspace <reminders@your-domain>"
-```
+For email reminders and briefs (optional), open **Edge Functions → Secrets** in Supabase and add `RESEND_API_KEY` (your key from resend.com), `REMINDER_FROM` (for example `PM Workspace <reminders@your-domain>`) and `VAPID_SUBJECT` (`mailto:` and your email).
 
 ### 3. Scheduled jobs
 
-In Supabase, open **Integrations → Cron → Create job**. Create three jobs of type **Supabase Edge Function**, method **POST**, each with the HTTP header `Authorization: Bearer <service_role key>`. The key then stays inside Supabase.
+These wake the functions on a timer.
+
+1. In Supabase, copy the `service_role` key from **Project Settings → API Keys** (under **Legacy API keys** if there are two tabs). Press **Reveal** first.
+2. Open **Integrations → Cron → Create job** three times, once per row below. Choose the type **Supabase Edge Function**, the method **POST** and the function. Under HTTP headers, add `Authorization` with the value `Bearer `, a space, then the key. The key then stays inside Supabase.
 
 | Function | Schedule | What it does |
 | --- | --- | --- |
-| `reminders` | `* * * * *` | Push and email reminders, briefs, scheduled report drafts, webhook deliveries |
-| `calendar` | `*/5 * * * *` | Reads the calendars you added |
-| `ai-background` | `0 * * * *` | Inbox and promise suggestions, only if you turned them on |
+| `reminders` | `* * * * *` (every minute) | Push and email reminders, briefs, scheduled report drafts, webhook deliveries |
+| `calendar` | `*/5 * * * *` (every 5 minutes) | Reads the calendars you added |
+| `ai-background` | `0 * * * *` (hourly) | Inbox and promise suggestions, only if you turned them on |
 
 The database schedules its own jobs (reminders queue, sprint snapshots, trash, briefs, routines); you set nothing up for those.
 
@@ -91,12 +81,12 @@ The database schedules its own jobs (reminders queue, sprint snapshots, trash, b
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon key |
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Optional: the VAPID public key |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | the web-push public key from step 2 (optional; without it, push is off) |
 
-3. Deploy.
+3. Press **Deploy**.
 4. In Supabase, open **Authentication → URL Configuration**. Set **Site URL** to the PM app's URL, and add both apps' URLs and `https://<pm-app>/reset` under **Redirect URLs**.
 
-The TaskMind web page is a separate Vercel project: import `tm2`, set **Root Directory** to `web`, and add the same two variables.
+The TaskMind web page is a separate Vercel project: import `tm2`, set **Root Directory** to `web`, and add the same first two variables.
 
 ### 5. Install it
 
@@ -104,7 +94,7 @@ Open the PM site in Chrome, Edge or Safari and choose **Install app**. On iPhone
 
 ### Updating later
 
-Run new SQL files (TaskMind's first, then PM's), redeploy any changed functions, and push to GitHub; Vercel redeploys on its own. A short gap between these steps does no harm.
+PM updates itself: when a change lands on `main`, Vercel rebuilds the site and **Deploy to Supabase** updates the tables and functions. A green tick on the repository's **Actions** tab means it is live. If a TaskMind release adds a `schema_v…sql` file, paste it into the SQL Editor as in step 1. A short gap between these steps does no harm.
 
 ## Connect
 
@@ -112,7 +102,7 @@ Connect the phone first, then map TaskMind into PM, then add your key and calend
 
 ### The phone (TaskMind 1.44 or later)
 
-1. Install TaskMind 1.44 from the `tm2` GitHub Actions build.
+1. On the phone, open the `tm2` repository on github.com, then **Releases**. Download `taskmind.apk` from the newest release (1.44.0 or later) and open it to install. Android asks once to allow installs from your browser.
 2. Open **Settings → Web access**, paste the Project URL and the anon key, sign in, and tap **Connect**.
 3. Tap **Sync now**. The phone sends every task, then pulls browser edits and tasks queued by PM.
 
@@ -531,7 +521,8 @@ Most problems come from a missing SQL file, function, scheduled job or setting; 
 | Calendar empty | `calendar` job missing, or wrong address | Create the job; use the secret ICS address, not the calendar's share page |
 | AI says no key or cap reached | Key missing, wrong or over the daily cap | **Settings → AI → Test**; raise the cap |
 | Forwarded email does not arrive | Sender not allowed, or provider not posting | Check **Recent messages**; add the sender; check the provider's webhook log |
-| Slack says it could not reach the app | Signing secret not saved, or `inbound` deployed without `--no-verify-jwt` | Save the secret; redeploy `inbound --no-verify-jwt` |
+| Slack says it could not reach the app | Signing secret not saved, or `inbound` was deployed with JWT checking on | Save the secret; on GitHub, run **Actions → Deploy to Supabase** again |
+| **Deploy to Supabase** shows a red cross | A secret is missing or mistyped, or the access token was revoked | Open the failed step to read why; make a new access token, update the secret, and press **Run workflow** again |
 | API returns 401 | Token wrong, expired or revoked | Make a new token; send it as `Authorization: Bearer <token>` |
 | API returns 429 | Over 120 calls a minute | Slow down and retry after a minute |
 | A webhook switched off | 20 failures in a row | Fix the receiving address, **Test** it, then turn the webhook back on in **Edit** |

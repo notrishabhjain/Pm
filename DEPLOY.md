@@ -22,91 +22,109 @@ of it run:
 ```
 
 Use one login: the same Supabase user signs in on the phone and in both web
-apps. Set aside about 45 minutes, all of it in a browser and a terminal.
+apps. Set aside about 45 minutes. Everything happens on websites: supabase.com,
+github.com and vercel.com. You don't need a terminal or the Supabase CLI.
 
 ---
 
-## A. Supabase (once)
+## A. Supabase (once, on supabase.com)
 
-1. **Project.** Use your existing TaskMind project. If you have none, create
-   one at supabase.com in the region nearest you (Mumbai for India).
-2. **TaskMind schema.** In **SQL Editor**, run these files from the `tm2`
-   repository in order. Skip any you have already run; each is safe to run
-   twice.
+1. **Project.** Use your existing TaskMind project. If you have none, choose
+   **New project**, pick the region nearest you (Mumbai for India), and keep
+   the database password somewhere safe.
+2. **TaskMind schema.** Run these files from the `tm2` repository, in order.
+   Skip any you have already run; each is safe to run twice.
 
    `supabase/schema.sql`, then `schema_v2.sql`, `schema_v3.sql`,
    `schema_v4.sql`, `schema_v5.sql`, `schema_v6.sql`, `schema_v7.sql`.
 
+   For each one:
+   1. On github.com, open the file in `tm2` and press **Copy raw file** (the
+      copy icon above the code).
+   2. In Supabase, open **SQL Editor → New query**, paste, and press **Run**.
+      "Success. No rows returned" means it worked.
+
    `schema_v7.sql` adds `tasks.web_origin_id`, which lets PM link the tasks it
    sends to the phone exactly.
-3. **PM Workspace migrations.** From the `pm` repository:
+3. **Login.** Go to **Authentication → Users → Add user → Create new user**,
+   enter an email and password, and tick **Auto Confirm User**. Skip this if
+   TaskMind already has your user.
+4. **Copy four values** into a note. You need them in B and D.
 
-   ```bash
-   npm i -g supabase
-   supabase login
-   supabase link --project-ref <project-ref>
-   supabase db push
-   ```
+   | Value | Where |
+   | --- | --- |
+   | Project ID | **Project Settings → General**: the 20 letters, e.g. `abcdefghijklmnopqrst` |
+   | Project URL | **Project Settings → Data API** (or the **Connect** button): `https://<project-id>.supabase.co` |
+   | anon key | **Project Settings → API Keys**: the `anon` / publishable key |
+   | Access token | Click your avatar → **Account preferences → Access Tokens → Generate new token**. Name it "GitHub deploy". It is shown once. |
 
-   Or paste each file in `supabase/migrations/` into the SQL editor, **in
-   file-name order**.
-   - Run them after the TaskMind schema. The sync file adds its triggers only
-     if `public.tasks` exists; if you set up TaskMind later, run
-     `20261215000200_pm_taskmind_sync.sql` again.
-   - Already on Release 2? Run only `20261216000700_pm_r3.sql`.
-4. **Login.** Go to **Authentication → Users → Add user**, enter an email and
-   password, and tick **Auto Confirm**. Skip this if TaskMind already has your
-   user.
-5. **Copy two values** from **Project Settings → API**:
-   - the Project URL;
-   - the anon (publishable) key.
+   Never put the `service_role` key or the access token in Vercel, the phone or
+   any browser code.
 
-   Never put the `service_role` key in Vercel, the phone or any browser code.
+## B. Database changes and server functions (from GitHub, once)
 
-## B. Edge Functions (once, then after each release)
+The `pm` repository has a **Deploy to Supabase** button (a GitHub Action). It
+installs PM's database tables and its seven server functions into your
+project. You never run them by hand.
 
-Run these from the `pm` repository:
+1. **Give GitHub the two values.** On github.com, open the `pm` repository,
+   then **Settings → Secrets and variables → Actions → New repository
+   secret**. Add two secrets:
 
-```bash
-supabase functions deploy ai
-supabase functions deploy reminders
-supabase functions deploy calendar
-supabase functions deploy ai-background
-supabase functions deploy link-preview
-supabase functions deploy api --no-verify-jwt
-supabase functions deploy inbound --no-verify-jwt
-```
+   | Name | Secret |
+   | --- | --- |
+   | `SUPABASE_ACCESS_TOKEN` | the access token from A4 |
+   | `SUPABASE_PROJECT_ID` | the Project ID from A4 |
 
-`api` and `inbound` are called by your scripts, your mail provider and Slack,
-none of which have a Supabase login. They check their own credentials:
-- `api` takes a personal access token;
-- `inbound` takes the private token in its address, plus Slack's signature.
+   GitHub keeps them encrypted; nobody can read them back, including you.
+2. **Press the button.** Open the **Actions** tab, choose **Deploy to
+   Supabase** on the left, then **Run workflow**. The first time, tick **Also
+   make new web-push keys**. Press the green **Run workflow**.
+3. **Wait for the green tick**, about three minutes. Open the run. Its summary
+   shows the **web-push public key**. Copy it for D.
 
-That is why they are deployed with `--no-verify-jwt`.
+   A red cross means a step failed. Open it to read why. Usually the access
+   token was mistyped or revoked; make a new one in A4 and update the secret.
+4. **From now on it runs itself**: whenever a change to the database or the
+   functions lands on `main`, GitHub deploys it within minutes. You can still
+   press **Run workflow** at any time. It is safe to run again; anything
+   already installed is skipped.
 
-Optional secrets:
+What it installs:
+- the PM tables, in `supabase/migrations/`, applied in order after TaskMind's.
+  The sync file adds its triggers only if `public.tasks` exists, so if you set
+  up TaskMind later, press **Run workflow** again.
+- the functions `ai`, `reminders`, `calendar`, `ai-background`, `link-preview`,
+  `api` and `inbound`. `api` and `inbound` are called by your scripts, your
+  mail provider and Slack, none of which have a Supabase login, so they check
+  their own credentials: `api` a personal access token, `inbound` the private
+  token in its address plus Slack's signature.
 
-```bash
-# web push
-npx web-push generate-vapid-keys
-supabase secrets set VAPID_PUBLIC_KEY=<public> VAPID_PRIVATE_KEY=<private> VAPID_SUBJECT=mailto:<you>
-# email reminders and briefs (Resend)
-supabase secrets set RESEND_API_KEY=<key> REMINDER_FROM="PM Workspace <reminders@your-domain>"
-```
+**Email reminders (optional).** In Supabase, open **Edge Functions →
+Secrets** and add:
 
-**Scheduled calls.** Go to **Integrations → Cron → Create job**, choose the
-type **Supabase Edge Function** and the method **POST**, and set
-`Authorization: Bearer <service_role key>` in the job's HTTP headers. The key
-then lives only inside Supabase.
+| Name | Value |
+| --- | --- |
+| `RESEND_API_KEY` | your key from resend.com |
+| `REMINDER_FROM` | `PM Workspace <reminders@your-domain>` |
+| `VAPID_SUBJECT` | `mailto:` and your email, e.g. `mailto:me@example.com` |
 
-| Function | Schedule | Does |
+**Scheduled calls.** These wake the functions on a timer.
+1. Copy the `service_role` key from **Project Settings → API Keys** (under
+   **Legacy API keys** if your dashboard shows two tabs). Press **Reveal**.
+2. Open **Integrations → Cron → Create job** for each row below. Choose the
+   type **Supabase Edge Function**, the method **POST**, and the function. Under
+   HTTP headers add `Authorization` with the value `Bearer ` followed by the
+   key. The key then lives only inside Supabase.
+
+| Name and function | Schedule | Does |
 | --- | --- | --- |
-| `reminders` | `* * * * *` | push and email reminders, briefs, scheduled report drafts, webhook deliveries and retries |
-| `calendar` | `*/5 * * * *` | reads the ICS calendars you added |
-| `ai-background` | `0 * * * *` | Inbox and promise suggestions, only for users who turned them on |
+| `reminders` | `* * * * *` (every minute) | push and email reminders, briefs, scheduled report drafts, webhook deliveries and retries |
+| `calendar` | `*/5 * * * *` (every 5 minutes) | reads the ICS calendars you added |
+| `ai-background` | `0 * * * *` (every hour) | Inbox and promise suggestions, only for users who turned them on |
 
-The migrations schedule the database-only jobs themselves (`pg_cron`):
-reminders, sprint snapshots, trash, briefs and routines.
+The database schedules its own jobs too (reminders, sprint snapshots, trash,
+briefs and routines). You don't add those.
 
 ## C. TaskMind web page (Vercel)
 
@@ -126,7 +144,7 @@ reminders, sprint snapshots, trash, briefs and routines.
    | --- | --- |
    | `NEXT_PUBLIC_SUPABASE_URL` | the Project URL |
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | the anon key |
-   | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | optional, the VAPID public key from B |
+   | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | the web-push public key from B3 (optional; without it, push is off) |
 
 3. Deploy.
 4. In Supabase, open **Authentication → URL Configuration**:
@@ -138,9 +156,10 @@ reminders, sprint snapshots, trash, briefs and routines.
 
 ## E. The phone (TaskMind 1.44 or later)
 
-1. Install the 1.44 build:
-   - from the `tm2` repository's GitHub Actions build, or
-   - by running `./gradlew assembleRelease` yourself.
+1. On the phone, open the `tm2` repository on github.com, then **Releases**
+   (on the right). Download `taskmind.apk` from the newest release, v1.44.0 or
+   later, and open it to install. Android asks once to allow installs from
+   your browser.
 2. In TaskMind, open **Settings → Web access**, paste the Project URL and the
    anon key, sign in with the same user, and tap **Connect**.
 3. Tap **Sync now** once. The phone pushes everything. It then:
@@ -155,7 +174,7 @@ reminders, sprint snapshots, trash, briefs and routines.
      Mapping a **matter** to a space makes the link two-way: filing a task into
      that space in PM moves it to the matter on the phone.
    - Choose **Bring in all TaskMind tasks** once to backfill.
-   - Use **Pause** if you ever need the two to stop talking.
+   - Use **Pause sync** if you ever need the two to stop talking.
 2. Check that it works:
    - Tick a task off on the phone, then open the app and leave it. Within a few
      seconds of the push, the task shows as done in PM.
@@ -207,7 +226,8 @@ addresses**.
   token. Jira also needs your site and email.
 - Tokens go to Vault, and only the `link-preview` function reads them.
 
-**API and personal access tokens**
+**API and personal access tokens** (for your own scripts; skip it if you
+have none)
 1. Create a token. Choose read only, or read and write, and when it expires.
 2. Copy it. It is shown once.
 3. Call the API:
@@ -273,11 +293,21 @@ copy it. Nothing is ever sent on your behalf.
 
 ## Updating later
 
-1. Run any new SQL files: TaskMind's first, then PM's.
-2. Redeploy the Edge Functions that changed.
-3. Push to GitHub. Vercel redeploys both web apps.
-4. Install the new phone build.
+- **PM Workspace:** nothing to do. When a change lands on `main`, Vercel
+  rebuilds the site and **Deploy to Supabase** updates the database and
+  functions. A green tick on the repository's **Actions** tab means it is
+  live.
+- **TaskMind:** if a release adds a `schema_v…sql` file, paste it into the SQL
+  Editor as in A2. Vercel rebuilds TaskMind's web page by itself.
+- **Phone:** download the newest `taskmind.apk` from the `tm2` Releases page.
 
 The web apps cope with a column that is not there yet, and the phone sends new
 fields only once their columns exist. So a short gap between these steps does
 no harm.
+
+## If you can't use GitHub Actions
+
+Paste each file in the `pm` repository's `supabase/migrations/` into the SQL
+Editor, **in file-name order**, after the TaskMind schema. The functions still
+need the workflow (or the Supabase CLI, from a computer with it installed:
+`supabase functions deploy`, with `--no-verify-jwt` for `api` and `inbound`).
