@@ -7,6 +7,7 @@ project and sign-in with **TaskMind** and keeps tasks in two-way sync with it.
 - Requirements (BRD, FRS, SRS): [`docs/requirements.md`](docs/requirements.md)
 - Setup and deployment: [`SETUP.md`](SETUP.md)
 - Deploying and connecting both apps: [`DEPLOY.md`](DEPLOY.md)
+- User manual (deploy, connect, use): [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md)
 
 ## What's in it
 

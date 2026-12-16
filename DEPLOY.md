@@ -184,8 +184,8 @@ reminders, sprint snapshots, trash, briefs and routines.
    | Resend | Domains → Inbound → webhook for `email.received` |
    | Cloudflare Email Routing | Email Worker that `fetch`es the URL with JSON `{from, subject, text}` |
 
-3. Forward a mail to the provider's address. It appears in the Inbox with
-   "Open the source".
+3. Forward a mail to the provider's address. It appears in the Inbox with the
+   subject and what was written.
 
 Only your sign-in address and the addresses on the allow list are accepted.
 Everything else is refused, and the refusal is logged on that screen.
