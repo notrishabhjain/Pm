@@ -15,7 +15,7 @@ const task = (o: Partial<Task>): Task => ({
   sprint_id: null, deliverable_id: null, phase_id: null, assignee_person_id: null, waiting_person_id: null, waiting_reason: null, chase_on: null,
   recurrence_rule: null, recurrence_spawned_id: null, tags: [], area: null, planned_for: null, focus_on: null, focus_rank: null, source_type: "pm",
   source_label: null, evidence: null, tm_recurrence: null, tm_matter_id: null, started_at: null, done_at: null, last_touched_at: "2026-12-14T00:00:00Z",
-  reschedule_count: 0, custom: {}, block_start: null, block_min: null, routine_id: null, ...o,
+  reschedule_count: 0, custom: {}, block_start: null, block_min: null, routine_id: null, bet_id: null, key_result_id: null, ...o,
 });
 const link = (from: string, to: string, kind: "blocks" | "relates" = "blocks") => ({ from_id: from, to_id: to, kind, deleted_at: null });
 
@@ -40,7 +40,7 @@ describe("dependencies (FR-TSK-7)", () => {
 
 describe("sprint ceremonies (FR-MTH-7, FR-MTH-10)", () => {
   const sprint = { ...base, id: "s", space_id: "p", name: "S1", goal: null, start_on: "2026-12-07", end_on: "2026-12-18", capacity_points: 10,
-    status: "active", committed_points: 8, completed_points: null, closed_at: null, retro: null, retro_items: [], review_notes: null } as Sprint;
+    status: "active", committed_points: 8, completed_points: null, closed_at: null, retro: null, retro_items: [], review_notes: null, kind: "sprint" } as Sprint;
   const tasks = [
     task({ id: "1", sprint_id: "s", story_points: 5, category: "done", done_at: "2026-12-09T06:00:00Z" }),
     task({ id: "2", sprint_id: "s", story_points: 3 }),

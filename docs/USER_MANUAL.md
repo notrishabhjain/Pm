@@ -1,0 +1,540 @@
+# PM Workspace user manual
+
+As of 16 December 2026 (Release 3, TaskMind 1.44). For the full two-app deployment reference, see [DEPLOY.md](../DEPLOY.md).
+
+## How PM Workspace fits with TaskMind
+
+PM Workspace is your personal project-management app. It keeps tasks, promises, deliverables and priorities for every project and your personal life in one place, and it stays in step with TaskMind on your phone.
+
+```
+ Phone (TaskMind 1.44) <-> TaskMind tables <-> TaskMind web page
+                              ^ sync triggers (both directions)
+                              v
+                          PM tables  <-> PM Workspace (Vercel)
+                              ^
+                       Edge Functions <- email, Slack, your scripts
+```
+
+The phone and the TaskMind web page work on TaskMind's tables; PM works on its own, and database triggers copy changes between the two.
+
+- **One database.** Both apps use the same Supabase project. PM's tables all start with `pm_`; TaskMind's tables are unchanged.
+- **Two-way sync.** A task ticked off on the phone shows as done in PM, and a date changed in PM reaches the phone on its next sync. The later edit wins.
+- **Web app you install.** PM runs in the browser and installs like an app on a laptop or phone. There is no store app.
+- **AI on your own key.** Every module has AI actions. They run only when you ask, with your Anthropic or OpenAI-compatible key, and never change anything until you apply the suggestion.
+- **Undo everything.** Every change, whether by you, AI, sync or the API, is recorded in its history and can be undone from the toast that follows it.
+
+The manual follows the order you will use it in: deploy once, connect once, then daily use.
+
+## Deploy
+
+Deploying takes about 45 minutes, once. You need the Supabase CLI (`npm i -g supabase`, then `supabase login`), a Vercel account linked to GitHub, and the `tm2` and `pm` repositories.
+
+### 1. Supabase database
+
+1. Use the Supabase project TaskMind already uses. If you have none, create one at supabase.com in the region nearest you (Mumbai for India).
+2. In **SQL Editor**, run TaskMind's files from the `tm2` repository in order: `supabase/schema.sql`, then `schema_v2.sql` to `schema_v7.sql`. Skip any you have run before; every file is safe to run twice.
+3. From the `pm` repository, run the PM migrations:
+
+   ```bash
+   supabase link --project-ref <project-ref>
+   supabase db push
+   ```
+
+   Or paste each file in `supabase/migrations/` into the SQL Editor in file-name order. Run them after TaskMind's files.
+4. Under **Authentication → Users → Add user**, create your login with **Auto Confirm** ticked. Skip this if TaskMind already has your user; both apps and the phone share one login.
+5. From **Project Settings → API**, copy the **Project URL** and the **anon (publishable) key**. Never put the `service_role` key in Vercel, on the phone or in any browser code.
+
+### 2. Edge Functions
+
+From the `pm` repository:
+
+```bash
+supabase functions deploy ai
+supabase functions deploy reminders
+supabase functions deploy calendar
+supabase functions deploy ai-background
+supabase functions deploy link-preview
+supabase functions deploy api --no-verify-jwt
+supabase functions deploy inbound --no-verify-jwt
+```
+
+`api` and `inbound` check their own tokens and Slack's signature, so they are deployed with `--no-verify-jwt`.
+
+Optional secrets, only for the channels you want:
+
+```bash
+# web push
+npx web-push generate-vapid-keys
+supabase secrets set VAPID_PUBLIC_KEY=<public> VAPID_PRIVATE_KEY=<private> VAPID_SUBJECT=mailto:<you>
+# email reminders and briefs through Resend
+supabase secrets set RESEND_API_KEY=<key> REMINDER_FROM="PM Workspace <reminders@your-domain>"
+```
+
+### 3. Scheduled jobs
+
+In Supabase, open **Integrations → Cron → Create job**. Create three jobs of type **Supabase Edge Function**, method **POST**, each with the HTTP header `Authorization: Bearer <service_role key>`. The key then stays inside Supabase.
+
+| Function | Schedule | What it does |
+| --- | --- | --- |
+| `reminders` | `* * * * *` | Push and email reminders, briefs, scheduled report drafts, webhook deliveries |
+| `calendar` | `*/5 * * * *` | Reads the calendars you added |
+| `ai-background` | `0 * * * *` | Inbox and promise suggestions, only if you turned them on |
+
+The database schedules its own jobs (reminders queue, sprint snapshots, trash, briefs, routines); you set nothing up for those.
+
+### 4. Web app on Vercel
+
+1. In Vercel, choose **Add New → Project** and import the `pm` repository. Keep the repository root and Next.js defaults.
+2. Add these environment variables and tick Production, Preview and Development:
+
+| Name | Value |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon key |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Optional: the VAPID public key |
+
+3. Deploy.
+4. In Supabase, open **Authentication → URL Configuration**. Set **Site URL** to the PM app's URL, and add both apps' URLs and `https://<pm-app>/reset` under **Redirect URLs**.
+
+The TaskMind web page is a separate Vercel project: import `tm2`, set **Root Directory** to `web`, and add the same two variables.
+
+### 5. Install it
+
+Open the PM site in Chrome, Edge or Safari and choose **Install app**. On iPhone, use **Share → Add to Home Screen**; push notifications on iPhone work only from the installed app.
+
+### Updating later
+
+Run new SQL files (TaskMind's first, then PM's), redeploy any changed functions, and push to GitHub; Vercel redeploys on its own. A short gap between these steps does no harm.
+
+## Connect
+
+Connect the phone first, then map TaskMind into PM, then add your key and calendar. Sign in to PM with the same login the phone uses. The first sign-in creates your profile, default statuses and an Inbox.
+
+### The phone (TaskMind 1.44 or later)
+
+1. Install TaskMind 1.44 from the `tm2` GitHub Actions build.
+2. Open **Settings → Web access**, paste the Project URL and the anon key, sign in, and tap **Connect**.
+3. Tap **Sync now**. The phone sends every task, then pulls browser edits and tasks queued by PM.
+
+The phone syncs when you open and leave the app, and hourly. With 1.44, a task created in PM is linked to its phone copy exactly, and refiling a task into a project mapped to a TaskMind matter moves it to that matter on the phone.
+
+### TaskMind sync in PM
+
+Open **Settings → TaskMind sync**.
+
+1. Map each TaskMind matter, area or tag to a PM project, or mark it ignored. A matter mapped to a project works both ways: filing a task into that project in PM moves it to the matter on the phone.
+2. Choose **Bring in all TaskMind tasks** once to backfill.
+3. Approve or reject TaskMind's "maybe" items from the Inbox when they appear.
+4. Use **Pause sync** if you ever need the two apps to stop talking.
+
+Check it works:
+
+- Tick a task off on the phone, then open and leave TaskMind. It shows as done in PM within seconds.
+- Change a due date in PM. The phone takes it on its next sync.
+- Add a task in PM to a synced project. It shows as waiting under **Settings → TaskMind sync** until the phone makes it, then it is linked.
+
+If both sides change the same task, the later edit wins and the lost value is kept in the task's history.
+
+### AI key
+
+Open **Settings → AI** and paste your Anthropic or OpenAI-compatible key (OpenAI, Groq, OpenRouter). It is stored in Supabase Vault and cannot be read back; saving asks for your password again if you signed in more than ten minutes ago. Press **Test**. You can also add a backup key, set a daily token cap, turn redaction on, and choose which actions are allowed.
+
+### Calendar
+
+Open **Settings → Calendar** and paste your calendar's secret ICS address. Outlook calls it **Publish a calendar**; Google calls it **Secret address in iCal format**. Meetings then appear on Today, the Calendar page and in meeting prep. The calendar is read only.
+
+### Notifications and briefs
+
+Open **Settings → Notifications** on each device to turn on push, set quiet hours, and choose morning, evening and weekly briefs. Nothing is pushed during quiet hours.
+
+## Everyday use
+
+Start each day on **Today**, capture everything into the **Inbox**, and file it when you have a minute.
+
+### Today
+
+Today shows, top to bottom:
+
+- **Focus:** up to five items you chose for today (the number is set in Settings). Drag tasks in, or use **✨ Plan my day** to have AI propose them.
+- **Overdue**, **Due today** and **Chase today** (tasks waiting on someone whose chase date has come, and promises owed to you).
+- **Suggested:** the next best tasks, each with its reason.
+- **Check assumptions** and **Promises due soon**.
+- **Close out the day:** move what is left to tomorrow or later.
+- Today's meetings and free time from your calendar, beside the list. Drag a task onto free time to block it.
+
+### Capture and quick add
+
+Press **q** (or **n**) anywhere, or the **+ Add** button, and type one line. Markers in the line fill in the details:
+
+| Marker | Example | Sets |
+| --- | --- | --- |
+| `#project` | `#payments` | The project or area |
+| `@person` | `@asha` | The person |
+| `!priority` | `!p1`, `!urgent`, `!low` | Priority P0 to P3 |
+| Date words | `fri 5pm`, `15 dec`, `kal 5 baje`, `agle hafte` | Due date and time, in English, Hinglish or Hindi |
+| `~estimate` | `~30m`, `~2h` | Time estimate |
+| `*points` | `*3` | Story points |
+| `I owe` / `waiting on:` at the start | `I owe Asha the deck fri` | Makes a promise instead of a task |
+
+Example: `Send deck to @asha #payments !p1 fri 5pm ~30m`.
+
+Other ways into the Inbox:
+
+- **Brain dump** on the Inbox page: one item per line, or paste messy text and choose **✨ Split with AI**.
+- **Share to PM** from your phone's share sheet (installed app).
+- **Import CSV / JSON** on the Inbox page.
+- Forwarded email, the Slack shortcut and the API (see Integrations).
+
+### The Inbox
+
+Every captured item waits here until you file it. **File ▾** on an item makes it a task (in the Inbox or any project), a promise you owe, or one owed to you; it can also split the item with AI or dismiss it. **✨ Triage with AI** proposes a home for each item; nothing moves until you apply. The Inbox also shows TaskMind "maybe" items to approve, background AI suggestions, and tasks without a project.
+
+### Working with a task
+
+Click any task to open its drawer. There you set status, priority, project, dates, reminder, estimate, points, sprint, deliverable, bet, key result, parent, assignee, who you are waiting on and when to chase, repeat rule, custom fields, notes, attachments and dependencies. Links in the notes show their title and status.
+
+- Drag tasks between columns, lists, days, projects in the sidebar, and onto Focus. Everything you can drag also works from the keyboard: focus a card, press **Space**, move with the arrow keys, press **Space** again.
+- Recurring tasks make their next copy when you complete one.
+- A task blocked by another shows the blocker; when the blocker is done you get an "unblocked" notice.
+
+### Search, commands and undo
+
+- **Ctrl K** (⌘K on Mac) or **/** opens the command bar: search everything, jump to any page, or type a request in plain words for AI.
+- Every change shows a toast with **Undo**. A task's drawer lists its full history, and **✨ Why did this change?** explains it.
+- Deleted items sit in **Trash** for 30 days.
+
+## Projects and methods
+
+Each project follows a method, and the method decides its workflow and tabs. Personal **areas** (Home, Health, Finance) are simpler spaces with a board and a list.
+
+### Create a project
+
+Click **+** next to **Projects** in the sidebar. Give it a name, choose a method, and optionally start from a template: **Product launch** (PRD to launch review in about ten weeks), **Discovery** (four weeks of research ending in a decision) or **Monthly reporting**. A template adds deliverables, tasks and routines with dates counted from today. **✨ Draft goal and structure** proposes a goal and first tasks from a sentence.
+
+In the project's **Settings** tab you can rename it, change its method, edit the workflow statuses and work-in-progress limits, add custom fields (text, number, date, select), set health and target date, mark it to never send to AI, or archive it.
+
+### Methods
+
+| Method | Tabs it adds | Use it when |
+| --- | --- | --- |
+| Scrum | Board, Backlog, Sprints, Timeline | You plan in fixed sprints with points |
+| Scrumban | Board, Backlog, Sprints, Timeline | Sprints with WIP limits on the board |
+| Kanban | Board, Timeline | Continuous flow, no sprints |
+| Waterfall | Timeline (phases and gates), Board | Work runs in stages with sign-offs |
+| Shape Up | Cycles, Board, Timeline | Six-week bets with a fixed end |
+| Custom | Board, Backlog, Timeline | Your own workflow |
+
+Every project also has Tasks, Matrix, OKRs, Deliverables, Commitments, RAID, Decisions, Updates, Notes, People, Metrics and Settings.
+
+### Board and backlog
+
+- **Board:** drag cards between status columns. A column over its WIP limit turns red.
+- **Backlog:** drag to rank. **✨ Refine backlog** proposes splits, estimates and order.
+- **Tasks:** the list view, with grouping, filters and your custom fields. The **Tasks** page in the sidebar does the same across all projects and saves filters as views.
+
+### Sprints (Scrum and Scrumban)
+
+1. In **Sprints**, create a sprint with dates, a goal and capacity in points.
+2. Drag backlog items into it; the planning view shows load against capacity. **✨ Propose a sprint** fills it for you to review.
+3. Start it. During the sprint, use **Burnup**, **Stand-up** (a daily digest of what moved and what is stuck) and **Review** notes.
+4. Close it. The **Retro** board has Went well, To improve and Actions; each action becomes a task. Velocity is recorded for the next plan.
+
+### Timeline and phases (Waterfall, and every project)
+
+The **Timeline** shows tasks and deliverables as bars. Drag a bar to move it, drag its edge to resize, and drag from one bar to another to link them. In a waterfall project, phases have entry and exit criteria; once a phase gate is passed, its dates lock. A gate can be overridden with a note.
+
+### Shape Up
+
+Open the project's **Cycles** tab.
+
+1. **New pitch:** write the problem, the solution, rabbit holes and no-gos, and set an appetite of 1 to 6 weeks.
+2. **Plan the next cycle:** creates a six-week cycle and a two-week cool-down after it.
+3. **Bet on…** a pitch to put it in the cycle. The cycle card shows the week, days left and whether the bets exceed its length.
+4. Drag tasks onto a bet to make its scope. Move the bet's slider along the **hill chart**: the left half is figuring it out, the right half is making it happen.
+5. **Start** the cycle. Its end date is now fixed.
+6. **Close the cycle.** Bets not shipped go back to shaping with a note; nothing rolls over on its own.
+
+### OKRs
+
+Open **OKRs** in the sidebar (all objectives) or a project's **OKRs** tab (that project's).
+
+1. **New objective:** a title, why it matters and a period (defaults to the current quarter).
+2. Add key results. **Measured by tasks** counts done tasks out of the linked ones; drag tasks onto it from the list on the right, or pick it in a task's drawer. **Measured by a number** tracks from, now and target, and can go down as well as up.
+3. Each objective shows progress and pace: **Ahead**, **On track**, **Behind** or **At risk**, compared with how much of the period has passed.
+4. Close it at the end of the period and record a score.
+
+### Project overview, matrix and metrics
+
+- **Overview:** goal, health (with a suggested health and its reasons), upcoming dates, and the latest update.
+- **Matrix:** drag tasks into urgent/important quadrants.
+- **Updates:** write dated status updates; the latest shows on the Overview.
+- **Metrics:** cycle time, throughput, velocity and burnup. Every number opens the tasks behind it.
+
+## Promises, deliverables, risks, people and meetings
+
+These are the things a PM tracks besides tasks. Each has its own page in the sidebar and a tab in every project.
+
+### Commitments (promises)
+
+A commitment is a promise with a person and a date: something **I owe** someone, or something **owed to me**.
+
+- Add one with quick add (`I owe Asha the deck fri`), from **File ▾** in the Inbox, or on the **Commitments** page.
+- Moving a date is a renegotiation: choose **Renegotiate date…** and give a reason. The old date, the reason and a slip count are kept.
+- Close it as **Kept**, **Broken**, **Renegotiated** or **Cancelled**. Mark one **At risk** early.
+- For promises owed to you, set a chase date. **✨ Draft a nudge** writes a polite follow-up for you to send.
+- **✨ Find promises in text** pulls them out of pasted chat or meeting notes, each with its quote.
+
+### Deliverables
+
+A deliverable is something you hand over: a document, a release, a decision, a milestone.
+
+1. Create it with a type, priority, start and due dates, an owner and acceptance criteria. **✨ Draft acceptance criteria** helps.
+2. Link tasks to it; its progress comes from them.
+3. Send it for review: add reviewers with a review-by date. Each reviewer is tracked as a promise owed to you.
+4. Record each version with a note and link.
+5. Move it through Not started, In progress, In review, Delivered, Accepted (or Rework, Dropped).
+
+### RAID and decisions
+
+- **Risks** have likelihood and impact (1 to 3 each; the score is their product), an owner, a mitigation and a review date. **✨ Propose risks** suggests likely ones.
+- **Issues** are risks that happened, with a severity.
+- **Assumptions** have a validate-by date and appear on Today when it comes.
+- **Decisions** record what was decided, why, and who decided. **✨ Draft decision records** turns meeting text into them.
+
+### People
+
+Add the people you work with, their organisation, role and importance. A person's page shows tasks with them, their promise record for the last 90 days, the projects they are in and meetings together. **Prep sheet** and **✨ Brief me** prepare you before you meet them. In a project's **People** tab you set each person's role and how often, in days, you want to be in touch.
+
+### Meetings and calendar
+
+With a calendar connected (see Connect):
+
+- **Calendar** shows a week or month of meetings and dated tasks; drag tasks onto days.
+- Before a meeting, the **prep sheet** gathers open items with the attendees, promises both ways and recent decisions. **✨ Draft an agenda** proposes one.
+- After it, **Notes** opens a meeting note linked to the event. **✨ Summarise and extract actions** turns the notes into tasks, promises and decisions for you to apply.
+- Optional prompts remind you to prep before and to record "what was agreed?" after.
+
+## Planning and review
+
+Plan the week on Monday, rank projects when priorities shift, and run the weekly review on Friday.
+
+### Portfolio
+
+The **Portfolio** lists every project with health, target date, open work and the latest update. Drag rows to rank them; the top three active projects count most in Today's suggestions. **✨ What needs attention?** names the projects and items to look at first. **New project** starts one from here too.
+
+### Week plan
+
+The **Week plan** shows your available hours against what is planned, how much is over capacity, and how many tasks have no estimate (each counts as 30 minutes).
+
+1. Under **Outcomes this week**, write one to three outcomes per project.
+2. Drag tasks from **Not planned** onto a day.
+3. Watch **Over capacity**; move or drop work until it is green.
+
+Use the arrows to look at the next or previous week. Working hours and the start of your week are set in **Settings → Profile**.
+
+### Priority matrix
+
+Each project's **Matrix** tab sorts its tasks into four boxes: urgent and important (do first), important not urgent (plan time), urgent not important, and neither. Drag tasks between boxes. The weights that rank **Suggested** tasks on Today can be edited in Settings.
+
+### Routines
+
+A routine is a checklist that comes round on a rule, for example a monthly status pack: "Pull metrics", then "Send pack" two days later. Open **Routines**, set the rule (daily, weekly, monthly), the first date and the items with their offsets and priorities. When it comes round, the tasks appear on their own.
+
+### Weekly review
+
+The **Weekly review** takes about 15 minutes and goes step by step:
+
+1. **Empty the Inbox.**
+2. **Overdue:** reschedule, do or drop each.
+3. **Gone quiet:** tasks untouched for three weeks.
+4. **Waiting on others:** chase or close.
+5. **Promises ahead:** what you owe and are owed next week.
+6. **Project health:** confirm or change each project's health.
+7. **Next week:** pick what matters.
+
+**✨ Help with the weekly review** proposes the changes for you to apply.
+
+## Reports
+
+Any report for any period is built in the browser from **Reports**; nothing leaves the browser unless you ask AI for a narrative.
+
+### Build a report
+
+1. **What:** choose a scope: My tasks, one project, several projects, all projects, one space, one person or one sprint. Add a title if you like.
+2. **When:** Today, This week, Last week, Last 7, 14 or 30 days, This or Last month, This or Last quarter, This year, or Custom dates.
+3. **Sections:** tick any of Summary counts, Completed work, In progress, Upcoming (next 14 days), Overdue, Commitments, Deliverables and sign-offs, Sprint outcomes, Risks and issues, Decisions, Project updates, By space, Compared with the previous period, and Narrative (AI).
+4. For a narrative, set the audience and tone (for example "my manager"), then write it or choose **✨ Write with AI**.
+5. Export as **PDF**, **Word**, **Excel**, **Markdown** or **CSV**, or **Copy** or **Print** it.
+
+**Templates ▾** loads the built-in Project status and My tasks reports. **Save as template** keeps your scope, sections and period for next time. **✨ Ask a question** answers questions about the period, such as "what slipped on Payments?"
+
+### Compare periods and metrics
+
+- **Compare periods:** a period against the one before it, or a sprint against the previous sprint. Each measure shows the change and opens its rows.
+- **My metrics:** your own completion, on-time rate, promises kept and similar measures over 4, 12 or 52 weeks.
+
+### Scheduled report drafts
+
+1. Save a report as a template.
+2. Open **Reports → Scheduled**. Under **Schedules**, choose **Edit** on the template.
+3. Set how often (weekly on a day, monthly on a date from 1 to 28, or every weekday), the time, and the period it covers. Save.
+4. When it is due, a notification links to the draft. The draft is built for its period, and a snapshot of it is kept.
+5. Review it, export or copy it, and choose **Mark reviewed**.
+
+A draft is never sent for you; you decide what goes out.
+
+## AI on your own key
+
+AI runs only when you press a **✨** button or turn on background suggestions, always with your own key, and it never changes anything until you apply its proposal.
+
+### How an AI action works
+
+1. Press a **✨** button, or the **✨** in the top bar for any action.
+2. The panel shows what will be sent. **See exactly what is sent** opens the full request, with redactions applied.
+3. The answer comes back as text to copy, an answer to read, or a list of proposed changes. Untick any change you do not want, then apply. The applied changes can be undone like any other.
+
+### Where you find it
+
+| Area | Actions |
+| --- | --- |
+| Today and planning | Plan my day, Write my morning brief, Help with the weekly review, What needs attention? |
+| Inbox | Split text into items, Triage inbox |
+| Tasks and backlog | Break into sub-tasks, Sharpen title, estimate and priority, Refine backlog, Propose a sprint, Where does this belong? |
+| Sprints | Write stand-up digest, Summarise the retrospective |
+| Promises and deliverables | Find promises in text, Spot commitments likely to slip, Draft a nudge, Draft acceptance criteria, Do the tasks cover it? |
+| Risks and meetings | Propose risks, Draft decision records, Summarise and extract actions, Draft an agenda, Brief me on this person |
+| Reports and search | Write the narrative, Ask about my work, Search in plain words, Why did this change?, Summarise a linked item |
+| Sync | Suggest spaces for unfiled TaskMind tasks, Find likely duplicates |
+
+### Settings → AI
+
+- **Key and backup key:** stored in Vault; the backup is used if the main one fails.
+- **Daily cap:** a token limit per day. Today's use is shown.
+- **Redaction:** email addresses and phone numbers are masked before sending.
+- **Log:** keep a record of each call, with its token count.
+- **Actions:** turn any action off, and edit the instructions behind it (with a reset to the default).
+- **Background suggestions:** Inbox triage and promise scanning, run hourly. They leave suggestions in the Inbox to apply or dismiss.
+
+A project marked **Never send to AI** in its settings is left out of every request.
+
+## Integrations
+
+All integrations are optional and live under **Settings → Integrations**. None of them can be used by anyone without your private address, token or signing secret.
+
+### Forward email to your Inbox
+
+1. Choose **Make my addresses** and copy the address shown (`…/functions/v1/inbound/email?t=…`).
+2. In an inbound-mail provider, create a route that POSTs each message to that address:
+
+| Provider | Where to set it |
+| --- | --- |
+| Postmark | Servers → Inbound stream → Webhook URL |
+| SendGrid | Settings → Inbound Parse; leave "POST the raw, full MIME message" off |
+| Mailgun | Receiving → Create route → forward to the URL |
+| Resend | Domains → Inbound → webhook for `email.received` |
+| Cloudflare Email Routing | An Email Worker that POSTs JSON `{from, subject, text}` to the URL |
+
+3. Forward an email to the provider's address. It arrives in the Inbox with the subject and what was written; the quoted thread and signature are dropped.
+
+Mail is accepted only from your sign-in address and the addresses under **Also accept mail from**. Everything else is refused and listed under **Recent messages**. If the address ever leaks, choose **Make new addresses**; the old ones stop working at once (the Slack address changes too).
+
+### Slack: Add to PM Inbox
+
+1. Copy the manifest shown on the screen; its Request URL is already filled in. (Make your addresses first.)
+2. At api.slack.com/apps choose **Create New App → From an app manifest**, pick your workspace, paste the manifest, and install the app.
+3. From the app's **Basic Information**, copy the **Signing Secret** and save it in PM.
+4. On any Slack message, open **⋯ More actions → Add to PM Inbox**. Only you see the confirmation. The Inbox item links back with **Open in Slack**.
+
+### Link previews
+
+Paste a Jira, Linear, GitHub or Google Docs link into a task's notes or an Inbox item to see its title and status. Public GitHub links and public pages work without a token. For private items, save a read-only token:
+
+- **GitHub:** a fine-grained token with read access to Issues and Pull requests.
+- **Linear:** a personal API key.
+- **Jira Cloud:** your site (`https://<company>.atlassian.net`), email and an API token.
+
+Tokens are stored in Vault and used only to read previews. A preview that fails falls back to the plain link.
+
+### API and personal access tokens
+
+1. Enter a name, choose when it expires (30 days, 90 days, a year, never), and tick **Can write** if it should change data.
+2. **Create token** and copy it now; it is shown once.
+3. Call the API at the base address shown on the screen, with `Authorization: Bearer <token>`:
+
+| Call | Does |
+| --- | --- |
+| `GET /v1/me` | Who the token belongs to |
+| `GET /v1/spaces` | Your projects and areas |
+| `GET /v1/tasks?space_id=&category=todo,doing&updated_since=&due_before=&limit=` | Tasks, filtered |
+| `GET /v1/tasks/:id` | One task |
+| `POST /v1/tasks` | Create a task: `{"title":"…","priority":"P1","due_at":"…"}` |
+| `PATCH /v1/tasks/:id` | Change a task, e.g. `{"category":"done"}` |
+| `DELETE /v1/tasks/:id` | Move a task to Trash |
+| `GET` / `POST /v1/commitments`, `PATCH /v1/commitments/:id` | Promises |
+| `GET /v1/deliverables`, `GET /v1/objectives` | Deliverables; objectives with key results and progress |
+| `POST /v1/inbox` | Capture `{"text":"…"}` into the Inbox |
+
+Calls are limited to 120 a minute and listed under **Recent calls**. Writes go through the same change history as the app, so they can be undone. **Revoke** stops a token on its next call.
+
+### Webhooks
+
+1. **Add webhook:** a name, an `https` address, and the events (all task events, task created, completed, changed or deleted, commitment and deliverable events, Inbox item captured).
+2. **Test** sends a `ping` within a minute.
+3. **Secret** shows the signing secret; check each delivery by computing HMAC-SHA256 of the raw body with it and comparing with the `X-PM-Signature-256: sha256=…` header.
+
+Each delivery is JSON `{event, at, delivery, data}`. Failed deliveries are retried 8 times over about 4 hours; 20 failures in a row switch the webhook off. You can have up to 10.
+
+## Settings, your data and shortcuts
+
+### Settings at a glance
+
+| Tab | What you set there |
+| --- | --- |
+| Profile | Name, time zone, week start, working hours, focus size, close-out time, theme, 12/24-hour clock, priority labels, what Today suggests (weights, with reset) |
+| AI | Keys, limits and privacy, AI actions and their instructions, background suggestions, recent AI calls |
+| TaskMind sync | Status, pause, where TaskMind tasks go, field mapping, sync log |
+| Calendar | Calendar addresses, sync now |
+| Notifications | This device's push, how to reach you, quiet hours, briefs, meeting prompts |
+| Integrations | Email forwarding, Slack, link previews, API tokens, webhooks |
+| Account | Password, two-factor sign-in (an authenticator app), sessions |
+| Your data | Export everything |
+
+### Your data
+
+- **Export everything:** **Download zip (data and files)** or **Data only (JSON)**. It includes items still in Trash and attached files, but not your AI key.
+- **Trash:** deleted items stay 30 days and can be restored from **Trash** in the sidebar; then they are removed for good.
+- **Attachments:** add files to tasks, deliverables, notes, promises, risks and decisions (up to 25 MB each). Only you can open them.
+
+### Keyboard shortcuts
+
+| Key | Does |
+| --- | --- |
+| **q** or **n** | Quick add |
+| **Ctrl K** / **⌘K**, or **/** | Command bar: search, go to, ask AI |
+| **Space**, arrows, **Space** | Pick up, move and drop a focused card |
+| **Esc** | Close a drawer, dialog or the command bar |
+| **↑ ↓ Enter** | Move through and choose in the command bar |
+
+## Troubleshooting
+
+Most problems come from a missing SQL file, function, scheduled job or setting; the table says where to look first.
+
+| What you see | Likely cause | Fix |
+| --- | --- | --- |
+| A setup screen instead of sign-in | Vercel variables missing | Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` for all environments, then redeploy |
+| Password-reset email link fails | Redirect URL not allowed | Add `https://<pm-app>/reset` under Supabase **Authentication → URL Configuration** |
+| PM and the phone disagree on a task | Edit on both sides | The later edit wins; the task's history shows the lost value. Tap **Sync now** on the phone |
+| A task made in PM never reaches the phone | Phone has not synced, or sync paused | Open and leave TaskMind, or tap **Sync now**; check **Settings → TaskMind sync** is not paused |
+| A PM task stays "waiting to be linked" | Phone older than 1.44, or `schema_v7.sql` not run | Update the phone and run the file; older builds link by title |
+| No reminders, briefs or report drafts | `reminders` job not scheduled | Create the Cron job (every minute) with the service-role header |
+| No push on this device | Push off, quiet hours, or VAPID keys missing | Turn on **This device** in Notifications; set the VAPID secrets and Vercel variable; on iPhone use the installed app |
+| Calendar empty | `calendar` job missing, or wrong address | Create the job; use the secret ICS address, not the calendar's share page |
+| AI says no key or cap reached | Key missing, wrong or over the daily cap | **Settings → AI → Test**; raise the cap |
+| Forwarded email does not arrive | Sender not allowed, or provider not posting | Check **Recent messages**; add the sender; check the provider's webhook log |
+| Slack says it could not reach the app | Signing secret not saved, or `inbound` deployed without `--no-verify-jwt` | Save the secret; redeploy `inbound --no-verify-jwt` |
+| API returns 401 | Token wrong, expired or revoked | Make a new token; send it as `Authorization: Bearer <token>` |
+| API returns 429 | Over 120 calls a minute | Slow down and retry after a minute |
+| A webhook switched off | 20 failures in a row | Fix the receiving address, **Test** it, then turn the webhook back on in **Edit** |
+| A link shows no preview | Private item without a token | Save a read-only token in **Link previews**; the plain link always works |
+
+For anything else, the **Sync log**, **Recent AI calls**, **Recent messages**, **Recent calls** and **Recent deliveries** lists in Settings show what happened and why.

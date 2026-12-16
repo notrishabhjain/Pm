@@ -2,7 +2,7 @@
 
 export type Priority = "P0" | "P1" | "P2" | "P3";
 export type Category = "todo" | "doing" | "waiting" | "done" | "dropped";
-export type Methodology = "scrum" | "kanban" | "scrumban" | "waterfall" | "custom";
+export type Methodology = "scrum" | "kanban" | "scrumban" | "waterfall" | "shapeup" | "custom";
 export type Health = "green" | "amber" | "red";
 export type ItemType = "epic" | "story" | "task" | "bug" | "spike" | "subtask";
 
@@ -17,6 +17,9 @@ interface Base {
 
 export interface Profile {
   owner: string;
+  /** FR-INT-2: the private token in your forward-to-inbox and Slack addresses */
+  inbound_token?: string | null;
+  inbound_senders?: string[];
   display_name: string | null;
   time_zone: string;
   week_start: number;
@@ -105,6 +108,8 @@ export interface Sprint extends Base {
   /** FR-MTH-10 retrospective board */
   retro_items: RetroItem[];
   review_notes: string | null;
+  /** FR-MTH-11: a Shape Up cycle has a fixed end; cool-down follows it */
+  kind: "sprint" | "cycle" | "cooldown";
 }
 
 export interface RetroItem { id: string; col: "well" | "improve" | "action"; text: string; task_id?: string | null }
@@ -196,6 +201,9 @@ export interface Task extends Base {
   block_start: string | null;
   block_min: number | null;
   routine_id: string | null;
+  /** FR-MTH-11: the Shape Up bet or the key result this task moves */
+  bet_id: string | null;
+  key_result_id: string | null;
   /** UI-only: a one-line reason shown under the title (suggestions) */
   reason_line?: string;
 }
@@ -291,8 +299,10 @@ export interface StatusUpdate extends Base {
 
 export interface InboxItem extends Base {
   text: string;
-  source: "quick" | "share" | "email" | "import" | "taskmind" | "brain_dump" | "system";
+  source: "quick" | "share" | "email" | "import" | "taskmind" | "brain_dump" | "system" | "slack" | "api";
   source_ref: string | null;
+  /** FR-INT-2: a link back to the email or Slack message */
+  source_url: string | null;
   captured_at: string;
   triaged_at: string | null;
   outcome: string | null;
@@ -333,6 +343,34 @@ export interface ReportTemplate extends Base {
   sections: string[];
   relative_period: string | null;
   options: Record<string, unknown>;
+  /** FR-RPT-12: prepare a draft on a schedule */
+  schedule: ReportSchedule | null;
+}
+
+export interface ReportSchedule {
+  on: boolean;
+  freq: "weekly" | "monthly" | "daily";
+  /** weekly: 0 Sunday .. 6 Saturday */
+  day?: number;
+  /** monthly: 1..28 */
+  dom?: number;
+  /** HH:MM, your time zone */
+  at: string;
+  /** a period preset, e.g. this_week */
+  period: string;
+}
+
+export interface ReportDraft {
+  id: string;
+  owner: string;
+  template_id: string;
+  name: string;
+  preset: string;
+  as_of_day: string;
+  content_md: string | null;
+  built_at: string | null;
+  reviewed_at: string | null;
+  created_at: string;
 }
 
 export interface NotificationRow {
@@ -428,7 +466,7 @@ export type Entity =
   | "task" | "space" | "status" | "person" | "project_person" | "sprint" | "phase" | "deliverable"
   | "commitment" | "link" | "raid" | "decision" | "note" | "update" | "inbox" | "review"
   | "saved_view" | "report_template" | "custom_field" | "routine" | "deliverable_review" | "deliverable_version"
-  | "weekly_plan" | "calendar_source" | "attachment";
+  | "weekly_plan" | "calendar_source" | "attachment" | "bet" | "objective" | "key_result";
 
 export type Op =
   | { op: "create"; entity: Entity; id?: string; fields: Record<string, unknown> }
@@ -444,6 +482,7 @@ export const ENTITY_TABLE: Record<Entity, string> = {
   report_template: "pm_report_template", custom_field: "pm_custom_field", routine: "pm_routine",
   deliverable_review: "pm_deliverable_review", deliverable_version: "pm_deliverable_version",
   weekly_plan: "pm_weekly_plan", calendar_source: "pm_calendar_source", attachment: "pm_attachment",
+  bet: "pm_bet", objective: "pm_objective", key_result: "pm_key_result",
 };
 
 export const PRIORITIES: Priority[] = ["P0", "P1", "P2", "P3"];
@@ -556,4 +595,101 @@ export interface TmMaybe {
   source_type: string;
   source_label: string | null;
   occurred_at: string;
+}
+
+// ---------------------------------------------------------------------------
+// Release 3
+// ---------------------------------------------------------------------------
+
+/** FR-MTH-11: a shaped pitch, and once bet on, the work of one cycle */
+export interface Bet extends Base {
+  space_id: string;
+  cycle_id: string | null;
+  title: string;
+  problem: string | null;
+  solution: string | null;
+  rabbit_holes: string | null;
+  no_gos: string | null;
+  appetite_weeks: number;
+  status: "shaped" | "bet" | "building" | "shipped" | "dropped";
+  /** 0-50 figuring it out, 50-100 making it happen */
+  hill: number;
+  rank: string;
+  breaker_note: string | null;
+}
+
+export interface Objective extends Base {
+  space_id: string | null;
+  title: string;
+  why: string | null;
+  period_start: string;
+  period_end: string;
+  status: "draft" | "active" | "closed";
+  score: number | null;
+  rank: string;
+}
+
+export interface KeyResult extends Base {
+  objective_id: string;
+  title: string;
+  measure: "tasks" | "number";
+  start_value: number;
+  target_value: number | null;
+  current_value: number | null;
+  unit: string | null;
+  rank: string;
+}
+
+export interface LinkPreview {
+  url: string;
+  provider: "github" | "linear" | "jira" | "gdocs" | "web";
+  ok: boolean;
+  title?: string;
+  state?: string;
+  detail?: string;
+  error?: string;
+}
+
+export interface IntegrationRow {
+  owner: string;
+  kind: "github" | "linear" | "jira" | "slack";
+  config: Record<string, string>;
+  secret_last4: string | null;
+  updated_at: string;
+}
+
+export interface ApiToken {
+  id: string;
+  name: string;
+  prefix: string;
+  scopes: ("read" | "write")[];
+  expires_at: string | null;
+  revoked_at: string | null;
+  last_used_at: string | null;
+  created_at: string;
+}
+
+export interface Webhook {
+  id: string;
+  name: string;
+  url: string;
+  events: string[];
+  active: boolean;
+  failures: number;
+  last_status: number | null;
+  last_error: string | null;
+  last_sent_at: string | null;
+  created_at: string;
+}
+
+export interface WebhookDelivery {
+  id: number;
+  webhook_id: string;
+  event: string;
+  state: "pending" | "sending" | "sent" | "failed";
+  attempts: number;
+  status_code: number | null;
+  error: string | null;
+  created_at: string;
+  sent_at: string | null;
 }

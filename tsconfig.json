@@ -21,5 +21,5 @@
     }
   },
   "include": ["next-env.d.ts", "src/**/*.ts", "src/**/*.tsx", "supabase/functions/_shared/**/*.ts", ".next/types/**/*.ts", "tests/**/*.ts", "vitest.config.ts"],
-  "exclude": ["node_modules", "supabase/functions/ai", "supabase/functions/reminders", "supabase/functions/ai-background", "supabase/functions/calendar", "supabase/functions/_shared/providers.ts"]
+  "exclude": ["node_modules", "supabase/functions/ai", "supabase/functions/reminders", "supabase/functions/ai-background", "supabase/functions/calendar", "supabase/functions/api", "supabase/functions/inbound", "supabase/functions/link-preview", "supabase/functions/_shared/providers.ts"]
 }
