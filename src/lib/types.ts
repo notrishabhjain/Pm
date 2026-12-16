@@ -170,6 +170,10 @@ export interface Task extends Base {
   /** task, commitment, deliverable or follow-up; set from the words unless kind_source is "user" */
   work_kind: WorkKind;
   kind_source: "auto" | "ai" | "user";
+  /** new from the phone and not decided yet (TaskMind inbox); decide it to take it off the list */
+  tm_inbox?: boolean;
+  /** set aside on purpose until it is planned or falls due */
+  later_at?: string | null;
   status_id: string | null;
   category: Category;
   priority: Priority;
@@ -337,6 +341,8 @@ export interface TaskFilters {
   space_ids?: string[];
   priorities?: Priority[];
   categories?: Category[];
+  /** which list: active, waiting, later, to confirm or done (see taskLists.ts) */
+  list?: import("./taskLists").TaskListId;
   /** only these labels (task, commitment, deliverable, follow-up) */
   kinds?: WorkKind[];
   /** only spaces that are Work or Personal; tasks with no space count as both */

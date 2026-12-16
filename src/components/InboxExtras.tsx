@@ -4,11 +4,13 @@ import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { errorText, useStore } from "@/lib/data/store";
 import { tzOf } from "@/lib/data/select";
-import { formatDue, fmtStamp } from "@/lib/dates";
+import { formatDue, fmtStamp, todayIn } from "@/lib/dates";
+import { rankBetween } from "@/lib/rank";
+import { TaskLine } from "./task/TaskRow";
 import { describeProposal, proposalsToOps, Refs } from "@/lib/ai/context";
 import type { AiSuggestion, Op, TmMaybe } from "@/lib/types";
 import { useQueryClient } from "@tanstack/react-query";
-import { useMaybes } from "@/lib/data/maybes";
+import { newFromPhone, useMaybes } from "@/lib/data/maybes";
 import { Badge, Button, Card, Check, Empty } from "./ui";
 
 /**
@@ -24,12 +26,17 @@ export function TaskMindMaybes() {
   const [busy, setBusy] = useState<string | null>(null);
   const decide = async (m: TmMaybe, decision: "APPROVED" | "REJECTED") => {
     setBusy(m.id);
-    const { error } = await supabase.rpc("pm_tm_decide", { p_id: m.id, p_decision: decision });
+    const { data: done, error } = await supabase.rpc("pm_tm_decide", { p_id: m.id, p_decision: decision });
     setBusy(null);
     if (error) { toast({ text: errorText(error), tone: "error" }); return; }
-    toast({ text: decision === "APPROVED" ? "Added. It appears here after your phone syncs." : "Moved to Discarded.", tone: "ok" });
+    // false: it was already decided (on the phone, or in another tab). Say so instead of pretending.
+    toast({
+      text: done === false ? "That one was already decided. The list is refreshed." : decision === "APPROVED" ? "Added. The task appears under To review → From TaskMind once your phone syncs." : "Moved to Discarded.",
+      tone: "ok",
+    });
     qc.setQueryData<TmMaybe[]>(["tm-maybes"], (xs) => (xs ?? []).filter((x) => x.id !== m.id));
     void qc.invalidateQueries({ queryKey: ["tm-discarded"] });
+    void qc.invalidateQueries({ queryKey: ["tm-maybes"] });
   };
   if (isLoading) return <p className="text-sm muted">Loading…</p>;
   if (!items?.length) {
@@ -117,5 +124,62 @@ function Suggestion({ s }: { s: AiSuggestion }) {
       {s.dropped.length ? <p className="mt-2 text-xs muted">{s.dropped.length} suggestion{s.dropped.length === 1 ? " was" : "s were"} left out because they did not check out.</p> : null}
       <p className="mt-2 text-xs muted">Made in the background with your key. Nothing changed until you apply.</p>
     </Card>
+  );
+}
+
+/**
+ * New tasks the phone made on its own and has not had a decision on. The same three
+ * choices as on the phone, and a choice here clears the mark on the phone too, so a
+ * task never stays in one list after it has been moved out of it.
+ */
+export function NewFromPhone() {
+  const { data, apply } = useStore();
+  const tz = tzOf(data);
+  const today = todayIn(tz);
+  const tasks = newFromPhone(data.tasks).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+  const focus = data.tasks.filter((t) => t.focus_on === today && !t.deleted_at && t.category !== "done" && t.category !== "dropped")
+    .sort((a, b) => ((a.focus_rank ?? "") < (b.focus_rank ?? "") ? -1 : 1));
+  const focusSize = data.profile?.focus_size ?? 5;
+  if (!tasks.length) return null;
+
+  const todayOps = (ids: string[]): Op[] => {
+    let room = Math.max(0, focusSize - focus.length);
+    let last = focus.at(-1)?.focus_rank ?? null;
+    return ids.map((id) => {
+      const fields: Record<string, unknown> = { tm_inbox: false, planned_for: today };
+      if (room > 0) { last = rankBetween(last, null); fields.focus_on = today; fields.focus_rank = last; room--; }
+      return { op: "update", entity: "task", id, fields } as Op;
+    });
+  };
+  const later = (ids: string[]): Op[] => ids.map((id) => ({ op: "update", entity: "task", id, fields: { tm_inbox: false, later_at: new Date().toISOString() } }) as Op);
+  const keep = (ids: string[]): Op[] => ids.map((id) => ({ op: "update", entity: "task", id, fields: { tm_inbox: false } }) as Op);
+  const drop = (ids: string[]): Op[] => ids.map((id) => ({ op: "delete", entity: "task", id }) as Op);
+  const all = tasks.map((t) => t.id);
+
+  return (
+    <section aria-label="New tasks from TaskMind" className="mb-6">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-xs font-semibold uppercase muted">New tasks · {tasks.length}</h3>
+        <span className="flex gap-1.5">
+          <Button size="sm" onClick={() => apply(keep(all), { label: `Kept ${all.length} as they are` })}>Keep all</Button>
+          <Button size="sm" onClick={() => apply(later(all), { label: `${all.length} kept for later` })}>All for later</Button>
+        </span>
+      </div>
+      <p className="mb-2 text-sm muted">Your phone added these because it was sure. Say when to do each. Until then they stay out of Today and Tasks.</p>
+      <ul className="panel divide-y line">
+        {tasks.map((t) => (
+          <li key={t.id}>
+            <TaskLine t={t} extra={
+              <span className="flex gap-1">
+                <Button size="sm" tone="primary" onClick={() => apply(todayOps([t.id]), { label: `Today: ${t.title}` })}>Today</Button>
+                <Button size="sm" onClick={() => apply(later([t.id]), { label: `Later: ${t.title}` })}>Later</Button>
+                <Button size="sm" onClick={() => apply(keep([t.id]), { label: `Kept: ${t.title}` })} title="Keep it on your list with no day">Keep</Button>
+                <Button size="sm" tone="ghost" onClick={() => apply(drop([t.id]), { label: "Moved to Trash" })}>Drop</Button>
+              </span>
+            } />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

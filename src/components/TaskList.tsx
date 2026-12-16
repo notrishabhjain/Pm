@@ -1,18 +1,20 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
+import { countLists, type TaskListId } from "@/lib/taskLists";
 import { useStore } from "@/lib/data/store";
-import { isOpenTask, isTaskOverdue, kindOf, personName, spaceName, statusFor, tzOf } from "@/lib/data/select";
+import { categoryFields, isOpenTask, isTaskOverdue, kindOf, personName, spaceName, statusFor, tzOf } from "@/lib/data/select";
 import { addDays, dueToIso, todayIn, toZoned } from "@/lib/dates";
 import { compareRank } from "@/lib/rank";
-import { CATEGORIES, CATEGORY_LABEL, KIND_PLURAL, KINDS, PRIORITIES, type Category, type Domain, type Op, type Priority, type Task, type TaskFilters, type WorkKind } from "@/lib/types";
+import { CATEGORY_LABEL, KIND_PLURAL, KINDS, PRIORITIES, type Domain, type Op, type Priority, type Task, type TaskFilters, type WorkKind } from "@/lib/types";
 import { fieldLabel, groupKey } from "@/lib/customFields";
 import type { CustomField } from "@/lib/types";
 import { filterTasks } from "@/lib/taskFilter";
 import { DraggableTaskRow } from "./task/TaskRow";
 import { useAiReady, useEnrichNow } from "@/lib/data/enrich";
 import { isThin } from "@/lib/enrichRules";
-import { Button, Check, Chip, Empty, Input, KIND_ICON, Menu, Select } from "./ui";
+import { Button, Check, Chip, Empty, Input, KIND_ICON, Menu, Select, Tabs } from "./ui";
 
 type Group = NonNullable<TaskFilters["group_by"]>;
 
@@ -37,6 +39,8 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
     for (const t of filterTasks(tasks, { ...filters, kinds: undefined }, tz, fields, data.spaces)) c[kindOf(t)]++;
     return c;
   }, [tasks, filters, tz, fields, data.spaces]);
+  // the tabs count what each list would show under the other filters
+  const listCounts = useMemo(() => countLists(filterTasks(tasks, { ...filters, list: undefined, categories: [] }, tz, fields, data.spaces), tz), [tasks, filters, tz, fields, data.spaces]);
   const list = useMemo(() => filterTasks(tasks, filters, tz, fields, data.spaces).sort((a, b) => {
     const da = a.due_at ?? "9999", db = b.due_at ?? "9999";
     return da === db ? compareRank(a, b) : da < db ? -1 : 1;
@@ -90,6 +94,18 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
   return (
     <div>
       <div className="mb-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Tabs label="List" value={filters.list ?? (filters.categories?.length ? "active" : "all")} onChange={(v) => set({ list: v === "all" ? undefined : (v as TaskListId), categories: [] })} tabs={[
+            { id: "active", label: `Active (${listCounts.active})` },
+            { id: "waiting", label: `Waiting (${listCounts.waiting})` },
+            { id: "later", label: `Later (${listCounts.later})` },
+            { id: "done", label: `Done (${listCounts.done})` },
+            { id: "all", label: "Everything" },
+          ]} />
+          {listCounts.confirm > 0 ? (
+            <Link href="/inbox" className="mb-4 text-sm text-brand-600 hover:underline">{listCounts.confirm} new from TaskMind to confirm →</Link>
+          ) : null}
+        </div>
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Type">
           <Chip active={!filters.kinds?.length} onClick={() => set({ kinds: [] })}>All</Chip>
           {KINDS.map((k) => (
@@ -108,11 +124,6 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Input className="w-56" placeholder="Search tasks" value={filters.text ?? ""} onChange={(e) => set({ text: e.target.value })} aria-label="Filter text" />
-          <Select aria-label="Status" value={filters.categories?.join(",") ?? ""} onChange={(e) => set({ categories: e.target.value ? (e.target.value.split(",") as Category[]) : [] })}>
-            <option value="todo,doing,waiting">Open</option>
-            <option value="">Any status</option>
-            {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
-          </Select>
           <Select aria-label="Group by" value={group} onChange={(e) => set({ group_by: e.target.value as Group })}>
             <option value="none">No grouping</option>
             <option value="due">Group by due</option>
@@ -168,6 +179,10 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
       {chosen.length ? (
         <div className="sticky top-12 z-10 mb-2 flex flex-wrap items-center gap-2 rounded-lg bg-brand-50 px-3 py-2 text-sm dark:bg-white/10">
           <span className="font-medium">{chosen.length} selected</span>
+          <Button size="sm" onClick={() => bulk((t) => ({ op: "update", entity: "task", id: t.id, fields: { later_at: new Date().toISOString(), ...(t.category === "waiting" ? categoryFields(data, t, "todo") : {}) } }), "Kept for later")}>Later</Button>
+          {filters.list === "later" || filters.list === "waiting" ? (
+            <Button size="sm" onClick={() => bulk((t) => ({ op: "update", entity: "task", id: t.id, fields: { later_at: null, ...(t.category === "waiting" ? categoryFields(data, t, "todo") : {}) } }), "Back to active")}>Back to active</Button>
+          ) : null}
           <Button size="sm" onClick={() => bulk((t) => ({ op: "update", entity: "task", id: t.id, fields: statusFor(data, t.space_id, "done") ? { status_id: statusFor(data, t.space_id, "done") } : { category: "done" } }), "Done")}>Done</Button>
           <Menu label="Due ▾" buttonClass="border line" items={[
             { label: "Today", onClick: () => bulk((t) => ({ op: "update", entity: "task", id: t.id, fields: dueToIso(today, null, tz) }), "Due today") },
@@ -212,5 +227,5 @@ function FieldChips({ t, fields }: { t: Task; fields: CustomField[] }) {
   return <span className="hidden gap-1 md:flex">{shown.slice(0, 3).map(({ f, v }) => <span key={f.id} title={f.name} className="max-w-28 truncate rounded bg-black/5 px-1.5 text-xs dark:bg-white/10">{v}</span>)}</span>;
 }
 
-export const OPEN_FILTER: TaskFilters = { categories: ["todo", "doing", "waiting"] };
+export const OPEN_FILTER: TaskFilters = { list: "active" };
 export { isOpenTask };

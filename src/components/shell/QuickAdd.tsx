@@ -1,5 +1,6 @@
 "use client";
 
+import { tidyTitle } from "@/lib/tidyTitle";
 import { useMemo, useState } from "react";
 import { useStore } from "@/lib/data/store";
 import { matchPerson, matchSpace, parseQuickAdd, quickAddFields } from "@/lib/quickadd";
@@ -18,6 +19,7 @@ export function QuickAdd() {
   const [another, setAnother] = useState(false);
   const tz = tzOf(data);
   const preset = quickAdd.preset ?? {};
+  const ownNames = [data.profile?.display_name ?? ""].filter(Boolean);
 
   const parsed = useMemo(() => parseQuickAdd(text, { tz, weekStart: data.profile?.week_start ?? 1 }), [text, tz, data.profile?.week_start]);
   const spaceId = matchSpace(parsed.spaceToken, data.spaces) ?? (preset.space_id as string | undefined) ?? null;
@@ -36,6 +38,12 @@ export function QuickAdd() {
       } else await apply([{ op: "create", entity: "commitment", fields: f }], { label: "Commitment added" });
     } else {
       const fields = { ...quickAddFields(parsed, spaceId, personId, tz), ...Object.fromEntries(Object.entries(preset).filter(([k]) => k !== "space_id")) };
+      // a chatty or very long line becomes a tidy heading; what was typed is kept as the description
+      const tidy = tidyTitle(String(fields.title ?? ""), 80, ownNames);
+      if (tidy.changed && String(fields.title ?? "").length > 0) {
+        if (!fields.notes) fields.notes = String(fields.title).trim();
+        fields.title = tidy.title;
+      }
       if (spaceId && !fields.status_id) fields.status_id = statusFor(data, spaceId, (preset.category as never) ?? "todo");
       const last = data.tasks.filter((t) => t.space_id === spaceId && !t.deleted_at).sort(compareRank).at(-1);
       fields.rank = rankBetween(last?.rank, null);

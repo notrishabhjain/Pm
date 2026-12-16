@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { formatDue } from "@/lib/dates";
 import { useData } from "@/lib/data/store";
 import { domainOf, isTaskOverdue, itemTitle, kindOf, openItemTest, personName, tzOf } from "@/lib/data/select";
+import { listOf } from "@/lib/taskLists";
 import { detailLine, statusNote } from "@/lib/taskDisplay";
 import { blockersOf } from "@/lib/deps";
 import { useTaskActions } from "@/lib/data/actions";
@@ -40,7 +41,8 @@ export function TaskLine({ t, showSpace = true, extra, handle, compact }: { t: T
   }
   const area = t.space_id ? data.spaces.find((x) => x.id === t.space_id) : null;
   const detail = detailLine(t, t.waiting_person_id ? personName(data, t.waiting_person_id) : null);
-  const status = statusNote(t, data.statuses.find((x) => x.id === t.status_id)?.name);
+  const list = listOf(t, tz);
+  const status = list === "later" ? "Later" : list === "confirm" ? "New · to confirm" : statusNote(t, data.statuses.find((x) => x.id === t.status_id)?.name);
   return (
     <div className="group flex items-start gap-2.5 rounded-lg px-2 py-2 hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
       {handle}
