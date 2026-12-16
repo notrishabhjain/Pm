@@ -11,20 +11,27 @@ hosted on Vercel. Each step is done once. Allow about 30 minutes.
 
 - The TaskMind Supabase project, with TaskMind's schema (`schema.sql` to
   `schema_v7.sql`) already applied.
-- The Supabase CLI (`npm i -g supabase`), logged in with `supabase login`.
+- A GitHub account with access to this repository. GitHub deploys the
+  database changes and functions for you, so you don't need the Supabase CLI.
 - A Vercel account linked to GitHub.
 - Optional, for AI: an API key from Anthropic or from any OpenAI-compatible
   provider. You add it in the app itself, not here.
 
 ## 1. Database
 
-Run the migrations in `supabase/migrations/` **in file-name order**. Use the
-SQL editor in the Supabase dashboard, or run:
+The **Deploy to Supabase** GitHub Action (`.github/workflows/deploy-supabase.yml`)
+applies the migrations in `supabase/migrations/` in file-name order. Set it up
+once:
 
-```bash
-supabase link --project-ref <your-project-ref>
-supabase db push
-```
+1. In Supabase, copy the **Project ID** (Project Settings → General) and make
+   an **access token** (your avatar → Account preferences → Access Tokens).
+2. On github.com, add them under **Settings → Secrets and variables → Actions**
+   as `SUPABASE_ACCESS_TOKEN` and `SUPABASE_PROJECT_ID`.
+3. Open **Actions → Deploy to Supabase → Run workflow**.
+
+After that, it runs by itself whenever a change under `supabase/` lands on
+`main`. It skips migrations it has already applied. Without GitHub Actions,
+paste each migration file into the dashboard's SQL Editor, in file-name order.
 
 Every file is safe to run again. Every table starts with `pm_`, and nothing in
 TaskMind's own tables changes shape. The sync file adds triggers on
@@ -69,15 +76,9 @@ Turn on two-step sign-in later from **Settings → Account** in the app.
 
 ## 3. Edge Functions
 
-```bash
-supabase functions deploy ai
-supabase functions deploy reminders
-supabase functions deploy calendar
-supabase functions deploy ai-background
-supabase functions deploy link-preview
-supabase functions deploy api --no-verify-jwt
-supabase functions deploy inbound --no-verify-jwt
-```
+The same **Deploy to Supabase** run deploys all seven functions: `ai`,
+`reminders`, `calendar`, `ai-background` and `link-preview`, then `api` and
+`inbound` with JWT checking off (see below).
 
 - **`ai`** is the only code that talks to an AI provider when you ask. It
   reads your key from Vault and needs no secrets of its own.
@@ -102,28 +103,26 @@ supabase functions deploy inbound --no-verify-jwt
   shortcut into Inbox items.
 
 `api` and `inbound` check their own credentials (a token, a private address,
-a Slack signature), so they are deployed with `--no-verify-jwt`. Neither needs
+a Slack signature), so they are deployed with JWT checking off (`--no-verify-jwt`). Neither needs
 a secret of its own. DEPLOY.md, section G, covers setting up email
 forwarding, Slack, link previews, tokens and webhooks.
 
 ### Web push
 
-Generate the VAPID keys and set them as secrets:
+Run **Deploy to Supabase** once with **Also make new web-push keys** ticked.
+It saves the VAPID key pair as function secrets and shows the **public** key
+in the run's summary. Put that public key in Vercel as
+`NEXT_PUBLIC_VAPID_PUBLIC_KEY` (step 4). Tick the box again only to replace the
+keys; every device then has to turn push on again.
 
-```bash
-npx web-push generate-vapid-keys
-supabase secrets set VAPID_PUBLIC_KEY=<public> VAPID_PRIVATE_KEY=<private> VAPID_SUBJECT=mailto:<you>
-```
-
-Put the same **public** key in Vercel as `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (step 4).
+Optionally add `VAPID_SUBJECT` (`mailto:` and your email) under **Edge
+Functions → Secrets** in the dashboard.
 
 ### Email
 
-Email goes through Resend. To use it:
-
-```bash
-supabase secrets set RESEND_API_KEY=<key> REMINDER_FROM="PM Workspace <reminders@your-domain>"
-```
+Email goes through Resend. To use it, open **Edge Functions → Secrets** in the
+Supabase dashboard and add `RESEND_API_KEY` (your Resend key) and
+`REMINDER_FROM` (for example `PM Workspace <reminders@your-domain>`).
 
 ### Schedule the sender
 
@@ -191,7 +190,7 @@ from the installed app.
    back. Saving it asks for your password again if you signed in more than ten
    minutes ago. Use **Test** to check it. You can also set a backup key, a
    daily cap, redaction, and which actions are on.
-2. **Settings → Sync:**
+2. **Settings → TaskMind sync:**
    - map each TaskMind area or tag to a project, or ignore it;
    - choose **Bring in all TaskMind tasks** to backfill.
 3. **Settings → Calendar:** paste the secret ICS address of your work
@@ -217,7 +216,7 @@ TaskMind 1.44, with `schema_v7.sql`, adds two things:
 - **Exact linking.** The phone copies the `web_new_tasks` row id onto the task
   it makes, as `web_origin_id`, so each PM task is linked to the right phone
   task. With older builds, a new task is matched by title, and the oldest
-  pending row wins. **Settings → Sync** shows any task still waiting to be
+  pending row wins. **Settings → TaskMind sync** shows any task still waiting to be
   linked.
 - **Matters follow PM.** Filing a task into a space that is mapped to a
   TaskMind matter moves it to that matter on the phone. Moving it to an
