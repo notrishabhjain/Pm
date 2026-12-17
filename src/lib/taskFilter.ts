@@ -1,14 +1,16 @@
 import { domainOf, kindOf } from "@/lib/data/select";
 import { toZoned } from "@/lib/dates";
+import { listOf } from "@/lib/taskLists";
 import { matchesField } from "@/lib/customFields";
 import type { CustomField, Space, Task, TaskFilters } from "@/lib/types";
 
-export function filterTasks(tasks: Task[], f: TaskFilters, tz: string, fields: CustomField[] = [], spaces: Pick<Space, "id" | "kind" | "domain">[] = []): Task[] {
+export function filterTasks(tasks: Task[], f: TaskFilters, tz: string, fields: CustomField[] = [], spaces: Pick<Space, "id" | "kind" | "domain">[] = [], now = new Date()): Task[] {
   const text = f.text?.trim().toLowerCase();
   const customs = fields.filter((cf) => f.custom?.[cf.id]?.trim());
   const domainBySpace = new Map(spaces.map((s) => [s.id, domainOf(s)]));
   return tasks.filter((t) => {
     if (t.deleted_at) return false;
+    if (f.list && listOf(t, tz, now) !== f.list) return false;
     if (f.kinds?.length && !f.kinds.includes(kindOf(t))) return false;
     // a task with no space belongs to neither side, so it shows under both
     if (f.domain && t.space_id && domainBySpace.get(t.space_id) !== f.domain) return false;

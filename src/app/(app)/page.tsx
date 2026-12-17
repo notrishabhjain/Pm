@@ -13,7 +13,8 @@ import type { Commitment, Op, Task } from "@/lib/types";
 import { useUi } from "@/components/shell/ui-state";
 import { DraggableTaskRow, SortableTaskRow } from "@/components/task/TaskRow";
 import { DayAgenda } from "@/components/DayAgenda";
-import { useMaybes } from "@/lib/data/maybes";
+import { useMaybes, useReviewCount } from "@/lib/data/maybes";
+import { listOf } from "@/lib/taskLists";
 import { Button, Card, Collapsible, cx, Empty, PageHeader, PriorityBadge, Spinner } from "@/components/ui";
 
 const byFocus = (a: Task, b: Task) => ((a.focus_rank ?? "") < (b.focus_rank ?? "") ? -1 : (a.focus_rank ?? "") > (b.focus_rank ?? "") ? 1 : 0);
@@ -23,12 +24,14 @@ export default function TodayPage() {
   const { data, apply, loading, toast } = useStore();
   const { openAi } = useUi();
   const maybes = useMaybes();
+  const toReview = useReviewCount();
   const tz = tzOf(data);
   const today = todayIn(tz);
   const now = new Date();
   const focusSize = data.profile?.focus_size ?? 5;
 
-  const open = useMemo(() => data.tasks.filter((t) => isOpenTask(t) && t.item_type !== "epic"), [data.tasks]);
+  // Only your own live lists: not what still needs a yes, and not what you set aside for later
+  const open = useMemo(() => data.tasks.filter((t) => isOpenTask(t) && t.item_type !== "epic" && ["active", "waiting"].includes(listOf(t, tz))), [data.tasks, tz]);
   const focus = open.filter((t) => t.focus_on === today).sort(byFocus);
   const focusIds = new Set(focus.map((t) => t.id));
   const dueToday = open.filter((t) => !focusIds.has(t.id) && t.due_at && toZoned(t.due_at, tz).date === today && !isTaskOverdue(t, tz, now));
@@ -38,10 +41,11 @@ export default function TodayPage() {
   const oweSoon = data.commitments.filter((c) => c.direction === "owe" && ["open", "at_risk", "renegotiated"].includes(c.status) && c.due_at && toZoned(c.due_at, tz).date <= addDays(today, 2));
   const unfinishedFocus = data.tasks.filter((t) => isOpenTask(t) && t.focus_on && t.focus_on < today);
 
-  const suggestions = useMemo(() => suggest(open, data.commitments, {
+  const activeOnly = useMemo(() => open.filter((t) => t.category !== "waiting"), [open]);
+  const suggestions = useMemo(() => suggest(activeOnly, data.commitments, {
     tz, spaces: data.spaces, links: data.links, people: data.people, commitments: data.commitments,
     openIds: new Set(open.map((t) => t.id)), weights: data.profile?.score_weights ?? undefined,
-  }, focusIds), [open, data.commitments, data.spaces, data.links, data.people, data.profile?.score_weights, tz, focus.length]);
+  }, focusIds), [activeOnly, open, data.commitments, data.spaces, data.links, data.people, data.profile?.score_weights, tz, focus.length]);
   // FR-RSK-4: assumptions whose validate-by date has come
   const toValidate = data.raid.filter((r) => r.kind === "assumption" && r.status === "open" && r.validate_by && r.validate_by <= today);
 
@@ -115,12 +119,12 @@ export default function TodayPage() {
         </div>
       ) : null}
 
-      {(maybes.data?.length ?? 0) + data.inbox.filter((i) => !i.triaged_at).length > 0 ? (
+      {toReview > 0 ? (
         <Link href="/inbox" className="mb-4 flex items-center gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm hover:bg-brand-100 dark:border-white/10 dark:bg-white/5">
           <span aria-hidden className="text-lg">📥</span>
           <span className="min-w-0 flex-1">
-            <strong>{(maybes.data?.length ?? 0) + data.inbox.filter((i) => !i.triaged_at).length} to review</strong>
-            <span className="muted"> · {maybes.data?.length ? `${maybes.data.length} from TaskMind` : "captured items"}. Decide when you have a minute; none of it is on today&apos;s list.</span>
+            <strong>{toReview} to review</strong>
+            <span className="muted"> · {(maybes.data?.length ?? 0) + data.tasks.filter((t) => t.tm_inbox && !t.deleted_at).length ? `${(maybes.data?.length ?? 0) + data.tasks.filter((t) => t.tm_inbox && !t.deleted_at).length} from TaskMind` : "captured items"}. Decide when you have a minute; none of it is on today&apos;s list.</span>
           </span>
           <span aria-hidden className="muted">→</span>
         </Link>

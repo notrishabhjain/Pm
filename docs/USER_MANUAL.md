@@ -191,11 +191,27 @@ Other ways to capture something for review:
 - **Import CSV / JSON** on the **To review** page.
 - Forwarded email, the Slack shortcut and the API (see Integrations).
 
+### Your lists
+
+Every task is in exactly one list, so a task never sits in two places:
+
+| List | What is in it |
+| --- | --- |
+| **To confirm** | New tasks TaskMind captured on your phone that you have not decided on yet. They wait in **To review** and are not in your day. |
+| **Active** | What you are doing: planned, due, or simply open. |
+| **Waiting** | Tasks that depend on someone else. |
+| **Later** | Kept on purpose, not for now. A Later task comes back to Active when you plan it, focus it, or its due date arrives. |
+| **Done** | Completed or dropped. |
+
+On **All tasks**, the tabs **Active / Waiting / Later / Done / Everything** (with counts) switch between them. A line at the top, "N new from TaskMind to confirm", opens the ones waiting for a decision. Open a task and use **List** under **Where it stands** to move it; a task waiting to be confirmed also shows a banner with **Today**, **Later** and **Keep**.
+
+Deciding a task in PM is final on the phone too: once you choose Today, Later or Keep (or change its priority, date, project or when it is planned), PM tells the phone, so it leaves the phone's review list as well. Choosing Later on the phone shows up here as Later. Editing only the title, description or AI details does not count as a decision.
+
 ### To review
 
 Open **To review** from the sidebar (or the bottom bar on a phone). It has three tabs:
 
-- **From TaskMind:** "maybe" items your phone was not sure about, with how sure it was and the words it came from. **Add to my tasks** makes a real task (and tells the phone); **Not a task** sends it to **Discarded**.
+- **From TaskMind:** two groups. **New tasks** are ones your phone made and you have not decided on: **Today** plans it (and focuses it if Focus has room), **Later** keeps it for later, **Keep** accepts it as it is, **Drop** deletes it; **Keep all** and **All for later** do the whole group. Below them, **Maybe tasks** are items your phone was not sure about, with how sure it was and the words it came from: **Add to my tasks** makes a real task (and tells the phone); **Not a task** sends it to **Discarded**. A maybe someone already decided (on the phone, say) shows "already decided" and disappears.
 - **Captured:** things you typed, forwarded, shared or dumped in. **Make a task** turns one into a task; **More** makes it a promise you owe or one owed to you, or splits it with AI; **Discard** sets it aside. **✨ Triage with AI** proposes a home for each; nothing moves until you apply.
 - **Needs a home:** tasks that have no project or area yet. **Move to** files them. This is tidying, so it is never counted on the badge.
 
@@ -211,6 +227,10 @@ Every task carries a type, worked out from its title and notes. You do not have 
 | **Task** | Everything else (shown without a badge) |
 
 The type shows as a coloured badge on every row (a plain task shows **☑ Task**). A ✨ on the badge means the AI set it from the task's details. To correct a type, open the task and use **Type** under **Where it stands**; **Automatic** hands control back. A type you set yourself is never changed again, by the rules or by the AI. The word rules work without a key and are the same for tasks that arrive from the phone; they also understand Hinglish ("bhej dunga", "se puchna") and more deliverables (RCA, one-pager, test plan, design doc, checklist).
+
+### Headings
+
+A heading should be short enough to scan. When you type or capture a long or chatty one ("Hi Rishabh, thanks for the update, can you please also send the revised quote to Priya by Friday"), PM keeps a clean heading ("Send the revised quote to Priya by Friday") and puts what was said in the description, so nothing is lost. The same rules run on the phone. On an existing task, open it and use **Tidier heading: … Use it** when PM suggests one.
 
 ### How a task row reads
 
@@ -582,6 +602,7 @@ Most problems come from a missing SQL file, function, scheduled job or setting; 
 | Calendar empty | `calendar` job missing, or wrong address | Create the job; use the secret ICS address, not the calendar's share page |
 | AI says no key or cap reached | Key missing, wrong or over the daily cap | **Settings → AI → Test**; raise the cap |
 | AI is slow or returns nothing | A reasoning model, or a free tier near its limit | Test shows the seconds; switch to a fast non-reasoning model; redeploy the `ai` and `ai-background` functions |
+| A task stays on the phone's review list after I decided it here | `20261220001100_pm_lists.sql` not run, or the phone is older than 1.45 | Run **Deploy to Supabase** again, update the phone, press **Sync now** |
 | New tasks stay bare | No key, **Fill in details** off, or the daily cap reached | Check **Settings → AI**; press **✨ Fill in details** on the task |
 | Forwarded email does not arrive | Sender not allowed, or provider not posting | Check **Recent messages**; add the sender; check the provider's webhook log |
 | Slack says it could not reach the app | Signing secret not saved, or `inbound` was deployed with JWT checking on | Save the secret; on GitHub, run **Actions → Deploy to Supabase** again |

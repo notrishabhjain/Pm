@@ -1,6 +1,7 @@
 "use client";
 
 import { queueEnrich } from "@/lib/data/enrich";
+import { tidyTitle } from "@/lib/tidyTitle";
 import { useEffect, useRef, useState } from "react";
 import { fmtStamp } from "@/lib/dates";
 import { LinkPreviews } from "@/components/LinkPreviews";
@@ -11,7 +12,7 @@ import { importFields, rowsFromText, type ImportRow } from "@/lib/import";
 import type { InboxItem, Op } from "@/lib/types";
 import { useUi } from "@/components/shell/ui-state";
 import { DraggableTaskRow } from "@/components/task/TaskRow";
-import { AiSuggestions, TaskMindMaybes } from "@/components/InboxExtras";
+import { AiSuggestions, NewFromPhone, TaskMindMaybes } from "@/components/InboxExtras";
 import { useMaybes } from "@/lib/data/maybes";
 import { Button, Card, Empty, Menu, Modal, PageHeader, Select, Tabs, Textarea } from "@/components/ui";
 
@@ -30,7 +31,8 @@ export default function InboxPage() {
   const [importing, setImporting] = useState<{ name: string; rows: ImportRow[] } | null>(null);
 
   const items = data.inbox.filter((i) => !i.triaged_at).sort((a, b) => (a.captured_at < b.captured_at ? 1 : -1));
-  const unfiled = data.tasks.filter((t) => !t.space_id && isOpenTask(t));
+  // a new task from the phone is decided first, in its own group; it is not also "needs a home"
+  const unfiled = data.tasks.filter((t) => !t.space_id && isOpenTask(t) && !t.tm_inbox);
   const spaces = data.spaces.filter((s) => !s.archived_at);
 
   // FR-CAP-5: text and links shared from another app arrive as /inbox?title=&text=&url=
@@ -57,8 +59,10 @@ export default function InboxPage() {
 
   const toTask = (i: InboxItem, spaceId: string | null) => {
     const id = crypto.randomUUID();
+    // the heading is the ask; the whole captured text stays as the description
+    const heading = tidyTitle(i.text, 80, [data.profile?.display_name ?? ""].filter(Boolean));
     return apply([
-      { op: "create", entity: "task", id, fields: { title: i.text.slice(0, 500), space_id: spaceId, status_id: spaceId ? statusFor(data, spaceId, "todo") : null, source_type: "pm", source_label: "inbox" } },
+      { op: "create", entity: "task", id, fields: { ...(heading.changed ? { notes: i.text.slice(0, 2000) } : {}), title: heading.title.slice(0, 500), space_id: spaceId, status_id: spaceId ? statusFor(data, spaceId, "todo") : null, source_type: "pm", source_label: "inbox" } },
       triage(i, `task:${id}`),
     ], { label: "Made a task" }).then((r) => { queueEnrich([id]); return r; });
   };
@@ -67,7 +71,8 @@ export default function InboxPage() {
     return apply([{ op: "create", entity: "commitment", id, fields: { what: i.text.slice(0, 500), direction, source_type: "manual" } }, triage(i, `commitment:${id}`)], { label: "Made a commitment" });
   };
 
-  const tmCount = maybes.data?.length ?? 0;
+  const newCount = data.tasks.filter((t) => t.tm_inbox && !t.deleted_at && t.category !== "done" && t.category !== "dropped").length;
+  const tmCount = (maybes.data?.length ?? 0) + newCount;
   const active = tab ?? (tmCount > 0 || items.length === 0 ? "tm" : "captured");
 
   return (
@@ -94,6 +99,8 @@ export default function InboxPage() {
 
       {active === "tm" ? (
         <div>
+          <NewFromPhone />
+          <h3 className="mb-1 text-xs font-semibold uppercase muted">Maybe tasks · {maybes.data?.length ?? 0}</h3>
           <p className="mb-3 text-sm muted">Your phone found these but was not sure they are real tasks. Add the ones that are; the rest go to Discarded, where you can bring them back.</p>
           <TaskMindMaybes />
         </div>

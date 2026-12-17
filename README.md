@@ -25,6 +25,14 @@ project and sign-in with **TaskMind** and keeps tasks in two-way sync with it.
     counted on the badge.
 - **Discarded:** dropped tasks, turned-down TaskMind maybes, dismissed notes and
   deleted items, each with a way back.
+- **One list at a time:** every task is in exactly one of **To confirm**
+  (the phone captured it and you have not decided), **Active**, **Waiting**,
+  **Later** or **Done**. Deciding in PM clears the "undecided" mark on the
+  phone too, and a phone-side Later arrives as Later. One rule
+  (`src/lib/taskLists.ts`) drives Today, the task tabs, the drawer and the
+  review count.
+- **Tidy headings:** a chatty or long title becomes a short heading with the
+  original text kept as the description (the same rules as the phone).
 - **Task types:** every task is marked task, commitment, deliverable or
   follow-up from its title and notes (rule-based, no AI key needed, also for
   tasks arriving from the phone). It can be overridden per task.

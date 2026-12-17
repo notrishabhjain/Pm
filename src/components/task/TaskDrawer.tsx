@@ -4,13 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useStore } from "@/lib/data/store";
 import { useTaskActions } from "@/lib/data/actions";
-import { children as kidsOf, domainOf, kindOf, statusesOf, tzOf, linkedTo, openItemTest } from "@/lib/data/select";
+import { categoryFields, children as kidsOf, domainOf, kindOf, statusesOf, tzOf, linkedTo, openItemTest } from "@/lib/data/select";
 import { useAiReady, useEnrichNow } from "@/lib/data/enrich";
+import { LIST_LABEL, listOf, type TaskListId } from "@/lib/taskLists";
+import { needsTidy, tidyTitle } from "@/lib/tidyTitle";
 import { wouldCycle } from "@/lib/deps";
 import { parseFieldInput } from "@/lib/customFields";
 import { Attachments } from "../Attachments";
 import { LinkPreviews } from "../LinkPreviews";
-import { dueToIso, formatDate, toZoned, fromZoned, fmtStamp } from "@/lib/dates";
+import { dueToIso, formatDate, toZoned, fromZoned, fmtStamp, todayIn } from "@/lib/dates";
 import { RULE_PRESETS, describeRule, isValidRule } from "@/lib/recurrence";
 import { rankBetween } from "@/lib/rank";
 import { ITEM_TYPES, ITEM_TYPE_LABEL } from "@/lib/methodology";
@@ -84,6 +86,16 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
     } }], { label: "Sub-task added" });
   };
 
+  const ownNames = [data.profile?.display_name ?? ""].filter(Boolean);
+  const listNow = listOf(t, tz);
+  const setList = (l: TaskListId) => {
+    const reopen = t.category === "waiting" || t.category === "done" || t.category === "dropped";
+    const base = { tm_inbox: false };
+    if (l === "active") save({ ...base, later_at: null, ...(reopen ? categoryFields(data, t, "todo") : {}) }, "Back to active");
+    else if (l === "waiting") save({ ...base, later_at: null, ...categoryFields(data, t, "waiting") }, "Waiting");
+    else if (l === "later") save({ ...base, later_at: new Date().toISOString(), ...(reopen ? categoryFields(data, t, "todo") : {}) }, "Kept for later");
+  };
+  const today = todayIn(tz);
   const kindLabel = (k: WorkKind) => KIND_LABEL[k] + (t.kind_source === "ai" && k === kindOf(t) ? " (set by AI)" : "");
   const area = t.space_id ? data.spaces.find((x) => x.id === t.space_id) : null;
   const enrichNow = useEnrichNow();
@@ -101,6 +113,21 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
   return (
     <div className="space-y-4">
       <InlineText value={t.title} ariaLabel="Title" className="text-lg font-semibold" onSave={(v) => v && save({ title: v })} />
+      {needsTidy(t.title, ownNames) ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs muted">
+          <span>Tidier heading:</span>
+          <strong className="min-w-0 font-medium text-[var(--ink)]">{tidyTitle(t.title, 80, ownNames).title}</strong>
+          <Button size="sm" onClick={() => save({ title: tidyTitle(t.title, 80, ownNames).title, ...(!(t.notes ?? "").trim() ? { notes: t.title } : {}) }, "Heading tidied")}>Use it</Button>
+        </div>
+      ) : null}
+      {t.tm_inbox ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-white/5">
+          <span className="min-w-0 flex-1">New from TaskMind, waiting for your decision.</span>
+          <Button size="sm" tone="primary" onClick={() => save({ tm_inbox: false, planned_for: today, focus_on: today }, "On today's list")}>Today</Button>
+          <Button size="sm" onClick={() => setList("later")}>Later</Button>
+          <Button size="sm" onClick={() => save({ tm_inbox: false }, "Kept")}>Keep</Button>
+        </div>
+      ) : null}
       {t.evidence ? (
         <p className="border-l-2 border-brand-500 pl-2 text-xs italic muted">
           “{t.evidence}”{t.source_label ? <span className="not-italic"> · {t.source_label}</span> : null}
@@ -122,6 +149,18 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
       <section aria-label="Classification" className="rounded-lg border line p-3">
         <h3 className="mb-2 text-xs font-semibold uppercase muted">Where it stands</h3>
         <div className="grid grid-cols-2 gap-3">
+          <div className="col-span-2" role="group" aria-label="List">
+            <div className="mb-1 text-xs font-medium muted">List</div>
+            <div className="inline-flex overflow-hidden rounded-lg border line text-sm">
+              {(["active", "waiting", "later"] as TaskListId[]).map((l) => (
+                <button key={l} type="button" aria-pressed={listNow === l} onClick={() => listNow !== l && setList(l)}
+                  className={`px-3 py-1.5 ${listNow === l ? "bg-brand-600 font-medium text-white" : "hover:bg-black/5 dark:hover:bg-white/5"}`}>{LIST_LABEL[l]}</button>
+              ))}
+            </div>
+            <p className="mt-1 text-[11px] muted">
+              {listNow === "confirm" ? "Decide it with the buttons above." : listNow === "done" ? "Finished. Pick a list to reopen it." : listNow === "later" ? "Out of Today until you plan it or it falls due." : listNow === "waiting" ? "With somebody else. It comes back to you when you move it." : "Yours to do."}
+            </p>
+          </div>
           <Field label="Type" hint={t.kind_source === "user" ? "Set by you." : t.kind_source === "ai" ? "Set by AI from the details." : "Worked out from the words. Change it if it is wrong."}>
             <Select className="w-full" value={t.kind_source === "auto" ? "auto" : kindOf(t)} onChange={(e) => {
               const v = e.target.value;

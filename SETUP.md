@@ -54,6 +54,12 @@ deliverable wording, in English and Hinglish), lets the AI record a type it set
 (`kind_source = 'ai'`) and stamps `ai_enriched_at` on tasks it has filled in.
 It re-labels only tasks whose type was never set by you or the AI.
 
+`20261220001100_pm_lists.sql` gives every task one clear list. It mirrors the phone's
+"captured, not decided yet" mark into PM (`tm_inbox`), adds Later (`later_at`), and makes
+a decision made in PM clear the mark on the phone as well, so a task you have dealt with
+no longer waits on the phone's review list. It also marks tasks the phone is still
+holding for review as **To confirm**.
+
 The migrations turn on `pgcrypto`, `pg_trgm` and `pg_cron`. They also use
 Supabase Vault, which every Supabase project has.
 
