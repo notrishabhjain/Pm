@@ -16,7 +16,12 @@ import { describeRule } from "@/lib/recurrence";
 import { useUi } from "../shell/ui-state";
 import { Badge, cx, KindBadge, PriorityBadge } from "../ui";
 
-export function TaskLine({ t, showSpace = true, extra, handle, compact }: { t: Task; showSpace?: boolean; extra?: ReactNode; handle?: ReactNode; compact?: boolean }) {
+/**
+ * One task as a row. The title is never cut: a long heading wraps onto a second
+ * line rather than ending in "…". [full] also shows the whole description,
+ * for lists where each item is read and decided on (new from the phone).
+ */
+export function TaskLine({ t, showSpace = true, extra, handle, compact, full }: { t: Task; showSpace?: boolean; extra?: ReactNode; handle?: ReactNode; compact?: boolean; full?: boolean }) {
   const data = useData();
   const { openTask } = useUi();
   const { complete } = useTaskActions();
@@ -32,7 +37,7 @@ export function TaskLine({ t, showSpace = true, extra, handle, compact }: { t: T
       <div className="group flex items-start gap-1 rounded-md px-1 py-1 hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
         {handle}
         <button type="button" className="min-w-0 flex-1 text-left text-xs leading-snug" onClick={() => openTask(t.id)}>
-          <span className={cx("line-clamp-2", done && "line-through muted", overdue && "text-red-600")}>{t.title}</span>
+          <span className={cx("block break-words", done && "line-through muted", overdue && "text-red-600")}>{t.title}</span>
           <span className="muted">{t.priority}{t.estimate_min ? ` · ${t.estimate_min}m` : ""}{blockers.length ? " · ⛔" : ""}</span>
         </button>
         {extra}
@@ -49,7 +54,7 @@ export function TaskLine({ t, showSpace = true, extra, handle, compact }: { t: T
       <input type="checkbox" aria-label={done ? `Reopen ${t.title}` : `Complete ${t.title}`} className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600"
         checked={t.category === "done"} onChange={() => complete(t)} />
       <button type="button" className="min-w-0 flex-1 text-left" onClick={() => openTask(t.id)}>
-        <span className={cx("block truncate text-sm", done && "line-through muted")}>
+        <span className={cx("block whitespace-normal break-words text-sm", done && "line-through muted")}>
           {t.item_type !== "task" && t.item_type !== "subtask" ? <span className="mr-1 text-[10px] uppercase muted">{t.item_type}</span> : null}
           {t.title}
         </span>
@@ -61,8 +66,14 @@ export function TaskLine({ t, showSpace = true, extra, handle, compact }: { t: T
             </span>
           ) : null}
           {status ? <span className="font-medium text-[var(--ink)]/70">{status}</span> : null}
-          {detail ? <span className="min-w-0 max-w-full truncate sm:max-w-[46ch]">{detail}</span> : null}
+          {detail && !full ? <span className="min-w-0 max-w-full truncate sm:max-w-[46ch]" title={detail}>{detail}</span> : null}
         </span>
+        {full && (t.notes || t.evidence) ? (
+          <span className="mt-1 block space-y-1 text-xs">
+            {t.notes ? <span className="block whitespace-pre-wrap break-words text-[var(--ink)]/80">{t.notes}</span> : null}
+            {t.evidence ? <span className="block whitespace-pre-wrap break-words border-l-2 border-brand-500 pl-2 italic muted">“{t.evidence}”</span> : null}
+          </span>
+        ) : null}
       </button>
       <div className="flex shrink-0 items-center gap-1.5">
         {extra}

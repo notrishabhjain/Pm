@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { queueEnrich } from "@/lib/data/enrich";
 import { supabase } from "@/lib/supabase";
 import { errorText, useStore } from "@/lib/data/store";
 import { tzOf } from "@/lib/data/select";
@@ -15,54 +17,83 @@ import { Badge, Button, Card, Check, Empty } from "./ui";
 
 /**
  * FR-SYN-9: TaskMind's "maybes" (things it found but was not sure were tasks).
- * Add or turn down here; the phone applies the decision next time it syncs.
- * Turned-down ones move to the Discarded screen.
+ * "Add" makes the task here at once (pm_tm_approve); the phone adds its own
+ * copy when it next syncs and the two are linked, so it is never added twice.
+ * Turned-down ones move to the Discarded screen. [limit] shows the first few,
+ * for Today.
  */
-export function TaskMindMaybes() {
-  const { data, toast } = useStore();
+export function TaskMindMaybes({ limit }: { limit?: number } = {}) {
+  const { data, toast, reload } = useStore();
   const qc = useQueryClient();
   const tz = tzOf(data);
   const { data: items, isLoading } = useMaybes();
   const [busy, setBusy] = useState<string | null>(null);
   const decide = async (m: TmMaybe, decision: "APPROVED" | "REJECTED") => {
     setBusy(m.id);
-    const { data: done, error } = await supabase.rpc("pm_tm_decide", { p_id: m.id, p_decision: decision });
+    let done: unknown = null;
+    let error: { message?: string; code?: string } | null = null;
+    let added: string | null = null;
+    if (decision === "APPROVED") {
+      const r = await supabase.rpc("pm_tm_approve", { p_id: m.id });
+      if (r.error && (r.error.code === "PGRST202" || r.error.code === "42883")) {
+        // the database update with pm_tm_approve is not deployed yet: the old way, through the phone
+        const old = await supabase.rpc("pm_tm_decide", { p_id: m.id, p_decision: decision });
+        done = old.data; error = old.error;
+      } else {
+        error = r.error; added = (r.data as string | null) ?? null; done = added !== null;
+      }
+    } else {
+      const r = await supabase.rpc("pm_tm_decide", { p_id: m.id, p_decision: decision });
+      done = r.data; error = r.error;
+    }
     setBusy(null);
     if (error) { toast({ text: errorText(error), tone: "error" }); return; }
     // false: it was already decided (on the phone, or in another tab). Say so instead of pretending.
     toast({
-      text: done === false ? "That one was already decided. The list is refreshed." : decision === "APPROVED" ? "Added. The task appears under To review → From TaskMind once your phone syncs." : "Moved to Discarded.",
+      text: done === false ? "That one was already decided. The list is refreshed."
+        : decision === "REJECTED" ? "Moved to Discarded."
+        : added ? `Added to your tasks: ${m.title}`
+        : "Added. The task appears here once your phone syncs.",
       tone: "ok",
     });
     qc.setQueryData<TmMaybe[]>(["tm-maybes"], (xs) => (xs ?? []).filter((x) => x.id !== m.id));
     void qc.invalidateQueries({ queryKey: ["tm-discarded"] });
     void qc.invalidateQueries({ queryKey: ["tm-maybes"] });
+    if (added) { await reload(); queueEnrich([added]); }
   };
   if (isLoading) return <p className="text-sm muted">Loading…</p>;
   if (!items?.length) {
     return <Empty>Nothing waiting from TaskMind. When your phone finds something it is not sure is a task, it shows up here instead of on your list.</Empty>;
   }
+  const shown = limit ? items.slice(0, limit) : items;
   return (
-    <ul className="space-y-3">
-      {items.map((m) => (
-        <li key={m.id} className="panel flex flex-col gap-3 p-4 sm:flex-row sm:items-start">
-          <div className="min-w-0 flex-1">
-            <div className="font-medium">{m.title}</div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs muted">
-              <span>{m.source_label ?? m.source_type}</span>
-              {m.due_at ? <span>· due {formatDue(m.due_at, false, tz)}</span> : null}
-              {m.confidence != null ? <Badge>{Math.round(m.confidence * 100)}% sure</Badge> : null}
+    <>
+      <ul className="space-y-3">
+        {shown.map((m) => (
+          <li key={m.id} className="panel flex flex-col gap-3 p-4 sm:flex-row sm:items-start">
+            <div className="min-w-0 flex-1">
+              <div className="whitespace-normal break-words font-medium">{m.title}</div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs muted">
+                <span>{m.source_label ?? m.source_type}</span>
+                {m.occurred_at ? <span>· {fmtStamp(m.occurred_at)}</span> : null}
+                {m.due_at ? <span>· due {formatDue(m.due_at, false, tz)}</span> : null}
+                {m.confidence != null ? <Badge>{Math.round(m.confidence * 100)}% sure</Badge> : null}
+              </div>
+              {m.notes ? <p className="mt-2 whitespace-pre-wrap break-words text-sm">{m.notes}</p> : null}
+              {m.evidence ? <p className="mt-2 whitespace-pre-wrap break-words border-l-2 border-brand-500 pl-2 text-xs italic">“{m.evidence}”</p> : null}
+              {m.reasoning ? <p className="mt-1 whitespace-pre-wrap break-words text-xs muted">{m.reasoning}</p> : null}
             </div>
-            {m.evidence ? <p className="mt-2 border-l-2 border-brand-500 pl-2 text-xs italic">“{m.evidence.slice(0, 300)}”</p> : null}
-            {m.reasoning ? <p className="mt-1 text-xs muted">{m.reasoning.slice(0, 240)}</p> : null}
-          </div>
-          <div className="flex shrink-0 gap-2">
-            <Button tone="primary" disabled={busy === m.id} onClick={() => decide(m, "APPROVED")}>Add to my tasks</Button>
-            <Button disabled={busy === m.id} onClick={() => decide(m, "REJECTED")}>Not a task</Button>
-          </div>
-        </li>
-      ))}
-    </ul>
+            <div className="flex shrink-0 gap-2">
+              <Button tone="primary" disabled={busy === m.id} onClick={() => decide(m, "APPROVED")}>Add to my tasks</Button>
+              <Button disabled={busy === m.id} onClick={() => decide(m, "REJECTED")}>Not a task</Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {limit && items.length > limit ? (
+        <p className="mt-2 text-sm"><Link className="underline" href="/inbox">See all {items.length} maybes</Link></p>
+      ) : null}
+    </>
   );
 }
 
@@ -139,7 +170,7 @@ export function NewFromPhone() {
   const tasks = newFromPhone(data.tasks).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
   const focus = data.tasks.filter((t) => t.focus_on === today && !t.deleted_at && t.category !== "done" && t.category !== "dropped")
     .sort((a, b) => ((a.focus_rank ?? "") < (b.focus_rank ?? "") ? -1 : 1));
-  const focusSize = data.profile?.focus_size ?? 5;
+  const focusSize = data.profile?.focus_size ?? 10;
   if (!tasks.length) return null;
 
   const todayOps = (ids: string[]): Op[] => {
@@ -169,7 +200,7 @@ export function NewFromPhone() {
       <ul className="panel divide-y line">
         {tasks.map((t) => (
           <li key={t.id}>
-            <TaskLine t={t} extra={
+            <TaskLine t={t} full extra={
               <span className="flex gap-1">
                 <Button size="sm" tone="primary" onClick={() => apply(todayOps([t.id]), { label: `Today: ${t.title}` })}>Today</Button>
                 <Button size="sm" onClick={() => apply(later([t.id]), { label: `Later: ${t.title}` })}>Later</Button>

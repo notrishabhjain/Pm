@@ -60,6 +60,12 @@ a decision made in PM clear the mark on the phone as well, so a task you have de
 no longer waits on the phone's review list. It also marks tasks the phone is still
 holding for review as **To confirm**.
 
+`20261221001200_pm_approve.sql` lets **Add to my tasks** on a TaskMind maybe put the task
+on your list at once (`pm_tm_approve`), instead of waiting for the phone. It records the
+new task's id on the maybe (`review_items.web_origin_id`) so the phone's own copy links to
+it rather than adding a second task. It also lets Today hold up to 30 items (default 10;
+a profile still on the old default of 5 moves to 10).
+
 The migrations turn on `pgcrypto`, `pg_trgm` and `pg_cron`. They also use
 Supabase Vault, which every Supabase project has.
 

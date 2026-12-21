@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { describeFilled, isThin, onlyBlanks } from "../src/lib/enrichRules";
 import { detailLine, firstLine, statusNote } from "../src/lib/taskDisplay";
-import { errorSnippet, shapes } from "../supabase/functions/_shared/providerShapes";
+import { cutOff, errorSnippet, readReply, shapes, thinkingExtras } from "../supabase/functions/_shared/providerShapes";
 import { actionById, budgetFor, checkReply, quoteFound } from "../supabase/functions/_shared/ai";
 import { buildRequest, proposalsToOps } from "../src/lib/ai/context";
 import type { Data } from "../src/lib/data/store";
@@ -87,6 +87,20 @@ describe("AI provider calls", () => {
     expect(shapes("llama-3.3-70b", o)[0]).not.toHaveProperty("reasoning_effort");
     expect(shapes("x", { ...o, json: false })[0]).not.toHaveProperty("response_format");
   });
+  it("switches thinking off on Nemotron and Qwen3, with a plainer fallback", () => {
+    const s = shapes("nvidia/nemotron-3.5-super-vl-120b-a12b", o);
+    expect(s[0]).toMatchObject({ chat_template_kwargs: { enable_thinking: false }, response_format: { type: "json_object" } });
+    expect(s.some((x) => !("chat_template_kwargs" in x) && x.max_tokens === 1000)).toBe(true);
+    expect(thinkingExtras("qwen/qwen3-32b")).toEqual({ chat_template_kwargs: { enable_thinking: false } });
+    expect(thinkingExtras("meta/llama-3.3-70b-instruct")).toEqual({});
+  });
+  it("reads null, list and reasoning-only answers without inventing one", () => {
+    expect(readReply({ choices: [{ message: { content: null, reasoning_content: "Let me think..." }, finish_reason: "length" }] }))
+      .toEqual({ text: "", finishReason: "length", thought: true });
+    expect(readReply({ choices: [{ message: { content: [{ type: "text", text: "{\"a\":" }, { type: "text", text: "1}" }] } }] }).text).toBe('{"a":1}');
+    expect(readReply({ choices: [{ message: { content: "", reasoning_content: ' {"proposals":[]} ' } }] }).text).toBe('{"proposals":[]}');
+    expect(readReply({}).text).toBe("");
+  });
   it("reads a readable reason out of an error body", () => {
     expect(errorSnippet('{"error":{"message":"Rate limit   reached for\\nmodel"}}')).toBe("Rate limit reached for model");
     expect(errorSnippet("<html>Bad gateway</html>")).toBe("<html>Bad gateway</html>");
@@ -137,5 +151,17 @@ describe("AI-proposed types", () => {
     expect(u?.fields ?? {}).not.toHaveProperty("work_kind");
     const bad = proposalsToOps([{ op: "update", entity: "task", ref: ra, fields: { work_kind: "banana" }, reason: "" }], refs, data) as { fields?: Record<string, unknown> }[];
     expect(bad[0]?.fields ?? {}).not.toHaveProperty("work_kind");
+  });
+});
+
+describe("cut-off JSON answers", () => {
+  it("spots JSON the output limit cut short", () => {
+    expect(cutOff('{"reasoning": "Keshav shares a Work Order PDF in a group; nobody', "length")).toBe(true);
+    expect(cutOff('```json\n{"a": [1, 2', undefined)).toBe(true);
+  });
+  it("leaves whole answers and prose alone", () => {
+    expect(cutOff('{"a":1}', "length")).toBe(false);
+    expect(cutOff('{"a":', "stop")).toBe(false);
+    expect(cutOff("Here is a summary", "length")).toBe(false);
   });
 });
