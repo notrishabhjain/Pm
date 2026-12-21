@@ -162,7 +162,8 @@ PM runs on **India time (IST, UTC+5:30)** unless you change it. The clock beside
 Today shows, top to bottom:
 
 - **To review banner:** shown only when decisions are waiting; it takes you to **To review**.
-- **Do now:** up to five items you chose for today (the number is set in Settings). Drag tasks in, or use **✨ Plan my day** to have AI propose them.
+- **Waiting for your yes:** when TaskMind has maybes, they sit at the top of Today, in full, with **Add to my tasks** and **Not a task**. The same items are on the phone's Today; decide on either and the other follows.
+- **Do now:** the items you chose for today, ten by default and up to 30 (set **Focus size** in Settings). Drag tasks in, or use **✨ Plan my day** to have AI propose them.
 - **Needs action:** one card with **Overdue** (with **All to today** and **All to tomorrow**), **Due today** and **Chase today** (tasks waiting on someone whose chase date has come, and promises owed to you).
 - **Suggested:** the next four best tasks, each with its reason.
 - **Also worth a look** (folded away): promises due soon, assumptions to check, and **Close out the day**, which opens itself after your close-out time.
@@ -211,7 +212,7 @@ Deciding a task in PM is final on the phone too: once you choose Today, Later or
 
 Open **To review** from the sidebar (or the bottom bar on a phone). It has three tabs:
 
-- **From TaskMind:** two groups. **New tasks** are ones your phone made and you have not decided on: **Today** plans it (and focuses it if Focus has room), **Later** keeps it for later, **Keep** accepts it as it is, **Drop** deletes it; **Keep all** and **All for later** do the whole group. Below them, **Maybe tasks** are items your phone was not sure about, with how sure it was and the words it came from: **Add to my tasks** makes a real task (and tells the phone); **Not a task** sends it to **Discarded**. A maybe someone already decided (on the phone, say) shows "already decided" and disappears.
+- **From TaskMind:** two groups. **New tasks** are ones your phone made and you have not decided on: **Today** plans it (and focuses it if Focus has room), **Later** keeps it for later, **Keep** accepts it as it is, **Drop** deletes it; **Keep all** and **All for later** do the whole group. Below them, **Maybe tasks** are items your phone was not sure about, with how sure it was and the words it came from: **Add to my tasks** puts it on your list at once (from version 20261221001200 of the database; the phone adds its own copy at its next sync and the two are linked, never duplicated); **Not a task** sends it to **Discarded**. A maybe someone already decided (on the phone, say) shows "already decided" and disappears.
 - **Captured:** things you typed, forwarded, shared or dumped in. **Make a task** turns one into a task; **More** makes it a promise you owe or one owed to you, or splits it with AI; **Discard** sets it aside. **✨ Triage with AI** proposes a home for each; nothing moves until you apply.
 - **Needs a home:** tasks that have no project or area yet. **Move to** files them. This is tidying, so it is never counted on the badge.
 
@@ -602,6 +603,7 @@ Most problems come from a missing SQL file, function, scheduled job or setting; 
 | Calendar empty | `calendar` job missing, or wrong address | Create the job; use the secret ICS address, not the calendar's share page |
 | AI says no key or cap reached | Key missing, wrong or over the daily cap | **Settings → AI → Test**; raise the cap |
 | AI is slow or returns nothing | A reasoning model, or a free tier near its limit | Test shows the seconds; switch to a fast non-reasoning model; redeploy the `ai` and `ai-background` functions |
+| A maybe added here appears twice | The phone is older than 1.47 and the title was changed before the phone synced | Delete one copy. From TaskMind 1.47 the phone sends the link and this cannot happen |
 | A task stays on the phone's review list after I decided it here | `20261220001100_pm_lists.sql` not run, or the phone is older than 1.45 | Run **Deploy to Supabase** again, update the phone, press **Sync now** |
 | New tasks stay bare | No key, **Fill in details** off, or the daily cap reached | Check **Settings → AI**; press **✨ Fill in details** on the task |
 | Forwarded email does not arrive | Sender not allowed, or provider not posting | Check **Recent messages**; add the sender; check the provider's webhook log |

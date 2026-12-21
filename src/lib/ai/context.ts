@@ -273,7 +273,7 @@ export function buildRequest(actionId: string, data: Data, args: BuildArgs = {})
     case "morning_brief": {
       const p = data.profile;
       facts.working_hours = p?.working_hours;
-      facts.focus_size = p?.focus_size ?? 5;
+      facts.focus_size = p?.focus_size ?? 10;
       const soon = new Date(Date.now() + 7 * 86400_000).toISOString();
       b.openTasks(150, (t) => t.item_type !== "epic" && ((!!t.due_at && t.due_at <= soon) || t.priority === "P0" || t.priority === "P1" || t.focus_on === today || (!!t.chase_on && t.chase_on <= today)));
       data.commitments.filter((c) => openC(c) && c.due_at && c.due_at <= soon).forEach((c) => b.commitment(c));

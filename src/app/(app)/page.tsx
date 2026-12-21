@@ -13,6 +13,7 @@ import type { Commitment, Op, Task } from "@/lib/types";
 import { useUi } from "@/components/shell/ui-state";
 import { DraggableTaskRow, SortableTaskRow } from "@/components/task/TaskRow";
 import { DayAgenda } from "@/components/DayAgenda";
+import { TaskMindMaybes } from "@/components/InboxExtras";
 import { useMaybes, useReviewCount } from "@/lib/data/maybes";
 import { listOf } from "@/lib/taskLists";
 import { Button, Card, Collapsible, cx, Empty, PageHeader, PriorityBadge, Spinner } from "@/components/ui";
@@ -28,7 +29,7 @@ export default function TodayPage() {
   const tz = tzOf(data);
   const today = todayIn(tz);
   const now = new Date();
-  const focusSize = data.profile?.focus_size ?? 5;
+  const focusSize = data.profile?.focus_size ?? 10;
 
   // Only your own live lists: not what still needs a yes, and not what you set aside for later
   const open = useMemo(() => data.tasks.filter((t) => isOpenTask(t) && t.item_type !== "epic" && ["active", "waiting"].includes(listOf(t, tz))), [data.tasks, tz]);
@@ -128,6 +129,16 @@ export default function TodayPage() {
           </span>
           <span aria-hidden className="muted">→</span>
         </Link>
+      ) : null}
+
+      {maybes.data?.length ? (
+        // TaskMind's maybes, decided right here: Add puts the task on your list at once,
+        // and the phone follows. The same list is on the phone's Today.
+        <Card className="mb-5 border-amber-300 dark:border-amber-500/40"
+          title={<span>Waiting for your yes · {maybes.data.length}</span>}
+          actions={<span className="hidden text-xs muted sm:inline">TaskMind was not sure these are tasks. Add or say no, here or on your phone.</span>}>
+          <TaskMindMaybes limit={5} />
+        </Card>
       ) : null}
 
       <div className="grid gap-5 lg:grid-cols-3">
