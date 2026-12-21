@@ -79,7 +79,7 @@ export default function InboxPage() {
     <div>
       <PageHeader title="Inbox" sub="The same Inbox as on your phone: what TaskMind added or was not sure about, and what you captured here. Decide here or there."
         actions={<>
-          <label className="inline-flex cursor-pointer items-center rounded-lg border line bg-[var(--panel)] px-3.5 py-2 text-sm font-medium hover:bg-black/5">
+          <label className="hidden cursor-pointer items-center rounded-lg sm:inline-flex border line bg-[var(--panel)] px-3.5 py-2 text-sm font-medium hover:bg-black/5">
             Import CSV / JSON
             <input type="file" accept=".csv,.json,text/csv,application/json" className="sr-only" onChange={async (e) => {
               const f = e.target.files?.[0];

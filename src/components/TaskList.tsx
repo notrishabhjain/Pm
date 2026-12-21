@@ -104,7 +104,7 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
             { id: "all", label: "Everything" },
           ]} />
         </div>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Type">
+        <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="group" aria-label="Type">
           <Chip active={!filters.kinds?.length} onClick={() => set({ kinds: [] })}>All</Chip>
           {KINDS.map((k) => (
             <Chip key={k} active={filters.kinds?.length === 1 && filters.kinds[0] === k} count={kindCounts[k]}
@@ -113,7 +113,7 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
             </Chip>
           ))}
           {!hideSpaceFilter ? (
-            <span className="ml-auto flex items-center gap-2" role="group" aria-label="Work or personal">
+            <span className="ml-auto flex shrink-0 items-center gap-2" role="group" aria-label="Work or personal">
               {(["work", "personal"] as Domain[]).map((d) => (
                 <Chip key={d} active={filters.domain === d} onClick={() => set({ domain: filters.domain === d ? undefined : d })}>{d === "work" ? "💼 Work" : "🏠 Personal"}</Chip>
               ))}
@@ -121,7 +121,7 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Input className="w-56" placeholder="Search tasks" value={filters.text ?? ""} onChange={(e) => set({ text: e.target.value })} aria-label="Filter text" />
+          <Input className="w-full sm:w-56" placeholder="Search tasks" value={filters.text ?? ""} onChange={(e) => set({ text: e.target.value })} aria-label="Filter text" />
           <Select aria-label="Group by" value={group} onChange={(e) => set({ group_by: e.target.value as Group })}>
             <option value="none">No grouping</option>
             <option value="due">Group by due</option>
@@ -199,13 +199,13 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
 
       {list.length ? (
         <div className="panel p-2">
-          <div className="mb-1 px-2"><Check label={<span className="text-xs muted">{list.length} task{list.length === 1 ? "" : "s"}</span>} checked={sel.size > 0 && sel.size === list.length} onChange={(v) => setSel(v ? new Set(list.map((t) => t.id)) : new Set())} /></div>
+          <div className="mb-1 px-2 max-sm:hidden"><Check label={<span className="text-xs muted">{list.length} task{list.length === 1 ? "" : "s"}</span>} checked={sel.size > 0 && sel.size === list.length} onChange={(v) => setSel(v ? new Set(list.map((t) => t.id)) : new Set())} /></div>
           {groups.map((g) => (
             <div key={g.key} className="mb-2">
               {g.label ? <h3 className="px-2 pt-2 text-xs font-semibold uppercase muted">{g.label} <span className="font-normal">({g.items.length})</span></h3> : null}
               {g.items.slice(0, 500).map((t) => (
                 <div key={t.id} className="flex items-center">
-                  <input type="checkbox" aria-label={`Select ${t.title}`} className="ml-2 h-3.5 w-3.5 accent-brand-600" checked={sel.has(t.id)}
+                  <input type="checkbox" aria-label={`Select ${t.title}`} className="ml-2 h-3.5 w-3.5 accent-brand-600 max-sm:hidden" checked={sel.has(t.id)}
                     onChange={(e) => setSel((s) => { const n = new Set(s); if (e.target.checked) n.add(t.id); else n.delete(t.id); return n; })} />
                   <div className="min-w-0 flex-1"><DraggableTaskRow t={t} showSpace={showSpace} extra={fields.length ? <FieldChips t={t} fields={fields} /> : undefined} /></div>
                 </div>

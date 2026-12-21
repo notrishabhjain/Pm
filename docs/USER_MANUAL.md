@@ -92,6 +92,13 @@ The TaskMind web page is a separate Vercel project: import `tm2`, set **Root Dir
 
 Open the PM site in Chrome, Edge or Safari and choose **Install app**. On iPhone, use **Share → Add to Home Screen**; push notifications on iPhone work only from the installed app.
 
+On a phone the layout changes to fit the narrow screen:
+- The bar at the bottom holds Today, Inbox, Tasks and Menu, with the round **＋** in the middle for adding.
+- A task's date, priority and phone mark sit under its title, so the title gets the full width.
+- Tabs and the type filters scroll sideways.
+- Portfolio shows one card per project.
+- Selecting many tasks at once, ranking projects by drag and importing CSV are on wider screens only.
+
 ### Updating later
 
 PM updates itself: when a change lands on `main`, Vercel rebuilds the site and **Deploy to Supabase** updates the tables and functions. A green tick on the repository's **Actions** tab means it is live. If a TaskMind release adds a `schema_v…sql` file, paste it into the SQL Editor as in step 1. A short gap between these steps does no harm.

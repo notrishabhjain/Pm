@@ -132,7 +132,7 @@ function Day({ day, today, dim, compact, children }: { day: string; today: strin
   const d = new Date(`${day}T12:00:00`);
   return (
     <section ref={setNodeRef} aria-label={d.toDateString()}
-      className={cx("panel min-h-24 p-1.5", compact ? "min-h-20" : "md:min-h-64", day === today && "ring-2 ring-brand-500", dim && "opacity-50", isOver && "bg-brand-50 dark:bg-white/10")}>
+      className={cx("panel p-1.5", compact ? "min-h-20" : "min-h-12 md:min-h-64", day === today && "ring-2 ring-brand-500", dim && "opacity-50", isOver && "bg-brand-50 dark:bg-white/10")}>
       <div className="mb-1 text-xs font-medium">{compact ? d.getDate() : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric" })}</div>
       <div className="space-y-0.5">{children}</div>
     </section>

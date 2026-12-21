@@ -102,7 +102,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button type="button" onClick={() => setCommandOpen(true)} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border line bg-[var(--panel)] px-3 py-1.5 text-left text-sm muted md:max-w-md">
               <span>🔍</span><span className="truncate">Search or ask AI…</span><kbd className="ml-auto hidden rounded border line px-1 text-[10px] sm:inline">Ctrl K</kbd>
             </button>
-            <Button tone="primary" onClick={() => openQuickAdd()} aria-label="Quick add">＋ <span className="hidden sm:inline">Add</span></Button>
+            {/* on a phone the round ＋ in the bottom bar adds; the header keeps its room for search */}
+            <Button tone="primary" className="max-md:hidden" onClick={() => openQuickAdd()} aria-label="Quick add">＋ <span className="hidden sm:inline">Add</span></Button>
             <Button tone="ghost" onClick={() => openAi({ action: "command" })} aria-label="Ask AI">✨</Button>
             <PhoneSyncChip />
             <ZoneChip />
@@ -298,7 +299,8 @@ function PhoneSyncChip() {
       title={`Last phone sync: ${ago(s.last_phone_sync)}. Press to sync now.`}
       className={cx("inline-flex shrink-0 items-center gap-1.5 rounded-lg border line bg-[var(--panel)] px-2 py-1 text-xs font-medium", busy && "opacity-70")}>
       <span aria-hidden className={cx(busy && "animate-spin")}>{s.paused ? "⏸" : "⟳"}</span>
-      <span className={cx(s.waiting && !s.paused ? "text-amber-700 dark:text-amber-300" : "")}>{label}</span>
+      <span className={cx("max-sm:hidden", s.waiting && !s.paused ? "text-amber-700 dark:text-amber-300" : "")}>{label}</span>
+      {s.waiting && !s.paused ? <span className="font-semibold text-amber-700 sm:hidden dark:text-amber-300">{s.waiting}</span> : null}
       <span className="hidden muted lg:inline">· {ago(s.last_phone_sync)}</span>
     </button>
   );
@@ -331,14 +333,15 @@ function TimeZoneNotice() {
   if (hidden || same || !data.profile) return null;
   const keep = () => { localStorage.setItem(key, "1"); setHidden(true); };
   return (
-    <div role="status" className="flex flex-wrap items-center gap-2 border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm dark:border-amber-700 dark:bg-amber-950/30">
-      <span className="min-w-0 flex-1">This device is set to <strong>{dev}</strong>, but PM is using <strong>{zoneLabel(tz)}</strong>. <span className="hidden sm:inline">Due times, reminders and briefs follow PM&apos;s zone.</span></span>
+    <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-amber-300 bg-amber-50 px-3 py-1.5 text-xs sm:px-4 sm:py-2 sm:text-sm dark:border-amber-700 dark:bg-amber-950/30">
+      <span className="min-w-0 flex-1 sm:hidden">This device: <strong>{dev}</strong> · PM: <strong>{zoneShort(tz)}</strong></span>
+      <span className="hidden min-w-0 flex-1 sm:inline">This device is set to <strong>{dev}</strong>, but PM is using <strong>{zoneLabel(tz)}</strong>. Due times, reminders and briefs follow PM&apos;s zone.</span>
       <Button size="sm" tone="primary" onClick={keep}>Keep {zoneShort(tz)}</Button>
-      <Button size="sm" onClick={async () => {
+      <Button size="sm" aria-label="Use this device's zone" onClick={async () => {
         const { error } = await supabase.from("pm_profile").update({ time_zone: dev }).eq("owner", session?.user.id ?? "");
         if (error) { toast({ text: errorText(error), tone: "error" }); return; }
         await reload();
-      }}>Use this device&apos;s zone</Button>
+      }}><span className="sm:hidden">Use {dev}</span><span className="hidden sm:inline">Use this device&apos;s zone</span></Button>
     </div>
   );
 }
