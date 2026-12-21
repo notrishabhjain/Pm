@@ -120,7 +120,7 @@ The same **Deploy to Supabase** run deploys all seven functions: `ai`,
 - **`calendar`** reads your calendars' ICS addresses. It accepts only
   `https` (or `webcal`) addresses on public hosts, reads at most 5 MB, and
   keeps meetings from 30 days back to 60 days ahead.
-- **`ai-background`** makes suggestions for To review and promise scanning you turn on in
+- **`ai-background`** makes suggestions for the Inbox and promise scanning you turn on in
   **Settings → AI**. It runs only for the scheduler, uses your key, honours
   your cap and switches, and never changes data: it leaves suggestions for
   you to apply.
@@ -132,7 +132,7 @@ The same **Deploy to Supabase** run deploys all seven functions: `ai`,
   scoped, revocable, limited to 120 calls a minute and logged. Its writes go
   through the same change sets as the app.
 - **`inbound`** (Release 3) turns forwarded email and the Slack message
-  shortcut into items under To review.
+  shortcut into items under Inbox.
 
 `api` and `inbound` check their own credentials (a token, a private address,
 a Slack signature), so they are deployed with JWT checking off (`--no-verify-jwt`). Neither needs

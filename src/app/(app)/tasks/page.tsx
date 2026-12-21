@@ -17,8 +17,9 @@ function Tasks() {
   const params = useSearchParams();
   const router = useRouter();
   const viewId = params.get("view");
+  const listParam = params.get("list") as TaskFilters["list"] | null;
   const view = data.savedViews.find((v) => v.id === viewId);
-  const [filters, setFilters] = useState<TaskFilters>(OPEN_FILTER);
+  const [filters, setFilters] = useState<TaskFilters>(() => (listParam ? { ...OPEN_FILTER, list: listParam } : OPEN_FILTER));
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
   const [pin, setPin] = useState(true);
@@ -27,7 +28,7 @@ function Tasks() {
 
   return (
     <div>
-      <PageHeader title={view ? view.name : "Tasks"} sub={view ? "Saved view" : "Everything you need to do, in one list."} actions={<>
+      <PageHeader title={view ? view.name : "Tasks"} sub={view ? "Saved view" : "Every task, from here and from your phone. ⇄ marks the ones synced with TaskMind."} actions={<>
         {views.length ? <Menu label="Views ▾" buttonClass="border line px-3 py-1.5" items={[
           { label: "All open tasks", onClick: () => { router.push("/tasks"); setFilters(OPEN_FILTER); } },
           ...views.map((v) => ({ label: `${v.pinned ? "📌 " : ""}${v.name}`, onClick: () => router.push(`/tasks?view=${v.id}`) })),

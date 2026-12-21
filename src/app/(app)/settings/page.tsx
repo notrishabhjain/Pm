@@ -90,7 +90,7 @@ function ProfileTab() {
           <Field label="Week starts on"><Select className="w-full" value={p.week_start} onChange={(e) => save({ week_start: Number(e.target.value) })}>{["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d, i) => <option key={d} value={i}>{d}</option>)}</Select></Field>
           <Field label="Working hours from"><Input type="time" value={p.working_hours.start} onChange={(e) => save({ working_hours: { ...p.working_hours, start: e.target.value } })} /></Field>
           <Field label="to"><Input type="time" value={p.working_hours.end} onChange={(e) => save({ working_hours: { ...p.working_hours, end: e.target.value } })} /></Field>
-          <Field label="Focus size (items a day)"><Select className="w-full" value={p.focus_size} onChange={(e) => save({ focus_size: Number(e.target.value) })}>{[1, 2, 3, 4, 5, 7, 10, 12, 15, 20, 25, 30].map((n) => <option key={n}>{n}</option>)}</Select></Field>
+          <Field label="Day size (most tasks ✨ Plan my day picks)"><Select className="w-full" value={p.focus_size} onChange={(e) => save({ focus_size: Number(e.target.value) })}>{[1, 2, 3, 4, 5, 7, 10, 12, 15, 20, 25, 30].map((n) => <option key={n}>{n}</option>)}</Select></Field>
           <Field label="Close out the day at"><Input type="time" value={p.closeout_time} onChange={(e) => save({ closeout_time: e.target.value })} /></Field>
         </div>
       </Card>

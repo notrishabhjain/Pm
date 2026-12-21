@@ -4,7 +4,8 @@ import { useDraggable } from "@dnd-kit/core";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { ReactNode } from "react";
-import { formatDue } from "@/lib/dates";
+import { formatDue, todayIn } from "@/lib/dates";
+import { onDay } from "@/lib/today";
 import { useData } from "@/lib/data/store";
 import { domainOf, isTaskOverdue, itemTitle, kindOf, openItemTest, personName, tzOf } from "@/lib/data/select";
 import { listOf } from "@/lib/taskLists";
@@ -47,7 +48,9 @@ export function TaskLine({ t, showSpace = true, extra, handle, compact, full }: 
   const area = t.space_id ? data.spaces.find((x) => x.id === t.space_id) : null;
   const detail = detailLine(t, t.waiting_person_id ? personName(data, t.waiting_person_id) : null);
   const list = listOf(t, tz);
-  const status = list === "later" ? "Later" : list === "confirm" ? "New · to confirm" : statusNote(t, data.statuses.find((x) => x.id === t.status_id)?.name);
+  const planned = onDay(t, todayIn(tz));
+  const status = list === "later" ? "Later" : list === "confirm" ? "New · to decide"
+    : [planned ? "☀ Today" : null, statusNote(t, data.statuses.find((x) => x.id === t.status_id)?.name)].filter(Boolean).join(" · ");
   return (
     <div className="group flex items-start gap-2.5 rounded-lg px-2 py-2 hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
       {handle}
@@ -82,7 +85,10 @@ export function TaskLine({ t, showSpace = true, extra, handle, compact, full }: 
         {blockers.length ? <Badge title={`Blocked by ${blockers.map((id) => itemTitle(data, id)).join(", ")}`} className="bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-200">⛔ blocked</Badge> : null}
         {tm?.state === "unlinked"
           ? <span title="No longer linked to TaskMind (removed there). Kept here." className="text-xs muted">⇄̸ Unlinked</span>
-          : t.source_type === "taskmind" || tm ? <span title="Synced with TaskMind" aria-label="Synced with TaskMind" className="text-xs text-brand-600">⇄</span> : null}
+          : t.source_type === "taskmind" || tm ? (
+            <span title={t.source_type === "taskmind" ? `From TaskMind${t.source_label ? ` (${t.source_label})` : ""}; changes sync both ways` : "Synced with TaskMind"}
+              aria-label="Synced with TaskMind" className="whitespace-nowrap text-xs text-brand-600">⇄<span className="hidden sm:inline"> {t.source_type === "taskmind" ? "Phone" : "Synced"}</span></span>
+          ) : null}
         {t.story_points != null ? <Badge title="Story points">{t.story_points} pts</Badge> : null}
         {t.due_at ? (
           <span className={cx("whitespace-nowrap text-xs", overdue ? "font-medium text-red-600" : "muted")}>

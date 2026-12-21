@@ -17,7 +17,7 @@ export const LIST_LABEL: Record<TaskListId, string> = {
   confirm: "To confirm", active: "Active", waiting: "Waiting", later: "Later", done: "Done",
 };
 
-type ListFields = Pick<Task, "category" | "due_at" | "focus_on"> & { tm_inbox?: boolean; later_at?: string | null; deleted_at?: string | null };
+type ListFields = Pick<Task, "category" | "due_at" | "focus_on"> & { planned_for?: string | null; tm_inbox?: boolean; later_at?: string | null; deleted_at?: string | null };
 
 export function listOf(t: ListFields, tz: string, now = new Date()): TaskListId {
   if (t.deleted_at || t.category === "done" || t.category === "dropped") return "done";
@@ -26,7 +26,7 @@ export function listOf(t: ListFields, tz: string, now = new Date()): TaskListId 
   if (t.later_at) {
     const today = todayIn(tz, now);
     // planned for today, or due today or earlier: it has come back
-    if (t.focus_on === today) return "active";
+    if (t.focus_on === today || t.planned_for === today) return "active";
     if (t.due_at && toZoned(t.due_at, tz).date <= today) return "active";
     return "later";
   }
