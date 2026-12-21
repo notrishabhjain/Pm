@@ -59,7 +59,10 @@ function Portfolio() {
           <Button tone="primary" onClick={() => setCreating({ kind: "project", domain: "work" })}>New project</Button>
         </>} />
       {projects.length ? (
-        <div className="panel overflow-x-auto">
+        <>
+        {/* a phone gets one card per project; the full table needs a wider screen */}
+        <ul className="space-y-2 sm:hidden">{projects.map((p, i) => <ProjectCard key={p.id} s={p} index={i} />)}</ul>
+        <div className="panel overflow-x-auto max-sm:hidden">
           <table className="w-full min-w-[760px] text-sm">
             <thead>
               <tr className="border-b line text-left text-xs muted">
@@ -71,6 +74,7 @@ function Portfolio() {
             </SortableContext>
           </table>
         </div>
+        </>
       ) : <Empty>No projects yet. Make one to get a board, backlog, deliverables and more.</Empty>}
       {creating ? <NewProject kind={creating.kind} domain={creating.domain} onClose={() => { setCreating(null); if (params.get("new")) router.replace("/portfolio"); }} /> : null}
     </div>
@@ -119,3 +123,33 @@ function ProjectRow({ s, index }: { s: Space; index: number }) {
   );
 }
 
+
+/** The phone view of one project: name, status and health to change, and what is open. */
+function ProjectCard({ s, index }: { s: Space; index: number }) {
+  const { data, apply } = useStore();
+  const tz = tzOf(data);
+  const tasks = data.tasks.filter((t) => t.space_id === s.id && isOpenTask(t));
+  const overdue = tasks.filter((t) => isTaskOverdue(t, tz)).length;
+  const next = data.deliverables.filter((d) => d.space_id === s.id && d.due_at && !["delivered", "accepted", "dropped"].includes(d.status)).sort((a, b) => (a.due_at! < b.due_at! ? -1 : 1))[0];
+  return (
+    <li className="panel p-3">
+      <div className="flex items-start justify-between gap-2">
+        <Link href={`/s/${s.id}`} className="min-w-0 font-medium hover:underline">{index + 1}. {s.name}</Link>
+        <HealthDot h={s.health} />
+      </div>
+      <p className="mt-0.5 text-xs muted">
+        {tasks.length} open{overdue ? <span className="font-medium text-red-600"> · {overdue} overdue</span> : null}
+        {next ? ` · Next: ${next.name}, ${formatDate(toZoned(next.due_at!, tz).date)}` : ""}
+        {s.target_date ? ` · Target ${formatDate(s.target_date)}` : ""}
+      </p>
+      <div className="mt-2 flex gap-2">
+        <Select aria-label={`Status of ${s.name}`} value={s.status} className="py-1 text-xs" onChange={(e) => apply([{ op: "update", entity: "space", id: s.id, fields: { status: e.target.value } }])}>
+          {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </Select>
+        <Select aria-label={`Health of ${s.name}`} value={s.health} className="py-1 text-xs" onChange={(e) => apply([{ op: "update", entity: "space", id: s.id, fields: { health: e.target.value } }])}>
+          {(["green", "amber", "red"] as Health[]).map((h) => <option key={h} value={h}>{h}</option>)}
+        </Select>
+      </div>
+    </li>
+  );
+}

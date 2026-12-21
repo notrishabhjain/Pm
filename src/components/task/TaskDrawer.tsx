@@ -197,18 +197,18 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
               </Select>
             )}
           </Field>
-          <Field label="Due date">
-            <div className="flex gap-1">
-              <Input type="date" value={due?.date ?? ""} onChange={(e) => {
+          <Field label="Due date" className="col-span-2 sm:col-span-1">
+            <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-1">
+              <Input type="date" className="min-w-0" value={due?.date ?? ""} onChange={(e) => {
                 if (!e.target.value) save({ due_at: null, due_has_time: false });
                 else save(dueToIso(e.target.value, t.due_has_time ? due?.time ?? null : null, tz));
               }} />
-              <Input type="time" aria-label="Due time" className="w-28" value={t.due_has_time ? due?.time ?? "" : ""} disabled={!due} onChange={(e) => {
+              <Input type="time" aria-label="Due time" className="min-w-0" value={t.due_has_time ? due?.time ?? "" : ""} disabled={!due} onChange={(e) => {
                 if (due) save(dueToIso(due.date, e.target.value || null, tz));
               }} />
             </div>
           </Field>
-          <Field label="Who">
+          <Field label="Who" className="col-span-2 sm:col-span-1">
             <Select className="w-full" value={t.assignee_person_id ?? ""} onChange={(e) => save({ assignee_person_id: e.target.value || null })}>
               <option value="">Me</option>
               {data.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}

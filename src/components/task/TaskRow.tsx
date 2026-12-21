@@ -52,7 +52,7 @@ export function TaskLine({ t, showSpace = true, extra, handle, compact, full }: 
   const status = list === "later" ? "Later" : list === "confirm" ? "New · to decide"
     : [planned ? "☀ Today" : null, statusNote(t, data.statuses.find((x) => x.id === t.status_id)?.name)].filter(Boolean).join(" · ");
   return (
-    <div className="group flex items-start gap-2.5 rounded-lg px-2 py-2 hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
+    <div className="group flex flex-wrap items-start gap-x-2.5 gap-y-1 rounded-lg px-2 py-2 hover:bg-black/[0.03] sm:flex-nowrap dark:hover:bg-white/[0.04]">
       {handle}
       <input type="checkbox" aria-label={done ? `Reopen ${t.title}` : `Complete ${t.title}`} className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600"
         checked={t.category === "done"} onChange={() => complete(t)} />
@@ -78,7 +78,8 @@ export function TaskLine({ t, showSpace = true, extra, handle, compact, full }: 
           </span>
         ) : null}
       </button>
-      <div className="flex shrink-0 items-center gap-1.5">
+      {/* on a phone the dates and badges drop under the title, so the title keeps the full width */}
+      <div className={cx("flex shrink-0 items-center gap-1.5 max-sm:basis-full max-sm:flex-wrap", handle ? "max-sm:pl-[3.25rem]" : "max-sm:pl-[1.625rem]")}>
         {extra}
         {kids.length ? <Badge title="Sub-tasks done">{kids.filter((k) => k.category === "done").length}/{kids.length} sub-tasks</Badge> : null}
         {t.recurrence_rule ? <span title={describeRule(t.recurrence_rule) ?? ""} aria-label="Repeats" className="text-xs muted">↻</span> : null}

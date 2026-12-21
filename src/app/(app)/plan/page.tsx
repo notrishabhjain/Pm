@@ -79,7 +79,7 @@ function PlanDay({ d, today }: { d: DayLoad; today: string }) {
   const pct = d.available ? Math.min(100, Math.round((d.planned / d.available) * 100)) : d.planned ? 100 : 0;
   const date = new Date(`${d.day}T12:00:00`);
   return (
-    <section ref={setNodeRef} aria-label={date.toDateString()} className={cx("panel min-h-40 p-1.5", d.day === today && "ring-2 ring-brand-500", isOver && "bg-brand-50 dark:bg-white/10")}>
+    <section ref={setNodeRef} aria-label={date.toDateString()} className={cx("panel min-h-16 p-1.5 md:min-h-40", d.day === today && "ring-2 ring-brand-500", isOver && "bg-brand-50 dark:bg-white/10")}>
       <div className="mb-1 flex items-baseline justify-between text-xs">
         <span className="font-medium">{date.toLocaleDateString(undefined, { weekday: "short", day: "numeric" })}</span>
         <span className={cx("tabular-nums", d.over ? "font-medium text-red-600" : "muted")}>{minutesLabel(d.planned)} / {minutesLabel(d.available)}</span>

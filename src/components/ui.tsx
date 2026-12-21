@@ -198,7 +198,7 @@ export function Drawer({ open, onClose, title, children }: { open: boolean; onCl
 
 export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: { id: T; label: ReactNode }[]; value: T; onChange: (t: T) => void; label?: string }) {
   return (
-    <div role="tablist" aria-label={label} className="mb-4 flex gap-1 overflow-x-auto border-b line">
+    <div role="tablist" aria-label={label} className="mb-4 flex max-w-full gap-1 overflow-x-auto border-b line [scrollbar-width:none]">
       {tabs.map((t) => (
         <button key={t.id} role="tab" type="button" aria-selected={value === t.id} onClick={() => onChange(t.id)}
           className={cx("whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm", value === t.id ? "border-brand-600 font-medium" : "border-transparent muted hover:text-[var(--ink)]")}>
