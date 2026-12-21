@@ -595,6 +595,7 @@ Most problems come from a missing SQL file, function, scheduled job or setting; 
 | --- | --- | --- |
 | A setup screen instead of sign-in | Vercel variables missing | Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` for all environments, then redeploy |
 | Password-reset email link fails | Redirect URL not allowed | Add `https://<pm-app>/reset` under Supabase **Authentication → URL Configuration** |
+| The phone shows "Invalid Refresh Token: Refresh Token Not Found" | A **Sign out** here ended every device's session (the default before this update) | Sign in again on the phone under **Settings → Web access**. **Sign out** now ends only this browser; **Sign out everywhere** still ends the phone's session too |
 | PM and the phone disagree on a task | Edit on both sides | The later edit wins; the task's history shows the lost value. Tap **Sync now** on the phone |
 | A task made in PM never reaches the phone | Phone has not synced, or sync paused | Press **Sync now** (the chip at the top, or on the phone); check **Settings → TaskMind sync** is not paused |
 | A PM task stays "waiting to be linked" | Phone older than 1.44, or `schema_v7.sql` not run | Update the phone and run the file; older builds link by title |

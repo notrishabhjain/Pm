@@ -92,7 +92,7 @@ export default function LoginPage() {
             <p className="text-sm muted">Enter the 6-digit code from your authenticator app.</p>
             <Field label="Code"><Input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required value={code} onChange={(e) => setCode(e.target.value)} /></Field>
             <Button tone="primary" type="submit" className="w-full" disabled={busy}>Verify</Button>
-            <button type="button" className="w-full text-center text-xs muted hover:underline" onClick={async () => { await supabase.auth.signOut(); setFactorId(null); }}>Use another account</button>
+            <button type="button" className="w-full text-center text-xs muted hover:underline" onClick={async () => { await supabase.auth.signOut({ scope: "local" }); setFactorId(null); }}>Use another account</button>
           </form>
         )}
         {msg ? <p role="alert" className={`mt-3 text-sm ${msg.tone === "error" ? "text-red-600" : "text-emerald-700"}`}>{msg.text}</p> : null}

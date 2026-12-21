@@ -1,7 +1,7 @@
 // Calls to the user's AI provider, shared by the ai and ai-background functions.
 // The key is read from Vault with the service role and never leaves this code.
 import Anthropic from "npm:@anthropic-ai/sdk";
-import { errorSnippet, readReply, RETRY_CEILING, shapes, type CallOpts } from "./providerShapes.ts";
+import { cutOff, errorSnippet, readReply, RETRY_CEILING, shapes, type CallOpts } from "./providerShapes.ts";
 export { errorSnippet, shapes };
 export type { CallOpts };
 // deno-lint-ignore no-explicit-any
@@ -97,6 +97,18 @@ async function callOpenAiCompatible(key: string, baseUrl: string, model: string,
           : "The model sent an empty answer.",
         true,
       );
+    }
+    if (o.json && cutOff(reply.text, reply.finishReason)) {
+      // The answer ran into the limit mid-way. Once more with room, if there is time.
+      const room = Math.min(Math.max(tokens * 2, 4096), RETRY_CEILING);
+      const left = o.timeoutMs - (Date.now() - started);
+      if (!retried && room > tokens && left > 10_000) {
+        retried = true;
+        tokens = room;
+        list = shapes(model, { ...o, maxTokens: tokens });
+        continue;
+      }
+      throw new ProviderError("The model's answer was cut off at its output limit. Try again, or pick a model that answers more briefly.", true);
     }
     return { text: reply.text, tokensIn: body?.usage?.prompt_tokens ?? 0, tokensOut: body?.usage?.completion_tokens ?? 0, ms: Date.now() - started };
   }

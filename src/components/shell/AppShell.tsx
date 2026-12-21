@@ -244,7 +244,7 @@ function Sidebar({ open, reviewCount }: { open: boolean; reviewCount: number }) 
       <div className="mt-6 space-y-0.5 border-t line pt-3 text-sm">
         <NavItem href="/discarded" label="Discarded" icon="🗂" active={isActive(pathname, "/discarded") || isActive(pathname, "/trash")} />
         <NavItem href="/settings" label="Settings" icon="⚙" active={isActive(pathname, "/settings")} />
-        <button type="button" className="block w-full rounded-lg px-2.5 py-1.5 pl-9 text-left text-sm muted hover:bg-black/5" onClick={async () => { await supabase.auth.signOut(); router.replace("/login"); }}>
+        <button type="button" className="block w-full rounded-lg px-2.5 py-1.5 pl-9 text-left text-sm muted hover:bg-black/5" onClick={async () => { await supabase.auth.signOut({ scope: "local" }); router.replace("/login"); }}>
           Sign out
         </button>
         <p className="truncate px-2.5 pt-1 text-[11px] muted">{session?.user.email}</p>

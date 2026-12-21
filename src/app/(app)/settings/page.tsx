@@ -657,10 +657,10 @@ function AccountTab() {
       <Card title="Sessions">
         <p className="mb-2 text-sm muted">Signed in as {session?.user.email}.</p>
         <div className="flex gap-2">
-          <Button onClick={async () => { await supabase.auth.signOut(); router.replace("/login"); }}>Sign out</Button>
+          <Button onClick={async () => { await supabase.auth.signOut({ scope: "local" }); router.replace("/login"); }}>Sign out</Button>
           <Button tone="danger" onClick={async () => { await supabase.auth.signOut({ scope: "global" }); router.replace("/login"); }}>Sign out everywhere</Button>
         </div>
-        <p className="mt-2 text-xs muted">“Everywhere” also signs out the TaskMind web mirror; the phone keeps working until its token expires.</p>
+        <p className="mt-2 text-xs muted">“Sign out” ends only this browser. “Everywhere” also ends the TaskMind web page and the phone’s sync — the phone then shows “Signed out by the server” until you sign in again there.</p>
       </Card>
     </div>
   );

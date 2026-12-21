@@ -69,3 +69,15 @@ export function errorSnippet(raw: string): string {
   } catch { /* not JSON */ }
   return raw.replace(/\s+/g, " ").trim().slice(0, 160);
 }
+
+/**
+ * A JSON answer the output limit cut short: the provider stopped for length
+ * (or did not say why), the reply starts as JSON and does not parse. A long
+ * "reasoning" field can eat the limit before the closing brace.
+ */
+export function cutOff(text: string, finishReason: string | null | undefined): boolean {
+  if (finishReason && finishReason !== "length" && finishReason !== "max_tokens") return false;
+  const t = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
+  if (!t.startsWith("{")) return false;
+  try { JSON.parse(t); return false; } catch { return true; }
+}

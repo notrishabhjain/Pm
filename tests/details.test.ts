@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { describeFilled, isThin, onlyBlanks } from "../src/lib/enrichRules";
 import { detailLine, firstLine, statusNote } from "../src/lib/taskDisplay";
-import { errorSnippet, readReply, shapes, thinkingExtras } from "../supabase/functions/_shared/providerShapes";
+import { cutOff, errorSnippet, readReply, shapes, thinkingExtras } from "../supabase/functions/_shared/providerShapes";
 import { actionById, budgetFor, checkReply, quoteFound } from "../supabase/functions/_shared/ai";
 import { buildRequest, proposalsToOps } from "../src/lib/ai/context";
 import type { Data } from "../src/lib/data/store";
@@ -151,5 +151,17 @@ describe("AI-proposed types", () => {
     expect(u?.fields ?? {}).not.toHaveProperty("work_kind");
     const bad = proposalsToOps([{ op: "update", entity: "task", ref: ra, fields: { work_kind: "banana" }, reason: "" }], refs, data) as { fields?: Record<string, unknown> }[];
     expect(bad[0]?.fields ?? {}).not.toHaveProperty("work_kind");
+  });
+});
+
+describe("cut-off JSON answers", () => {
+  it("spots JSON the output limit cut short", () => {
+    expect(cutOff('{"reasoning": "Keshav shares a Work Order PDF in a group; nobody', "length")).toBe(true);
+    expect(cutOff('```json\n{"a": [1, 2', undefined)).toBe(true);
+  });
+  it("leaves whole answers and prose alone", () => {
+    expect(cutOff('{"a":1}', "length")).toBe(false);
+    expect(cutOff('{"a":', "stop")).toBe(false);
+    expect(cutOff("Here is a summary", "length")).toBe(false);
   });
 });
