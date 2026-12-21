@@ -74,7 +74,7 @@ export const AI_ACTIONS: AiAction[] = [
   A({ id: "deliverable_coverage", module: "deliverables", label: "Do the tasks cover it?", kind: "answer", quotes: false, entities: [],
     prompt: "Check whether the deliverable's linked tasks cover each acceptance criterion. List criteria with the covering task refs, and the gaps." }),
   A({ id: "plan_day", module: "today", label: "Plan my day", kind: "changeset", quotes: false, entities: ["task"],
-    prompt: "Plan today within the working hours given: choose at most the focus size of tasks, set focus_on to today's date for them, and explain each choice in the reason. Move clearly unrealistic items' due_at to a later day with a reason. Never exceed the focus size." }),
+    prompt: "Plan today within the working hours given: choose at most the focus size of tasks, set both planned_for and focus_on to today's date for them (planned_for puts them on the phone's day too), and explain each choice in the reason. Move clearly unrealistic items' due_at to a later day with a reason. Never exceed the focus size." }),
   A({ id: "portfolio_attention", module: "portfolio", label: "What needs attention?", kind: "answer", quotes: false, entities: [],
     prompt: "Across all projects, list what needs attention this week, most urgent first: overdue deliverables, high risks, slipped commitments, stale projects. Cite refs. Explain any project whose suggested health is amber or red." }),
   A({ id: "person_brief", module: "people", label: "Brief me on this person", kind: "answer", quotes: false, entities: [],

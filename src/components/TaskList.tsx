@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { countLists, type TaskListId } from "@/lib/taskLists";
 import { useStore } from "@/lib/data/store";
 import { categoryFields, isOpenTask, isTaskOverdue, kindOf, personName, spaceName, statusFor, tzOf } from "@/lib/data/select";
@@ -55,7 +54,8 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
     else if (!r.filled) toast({ text: "The AI had nothing to add to these.", tone: "ok" });
   };
 
-  const group = (filters.group_by ?? "none") as Group;
+  // by default a list reads by when things are due: overdue, today, this week, later
+  const group = (filters.group_by ?? "due") as Group;
   const groups = useMemo(() => {
     if (group === "none") return [{ key: "all", label: "", items: list }];
     const m = new Map<string, Task[]>();
@@ -96,15 +96,13 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
       <div className="mb-4 space-y-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Tabs label="List" value={filters.list ?? (filters.categories?.length ? "active" : "all")} onChange={(v) => set({ list: v === "all" ? undefined : (v as TaskListId), categories: [] })} tabs={[
+            ...(listCounts.confirm > 0 || filters.list === "confirm" ? [{ id: "confirm", label: `To decide (${listCounts.confirm})` }] : []),
             { id: "active", label: `Active (${listCounts.active})` },
             { id: "waiting", label: `Waiting (${listCounts.waiting})` },
             { id: "later", label: `Later (${listCounts.later})` },
             { id: "done", label: `Done (${listCounts.done})` },
             { id: "all", label: "Everything" },
           ]} />
-          {listCounts.confirm > 0 ? (
-            <Link href="/inbox" className="mb-4 text-sm text-brand-600 hover:underline">{listCounts.confirm} new from TaskMind to confirm →</Link>
-          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Type">
           <Chip active={!filters.kinds?.length} onClick={() => set({ kinds: [] })}>All</Chip>

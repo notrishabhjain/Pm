@@ -68,7 +68,7 @@ These wake the functions on a timer.
 | --- | --- | --- |
 | `reminders` | `* * * * *` (every minute) | Push and email reminders, briefs, scheduled report drafts, webhook deliveries |
 | `calendar` | `*/5 * * * *` (every 5 minutes) | Reads the calendars you added |
-| `ai-background` | `0 * * * *` (hourly) | Suggestions for To review and promise scanning, only if you turned them on |
+| `ai-background` | `0 * * * *` (hourly) | Suggestions for the Inbox and promise scanning, only if you turned them on |
 
 The database schedules its own jobs (reminders queue, sprint snapshots, trash, briefs, routines); you set nothing up for those.
 
@@ -115,7 +115,7 @@ Open **Settings → TaskMind sync**.
 
 1. Map each TaskMind matter, area or tag to a PM project, or mark it ignored. A matter mapped to a project works both ways: filing a task into that project in PM moves it to the matter on the phone.
 2. Choose **Bring in all TaskMind tasks** once to backfill.
-3. Decide on TaskMind's "maybe" items under **To review → From TaskMind** when they appear.
+3. Decide on TaskMind's "maybe" items under **Inbox → From your phone** when they appear.
 4. Use **Pause sync** if you ever need the two apps to stop talking.
 
 Press **Sync now** (here, or on the round chip at the top of every PM screen) whenever you want both sides reconciled at once. The chip reads **Phone in sync** or **N waiting for phone**, and shows when the phone last checked in. Pressing it compares every linked task, keeps the later edit, and queues any new PM task for the phone.
@@ -147,11 +147,11 @@ PM keeps three things apart so the list in front of you is only what you have to
 
 | Screen | What is on it |
 | --- | --- |
-| **Today** (and **All tasks**) | Your real tasks, in order of what to do first. Nothing here is waiting for a decision. |
-| **To review** | Decisions waiting for you: the "maybe" tasks your phone found in TaskMind, and things you captured. None of it is a task until you say so. |
+| **Today** and **Tasks** | Your real tasks, in order of what to do first. Today also shows what is waiting for a decision at the top, as on the phone. |
+| **Inbox** | The same Inbox as on the phone. Decisions waiting for you: the "maybe" tasks your phone found in TaskMind, and things you captured. None of it is a task until you say so. |
 | **Discarded** | Tasks you dropped, TaskMind maybes you turned down, captured notes you dismissed, and deleted items. Nothing is lost; each can be brought back. |
 
-Tidying up never creates work. The badge on **To review** counts only decisions (a TaskMind maybe or a captured note). Tasks that merely have no project are listed under **Needs a home**, which is optional and not counted.
+Tidying up never creates work. The badge on **Inbox** counts only decisions (a TaskMind maybe or a captured note). Tasks that merely have no project are listed under **Needs a home**, which is optional and not counted.
 
 ### Time zone
 
@@ -159,15 +159,17 @@ PM runs on **India time (IST, UTC+5:30)** unless you change it. The clock beside
 
 ### Today
 
-Today shows, top to bottom:
+Today is laid out like **Today on the TaskMind phone app**, in the same order, and works from the same lists, so the two always agree:
 
-- **To review banner:** shown only when decisions are waiting; it takes you to **To review**.
-- **Waiting for your yes:** when TaskMind has maybes, they sit at the top of Today, in full, with **Add to my tasks** and **Not a task**. The same items are on the phone's Today; decide on either and the other follows.
-- **Do now:** the items you chose for today, ten by default and up to 30 (set **Focus size** in Settings). Drag tasks in, or use **✨ Plan my day** to have AI propose them.
-- **Needs action:** one card with **Overdue** (with **All to today** and **All to tomorrow**), **Due today** and **Chase today** (tasks waiting on someone whose chase date has come, and promises owed to you).
-- **Suggested:** the next four best tasks, each with its reason.
-- **Also worth a look** (folded away): promises due soon, assumptions to check, and **Close out the day**, which opens itself after your close-out time.
-- Today's meetings and free time from your calendar, beside the list. Drag a task onto free time to block it.
+1. **To decide:** new tasks your phone added. **Today** puts it on your day (on the phone too), **Later** sets it aside, **Keep** files it with no day, **Drop** deletes it. The newest three are shown; **See all** opens the Inbox.
+2. **Waiting for your yes:** TaskMind's maybes, in full, with **Add to my tasks** and **Not a task**.
+3. **Your day:** everything planned for today, whether you planned it here or on the phone. Drag to put it in order, tick to finish, ✕ to take it off today (it stays on your list). **Still open from earlier days** offers what you planned before and did not finish: **Today** for one, **All to today**, or **Unplan all**.
+4. **Suggested:** what is overdue or due today and not planned yet (marked **Overdue** or **Due today**), then the best of the rest, each with its reason. **＋ Today** adds one; **Add all** adds them all.
+5. **Waiting on:** tasks waiting on someone, and promises owed to you whose chase date has come.
+
+Beside the list: today's meetings and free time (drag a task onto free time to block it) and promises you owe in the next two days. If the phone is not connected yet, a bar at the top says so and links to Settings.
+
+**How "your day" syncs.** TaskMind plans a task for a day; PM reads the same plan. Planning a task here (Today, ＋ Today, dragging it into Your day, or ✨ Plan my day) puts it on the phone's day at the next sync, and ✕ takes it off both. **Settings → Profile → Day size** is how many tasks ✨ Plan my day picks; you can add more by hand.
 
 ### Capture and quick add
 
@@ -187,9 +189,9 @@ Example: `Send deck to @asha #payments !p1 fri 5pm ~30m`.
 
 Other ways to capture something for review:
 
-- **Brain dump** under **To review → Captured**: one item per line, or paste messy text and choose **✨ Split with AI**.
+- **Brain dump** under **Inbox → Captured**: one item per line, or paste messy text and choose **✨ Split with AI**.
 - **Share to PM** from your phone's share sheet (installed app).
-- **Import CSV / JSON** on the **To review** page.
+- **Import CSV / JSON** on the **Inbox** page.
 - Forwarded email, the Slack shortcut and the API (see Integrations).
 
 ### Your lists
@@ -198,21 +200,21 @@ Every task is in exactly one list, so a task never sits in two places:
 
 | List | What is in it |
 | --- | --- |
-| **To confirm** | New tasks TaskMind captured on your phone that you have not decided on yet. They wait in **To review** and are not in your day. |
+| **To decide** | New tasks TaskMind captured on your phone that you have not decided on yet. They are at the top of Today and in the Inbox, and are not in your day. |
 | **Active** | What you are doing: planned, due, or simply open. |
 | **Waiting** | Tasks that depend on someone else. |
 | **Later** | Kept on purpose, not for now. A Later task comes back to Active when you plan it, focus it, or its due date arrives. |
 | **Done** | Completed or dropped. |
 
-On **All tasks**, the tabs **Active / Waiting / Later / Done / Everything** (with counts) switch between them. A line at the top, "N new from TaskMind to confirm", opens the ones waiting for a decision. Open a task and use **List** under **Where it stands** to move it; a task waiting to be confirmed also shows a banner with **Today**, **Later** and **Keep**.
+On **Tasks**, the tabs **To decide** (only when something is waiting) **/ Active / Waiting / Later / Done / Everything**, with counts, switch between them. The list is grouped by when things are due (overdue, today, next 7 days, later, no date); change it with **Group by**. A task on today’s plan says **☀ Today**, and a task from the phone shows **⇄ Phone**. Open a task and use **List** under **Where it stands** to move it; a task waiting to be confirmed also shows a banner with **Today**, **Later** and **Keep**.
 
 Deciding a task in PM is final on the phone too: once you choose Today, Later or Keep (or change its priority, date, project or when it is planned), PM tells the phone, so it leaves the phone's review list as well. Choosing Later on the phone shows up here as Later. Editing only the title, description or AI details does not count as a decision.
 
-### To review
+### Inbox
 
-Open **To review** from the sidebar (or the bottom bar on a phone). It has three tabs:
+Open **Inbox** from the sidebar (or the bottom bar on a phone). It has three tabs:
 
-- **From TaskMind:** two groups. **New tasks** are ones your phone made and you have not decided on: **Today** plans it (and focuses it if Focus has room), **Later** keeps it for later, **Keep** accepts it as it is, **Drop** deletes it; **Keep all** and **All for later** do the whole group. Below them, **Maybe tasks** are items your phone was not sure about, with how sure it was and the words it came from: **Add to my tasks** puts it on your list at once (from version 20261221001200 of the database; the phone adds its own copy at its next sync and the two are linked, never duplicated); **Not a task** sends it to **Discarded**. A maybe someone already decided (on the phone, say) shows "already decided" and disappears.
+- **From your phone:** two groups. **To decide** are tasks your phone made and you have not decided on: **Today** puts it on your day here and on the phone, **Later** keeps it for later, **Keep** accepts it as it is, **Drop** deletes it; **Keep all** and **All for later** do the whole group. Below them, **Maybe tasks** are items your phone was not sure about, with how sure it was and the words it came from: **Add to my tasks** puts it on your list at once (from version 20261221001200 of the database; the phone adds its own copy at its next sync and the two are linked, never duplicated); **Not a task** sends it to **Discarded**. A maybe someone already decided (on the phone, say) shows "already decided" and disappears.
 - **Captured:** things you typed, forwarded, shared or dumped in. **Make a task** turns one into a task; **More** makes it a promise you owe or one owed to you, or splits it with AI; **Discard** sets it aside. **✨ Triage with AI** proposes a home for each; nothing moves until you apply.
 - **Needs a home:** tasks that have no project or area yet. **Move to** files them. This is tidying, so it is never counted on the badge.
 
@@ -261,7 +263,7 @@ On **All tasks**, the chips at the top (All, Tasks, Commitments, Deliverables, F
 
 Click any task to open its drawer. From the top it shows the title, the words it came from (for a TaskMind task), the **Description**, then **Where it stands**: type, project or area (with a Work or Personal hint), priority, status, due date and who. Everything else is under **Planning, repeats, tags and more** (reminder, estimate, story points, **Structure** (epic, story, sub-task), sprint, deliverable, bet, key result, parent, waiting on and chase date, repeat rule, custom fields, time block, tags), followed by sub-tasks, links, attachments and history. Links in the notes show their title and status.
 
-- Drag tasks between columns, lists, days, projects in the sidebar, and onto Focus. Everything you can drag also works from the keyboard: focus a card, press **Space**, move with the arrow keys, press **Space** again.
+- Drag tasks between columns, lists, days, projects in the sidebar, and onto Your day on Today. Everything you can drag also works from the keyboard: focus a card, press **Space**, move with the arrow keys, press **Space** again.
 - Recurring tasks make their next copy when you complete one.
 - A task blocked by another shows the blocker; when the blocker is done you get an "unblocked" notice.
 
@@ -346,7 +348,7 @@ These are the things a PM tracks besides tasks. Each has its own page in the sid
 
 A commitment is a promise with a person and a date: something **I owe** someone, or something **owed to me**.
 
-- Add one with quick add (`I owe Asha the deck fri`), from **More** under **To review → Captured**, or on the **Commitments** page.
+- Add one with quick add (`I owe Asha the deck fri`), from **More** under **Inbox → Captured**, or on the **Commitments** page.
 - Moving a date is a renegotiation: choose **Renegotiate date…** and give a reason. The old date, the reason and a slip count are kept.
 - Close it as **Kept**, **Broken**, **Renegotiated** or **Cancelled**. Mark one **At risk** early.
 - For promises owed to you, set a chase date. **✨ Draft a nudge** writes a polite follow-up for you to send.
@@ -412,7 +414,7 @@ A routine is a checklist that comes round on a rule, for example a monthly statu
 
 The **Weekly review** takes about 15 minutes and goes step by step:
 
-1. **Clear To review.**
+1. **Clear the Inbox.**
 2. **Overdue:** reschedule, do or drop each.
 3. **Gone quiet:** tasks untouched for three weeks.
 4. **Waiting on others:** chase or close.
@@ -466,7 +468,7 @@ AI runs only when you press a **✨** button or turn on background suggestions, 
 | Area | Actions |
 | --- | --- |
 | Today and planning | Plan my day, Write my morning brief, Help with the weekly review, What needs attention? |
-| To review | Split text into items, Triage captured items |
+| Inbox | Split text into items, Triage captured items |
 | Tasks and backlog | Break into sub-tasks, Sharpen title, estimate and priority, Refine backlog, Propose a sprint, Where does this belong? |
 | Sprints | Write stand-up digest, Summarise the retrospective |
 | Promises and deliverables | Find promises in text, Spot commitments likely to slip, Draft a nudge, Draft acceptance criteria, Do the tasks cover it? |
@@ -481,7 +483,7 @@ AI runs only when you press a **✨** button or turn on background suggestions, 
 - **Redaction:** email addresses and phone numbers are masked before sending.
 - **Log:** keep a record of each call, with its token count.
 - **Actions:** turn any action off, and edit the instructions behind it (with a reset to the default).
-- **Background suggestions:** Inbox triage and promise scanning, run hourly. They leave suggestions under **To review → Captured** to apply or dismiss.
+- **Background suggestions:** Inbox triage and promise scanning, run hourly. They leave suggestions under **Inbox → Captured** to apply or dismiss.
 - **Fill in details on new tasks:** completes thin tasks as described under **Details filled in for you**. On by default; undoable.
 - **Test:** reports how many seconds the reply took (under 4 s is fast, under 10 s a little slow, more is too slow).
 
@@ -506,7 +508,7 @@ All integrations are optional and live under **Settings → Integrations**. None
 | Resend | Domains → Inbound → webhook for `email.received` |
 | Cloudflare Email Routing | An Email Worker that POSTs JSON `{from, subject, text}` to the URL |
 
-3. Forward an email to the provider's address. It arrives under **To review → Captured** with the subject and what was written; the quoted thread and signature are dropped.
+3. Forward an email to the provider's address. It arrives under **Inbox → Captured** with the subject and what was written; the quoted thread and signature are dropped.
 
 Mail is accepted only from your sign-in address and the addresses under **Also accept mail from**. Everything else is refused and listed under **Recent messages**. If the address ever leaks, choose **Make new addresses**; the old ones stop working at once (the Slack address changes too).
 
@@ -562,7 +564,7 @@ Each delivery is JSON `{event, at, delivery, data}`. Failed deliveries are retri
 
 | Tab | What you set there |
 | --- | --- |
-| Profile | Name, time zone, week start, working hours, focus size, close-out time, theme, 12/24-hour clock, priority labels, what Today suggests (weights, with reset) |
+| Profile | Name, time zone, week start, working hours, day size, close-out time, theme, 12/24-hour clock, priority labels, what Today suggests (weights, with reset) |
 | AI | Keys, limits and privacy, AI actions and their instructions, background suggestions, recent AI calls |
 | TaskMind sync | Status, pause, where TaskMind tasks go, field mapping, sync log |
 | Calendar | Calendar addresses, sync now |

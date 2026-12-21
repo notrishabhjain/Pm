@@ -12,12 +12,12 @@ project and sign-in with **TaskMind** and keeps tasks in two-way sync with it.
 ## What's in it
 
 **Daily work**
-- **Today:** a ranked Focus list you can drag to reorder, with overdue and due
-  items and who to chase.
-  - Suggestions come with reasons.
-  - Close-out at the end of the day, which carries unfinished Focus items over.
-  - AI morning brief and day plan.
-- **To review:** the screen for decisions, kept apart from your task list.
+- **Today:** the same sections as TaskMind's Today on the phone: to decide,
+  maybes, your day (shared with the phone, drag to order), suggestions with
+  reasons, and who to chase.
+  - Unfinished days carry over with one tap.
+  - AI day plan.
+- **Inbox:** the screen for decisions, kept apart from your task list, like the phone's Inbox.
   - "Maybe" tasks from TaskMind: add to tasks, or turn down.
   - Captured items: brain dump (one line, one item), AI split, filing, and
     CSV/JSON import.
@@ -161,7 +161,7 @@ Against the release plan in the requirements doc:
   - meeting prep sheets;
   - notes linked to events;
   - prep and "what was agreed?" prompts.
-- To review: TaskMind "maybe" items to approve or reject, and background AI
+- Inbox: TaskMind "maybe" items to approve or reject, and background AI
   suggestions to apply or dismiss.
 - Reports:
   - Word and Excel export;

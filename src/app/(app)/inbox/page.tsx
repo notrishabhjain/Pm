@@ -77,7 +77,7 @@ export default function InboxPage() {
 
   return (
     <div>
-      <PageHeader title="To review" sub="Decisions waiting for you. None of this is on your task list until you say so."
+      <PageHeader title="Inbox" sub="The same Inbox as on your phone: what TaskMind added or was not sure about, and what you captured here. Decide here or there."
         actions={<>
           <label className="inline-flex cursor-pointer items-center rounded-lg border line bg-[var(--panel)] px-3.5 py-2 text-sm font-medium hover:bg-black/5">
             Import CSV / JSON
@@ -91,8 +91,8 @@ export default function InboxPage() {
           {unfiled.length ? <Button onClick={() => openAi({ action: "inbox_triage" })}>✨ Triage with AI</Button> : null}
         </>} />
 
-      <Tabs label="To review" value={active} onChange={setTab} tabs={[
-        { id: "tm", label: `From TaskMind${tmCount ? ` (${tmCount})` : ""}` },
+      <Tabs label="Inbox" value={active} onChange={setTab} tabs={[
+        { id: "tm", label: `From your phone${tmCount ? ` (${tmCount})` : ""}` },
         { id: "captured", label: `Captured${items.length ? ` (${items.length})` : ""}` },
         { id: "home", label: `Needs a home${unfiled.length ? ` (${unfiled.length})` : ""}` },
       ]} />

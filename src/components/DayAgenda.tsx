@@ -40,7 +40,7 @@ export function DayAgenda({ day, focus }: { day: string; focus: Task[] }) {
   };
 
   return (
-    <Card title="Your day" actions={<Link href="/calendar" className="text-xs text-brand-600">Calendar</Link>}>
+    <Card title="Agenda" actions={<Link href="/calendar" className="text-xs text-brand-600">Calendar</Link>}>
       {allDay.map((e) => <div key={e.id} className="mb-1 rounded bg-black/5 px-2 py-1 text-xs dark:bg-white/10">{e.title} · all day</div>)}
       {!timed.length && !free.length ? <Empty>No meetings or blocks today.</Empty> : null}
       <ul className="space-y-1 text-sm">

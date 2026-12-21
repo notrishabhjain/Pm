@@ -7,7 +7,8 @@ import { supabase } from "@/lib/supabase";
 import { errorText, useStore } from "@/lib/data/store";
 import { tzOf } from "@/lib/data/select";
 import { formatDue, fmtStamp, todayIn } from "@/lib/dates";
-import { rankBetween } from "@/lib/rank";
+import { ranksAfter } from "@/lib/rank";
+import { dayOrder, onDay, planFields } from "@/lib/today";
 import { TaskLine } from "./task/TaskRow";
 import { describeProposal, proposalsToOps, Refs } from "@/lib/ai/context";
 import type { AiSuggestion, Op, TmMaybe } from "@/lib/types";
@@ -159,55 +160,51 @@ function Suggestion({ s }: { s: AiSuggestion }) {
 }
 
 /**
- * New tasks the phone made on its own and has not had a decision on. The same three
- * choices as on the phone, and a choice here clears the mark on the phone too, so a
- * task never stays in one list after it has been moved out of it.
+ * To decide: new tasks the phone made on its own and has not had a decision on.
+ * The same choices as on the phone, and a choice here clears the mark on the
+ * phone too, so a task never stays in one list after it has been moved out of
+ * it. [limit] shows the newest few, for Today.
  */
-export function NewFromPhone() {
+export function NewFromPhone({ limit }: { limit?: number } = {}) {
   const { data, apply } = useStore();
   const tz = tzOf(data);
   const today = todayIn(tz);
   const tasks = newFromPhone(data.tasks).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
-  const focus = data.tasks.filter((t) => t.focus_on === today && !t.deleted_at && t.category !== "done" && t.category !== "dropped")
-    .sort((a, b) => ((a.focus_rank ?? "") < (b.focus_rank ?? "") ? -1 : 1));
-  const focusSize = data.profile?.focus_size ?? 10;
   if (!tasks.length) return null;
+  const last = data.tasks.filter((t) => onDay(t, today)).sort(dayOrder).at(-1)?.focus_rank ?? null;
 
   const todayOps = (ids: string[]): Op[] => {
-    let room = Math.max(0, focusSize - focus.length);
-    let last = focus.at(-1)?.focus_rank ?? null;
-    return ids.map((id) => {
-      const fields: Record<string, unknown> = { tm_inbox: false, planned_for: today };
-      if (room > 0) { last = rankBetween(last, null); fields.focus_on = today; fields.focus_rank = last; room--; }
-      return { op: "update", entity: "task", id, fields } as Op;
-    });
+    const ranks = ranksAfter(last, ids.length);
+    return ids.map((id, i) => ({ op: "update", entity: "task", id, fields: { ...planFields(today, null), focus_rank: ranks[i] } }) as Op);
   };
   const later = (ids: string[]): Op[] => ids.map((id) => ({ op: "update", entity: "task", id, fields: { tm_inbox: false, later_at: new Date().toISOString() } }) as Op);
   const keep = (ids: string[]): Op[] => ids.map((id) => ({ op: "update", entity: "task", id, fields: { tm_inbox: false } }) as Op);
   const drop = (ids: string[]): Op[] => ids.map((id) => ({ op: "delete", entity: "task", id }) as Op);
   const all = tasks.map((t) => t.id);
+  const shown = limit ? tasks.slice(0, limit) : tasks;
 
   return (
-    <section aria-label="New tasks from TaskMind" className="mb-6">
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold uppercase muted">New tasks · {tasks.length}</h3>
-        <span className="flex gap-1.5">
-          <Button size="sm" onClick={() => apply(keep(all), { label: `Kept ${all.length} as they are` })}>Keep all</Button>
+    <section aria-label="To decide" className="mb-6">
+      <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-base font-semibold">To decide<span className="ml-1.5 text-sm font-normal muted">{tasks.length} new from your phone</span></h2>
+        <span className="flex items-center gap-1.5">
+          <Button size="sm" onClick={() => apply(keep(all), { label: `Kept ${all.length} on your list` })}>Keep all</Button>
           <Button size="sm" onClick={() => apply(later(all), { label: `${all.length} kept for later` })}>All for later</Button>
+          {limit && tasks.length > limit ? <Link href="/inbox" className="text-sm text-brand-600 hover:underline">See all →</Link> : null}
         </span>
       </div>
-      <p className="mb-2 text-sm muted">Your phone added these because it was sure. Say when to do each. Until then they stay out of Today and Tasks.</p>
+      <p className="mb-2 text-xs muted">TaskMind added these. Say when to do each: Today puts it on your day (on the phone too), Keep files it with no day.</p>
       <ul className="panel divide-y line">
-        {tasks.map((t) => (
+        {shown.map((t) => (
           <li key={t.id}>
-            <TaskLine t={t} full extra={
-              <span className="flex gap-1">
-                <Button size="sm" tone="primary" onClick={() => apply(todayOps([t.id]), { label: `Today: ${t.title}` })}>Today</Button>
-                <Button size="sm" onClick={() => apply(later([t.id]), { label: `Later: ${t.title}` })}>Later</Button>
-                <Button size="sm" onClick={() => apply(keep([t.id]), { label: `Kept: ${t.title}` })} title="Keep it on your list with no day">Keep</Button>
-                <Button size="sm" tone="ghost" onClick={() => apply(drop([t.id]), { label: "Moved to Trash" })}>Drop</Button>
-              </span>
-            } />
+            <TaskLine t={t} full />
+            {/* the choices on their own row, so the title keeps the full width on a phone */}
+            <div className="flex flex-wrap gap-1.5 px-2 pb-2.5 pl-9">
+              <Button size="sm" tone="primary" onClick={() => apply(todayOps([t.id]), { label: `Today: ${t.title}` })}>Today</Button>
+              <Button size="sm" onClick={() => apply(later([t.id]), { label: `Later: ${t.title}` })}>Later</Button>
+              <Button size="sm" onClick={() => apply(keep([t.id]), { label: `Kept: ${t.title}` })} title="Keep it on your list with no day">Keep</Button>
+              <Button size="sm" tone="ghost" onClick={() => apply(drop([t.id]), { label: "Moved to Trash" })}>Drop</Button>
+            </div>
           </li>
         ))}
       </ul>

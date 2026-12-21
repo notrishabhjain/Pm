@@ -30,7 +30,7 @@ import { Button, cx, HealthDot, Menu } from "../ui";
 
 /** What you act on. Everything else is one tap away under "More". */
 const PRIMARY: [string, string, string][] = [
-  ["/", "Today", "☀"], ["/inbox", "To review", "📥"], ["/tasks", "All tasks", "☑"], ["/calendar", "Calendar", "📅"],
+  ["/", "Today", "☀"], ["/inbox", "Inbox", "📥"], ["/tasks", "Tasks", "☑"], ["/calendar", "Calendar", "📅"],
 ];
 const MORE: [string, string, string][] = [
   ["/plan", "Week plan", "🗓"], ["/portfolio", "Portfolio", "▦"], ["/commitments", "Commitments", "🤝"], ["/deliverables", "Deliverables", "📦"],
@@ -267,7 +267,7 @@ function BottomBar({ reviewCount, onMenu }: { reviewCount: number; onMenu: () =>
   return (
     <nav aria-label="Quick" className="no-print fixed inset-x-0 bottom-0 z-30 flex items-end border-t line bg-[var(--panel)] pb-[env(safe-area-inset-bottom)] md:hidden">
       {item("/", "Today", "☀")}
-      {item("/inbox", "Review", "📥", reviewCount)}
+      {item("/inbox", "Inbox", "📥", reviewCount)}
       <button type="button" aria-label="Add" onClick={() => openQuickAdd()} className="mx-1 mb-2 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-600 text-2xl text-white shadow-lg">＋</button>
       {item("/tasks", "Tasks", "☑")}
       <button type="button" onClick={onMenu} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] muted"><span aria-hidden className="text-lg leading-none">☰</span>Menu</button>
@@ -348,7 +348,7 @@ function InboxLink({ active, count }: { active: boolean; count: number }) {
   return (
     <Link ref={setNodeRef} href="/inbox" aria-current={active ? "page" : undefined}
       className={cx("flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition-colors", active ? "bg-brand-50 font-semibold text-brand-700 dark:bg-white/10 dark:text-white" : "text-[var(--ink)]/80 hover:bg-black/5 dark:hover:bg-white/5", isOver && "ring-2 ring-brand-500")}>
-      <span aria-hidden className="w-4 text-center">📥</span>To review
+      <span aria-hidden className="w-4 text-center">📥</span>Inbox
       {count ? <span className="ml-auto rounded-full bg-brand-600 px-1.5 py-px text-[10px] font-semibold text-white">{count}</span> : null}
     </Link>
   );
