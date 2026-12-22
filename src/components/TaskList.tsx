@@ -30,6 +30,8 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
   const enrichNow = useEnrichNow();
   const [filling, setFilling] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set());
+  const [choosing, setChoosing] = useState(false);
+  const stopChoosing = () => { setChoosing(false); setSel(new Set()); };
   const [more, setMore] = useState(false);
   const fields = useMemo(() => (spaceId ? data.customFields.filter((f) => f.space_id === spaceId).sort((a, b) => a.position - b.position) : []), [data.customFields, spaceId]);
   // counts on the type chips ignore the type filter itself, so they say what each chip would show
@@ -87,7 +89,7 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
   const bulk = async (make: (t: Task) => Op | null, label: string) => {
     const ops = chosen.map(make).filter((o): o is Op => !!o);
     if (ops.length) await apply(ops, { label: `${label} (${ops.length})` });
-    setSel(new Set());
+    stopChoosing();
   };
   const set = (patch: Partial<TaskFilters>) => onFilters({ ...filters, ...patch });
 
@@ -96,7 +98,7 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
       <div className="mb-4 space-y-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Tabs label="List" value={filters.list ?? (filters.categories?.length ? "active" : "all")} onChange={(v) => set({ list: v === "all" ? undefined : (v as TaskListId), categories: [] })} tabs={[
-            ...(listCounts.confirm > 0 || filters.list === "confirm" ? [{ id: "confirm", label: `To decide (${listCounts.confirm})` }] : []),
+            ...(listCounts.confirm > 0 || filters.list === "confirm" ? [{ id: "confirm", label: `New from phone (${listCounts.confirm})` }] : []),
             { id: "active", label: `Active (${listCounts.active})` },
             { id: "waiting", label: `Waiting (${listCounts.waiting})` },
             { id: "later", label: `Later (${listCounts.later})` },
@@ -193,22 +195,25 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
             label: s.name, onClick: () => bulk((t) => ({ op: "update", entity: "task", id: t.id, fields: { space_id: s.id, status_id: statusFor(data, s.id, t.category), sprint_id: null } }), `Moved to ${s.name}`),
           }))} />
           <Button size="sm" tone="danger" onClick={() => bulk((t) => ({ op: "delete", entity: "task", id: t.id }), "Moved to Trash")}>Delete</Button>
-          <button type="button" className="ml-auto text-xs" onClick={() => setSel(new Set())}>Clear</button>
+          <button type="button" className="ml-auto text-xs" onClick={stopChoosing}>Cancel</button>
         </div>
       ) : null}
 
       {list.length ? (
         <div className="panel p-2">
-          <div className="mb-1 px-2 max-sm:hidden"><Check label={<span className="text-xs muted">{list.length} task{list.length === 1 ? "" : "s"}</span>} checked={sel.size > 0 && sel.size === list.length} onChange={(v) => setSel(v ? new Set(list.map((t) => t.id)) : new Set())} /></div>
+          <div className="mb-1 flex items-center justify-between gap-2 px-2 text-xs">
+            {choosing ? (
+              <Check label={<span className="muted">All {list.length}</span>} checked={sel.size > 0 && sel.size === list.length} onChange={(v) => setSel(v ? new Set(list.map((t) => t.id)) : new Set())} />
+            ) : <span className="muted">{list.length} task{list.length === 1 ? "" : "s"}</span>}
+            <button type="button" aria-pressed={choosing} title="Choose several tasks to change together" className="rounded px-1.5 py-1 text-brand-600 hover:bg-black/5"
+              onClick={() => (choosing ? stopChoosing() : setChoosing(true))}>{choosing ? "Cancel" : "Select"}</button>
+          </div>
           {groups.map((g) => (
             <div key={g.key} className="mb-2">
               {g.label ? <h3 className="px-2 pt-2 text-xs font-semibold uppercase muted">{g.label} <span className="font-normal">({g.items.length})</span></h3> : null}
               {g.items.slice(0, 500).map((t) => (
-                <div key={t.id} className="flex items-center">
-                  <input type="checkbox" aria-label={`Select ${t.title}`} className="ml-2 h-3.5 w-3.5 accent-brand-600 max-sm:hidden" checked={sel.has(t.id)}
-                    onChange={(e) => setSel((s) => { const n = new Set(s); if (e.target.checked) n.add(t.id); else n.delete(t.id); return n; })} />
-                  <div className="min-w-0 flex-1"><DraggableTaskRow t={t} showSpace={showSpace} extra={fields.length ? <FieldChips t={t} fields={fields} /> : undefined} /></div>
-                </div>
+                <DraggableTaskRow key={t.id} t={t} showSpace={showSpace} extra={fields.length ? <FieldChips t={t} fields={fields} /> : undefined}
+                  select={choosing ? { on: sel.has(t.id), toggle: () => setSel((s) => { const n = new Set(s); if (!n.delete(t.id)) n.add(t.id); return n; }) } : undefined} />
               ))}
               {g.items.length > 500 ? <p className="px-2 text-xs muted">Showing 500 of {g.items.length}. Narrow the filter.</p> : null}
             </div>

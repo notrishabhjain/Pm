@@ -34,7 +34,8 @@ export function newFromPhone(tasks: Task[]): Task[] {
   return tasks.filter((t) => t.tm_inbox && !t.deleted_at && t.category !== "done" && t.category !== "dropped");
 }
 
-/** Things that need a yes or no from you: TaskMind maybes, new tasks from the phone, and captured items. Filing is never counted; it can wait. */
+/** The one number for "to decide", used by the badge, Today, the Inbox and the weekly review.
+ * Things that need a yes or no from you: TaskMind maybes, new tasks from the phone, and captured items. Filing is never counted; it can wait. */
 export function useReviewCount(): number {
   const { data } = useStore();
   const maybes = useMaybes();

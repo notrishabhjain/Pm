@@ -48,7 +48,7 @@ export function Matrix({ space }: { space: Space }) {
 
   return (
     <div>
-      <p className="mb-3 text-sm muted">Important means priority P0 or P1. Urgent means overdue or due by {formatDate(soon)}. Drag an item up or down to change its priority; change the due date to change its urgency.</p>
+      <p className="mb-3 text-sm muted">Important means priority P0 or P1. Urgent means overdue or due by {formatDate(soon)}. <span className="max-sm:hidden">Drag an item up or down to change its priority; change the due date to change its urgency.</span></p>
       <div className="grid gap-3 md:grid-cols-2">
         {QUADS.map((q) => <Quadrant key={q.id} spaceId={space.id} q={q} items={open.filter((t) => quadOf(t) === q.id)} />)}
       </div>

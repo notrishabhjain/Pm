@@ -52,7 +52,7 @@ function Portfolio() {
 
   return (
     <div>
-      <PageHeader title="Portfolio" sub="Drag to rank. The top three active projects count most in Today's suggestions."
+      <PageHeader title="Portfolio" sub="The order is your ranking. The top three active projects count most in Today's suggestions."
         actions={<>
           <Check label="Show done and archived" checked={showAll} onChange={setShowAll} />
           <Button onClick={() => openAi({ action: "portfolio_attention" })}>✨ What needs attention?</Button>

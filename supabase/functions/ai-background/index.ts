@@ -43,7 +43,18 @@ class Refs {
 
 const clean = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== ""));
 
-interface Profile { owner: string; time_zone: string; ai_redact: boolean; ai_log: boolean; ai_daily_cap_tokens: number; ai_background: { inbox_triage?: boolean; commitment_scan?: boolean } }
+interface Profile { owner: string; time_zone: string; ai_redact: boolean; ai_log: boolean; ai_daily_cap_tokens: number; ai_background: { inbox_triage?: boolean; commitment_scan?: boolean }; ai_background_state: { inbox_until?: string; commitments_at?: string } | null }
+
+/**
+ * Whether the model has answered, so the same items are not sent again. An
+ * answer with nothing to propose is an answer: before this only a stored
+ * suggestion counted, and quiet items were paid for again every hour.
+ */
+const answered = (r: string) => r === "ok" || r === "no_proposals" || r === "bad_reply";
+const remember = async (p: Profile, patch: Record<string, string>) => {
+  p.ai_background_state = { ...(p.ai_background_state ?? {}), ...patch };
+  await admin.from("pm_profile").update({ ai_background_state: p.ai_background_state }).eq("owner", p.owner);
+};
 
 async function run(p: Profile, actionId: string, title: string, items: ContextItem[], refs: Refs, source: string | undefined, input: string | undefined) {
   const owner = p.owner;
@@ -90,8 +101,9 @@ async function run(p: Profile, actionId: string, title: string, items: ContextIt
 async function inboxTriage(p: Profile): Promise<string> {
   const { data: last } = await admin.from("pm_ai_suggestion").select("created_at").eq("owner", p.owner).eq("action", "inbox_split")
     .order("created_at", { ascending: false }).limit(1).maybeSingle();
-  const since = last?.created_at ?? new Date(Date.now() - 86_400_000).toISOString();
-  const { data: inbox } = await admin.from("pm_inbox_item").select("id, text").eq("owner", p.owner).is("deleted_at", null)
+  const since = [p.ai_background_state?.inbox_until, last?.created_at].filter((x): x is string => !!x)
+    .sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1) ?? new Date(Date.now() - 86_400_000).toISOString();
+  const { data: inbox } = await admin.from("pm_inbox_item").select("id, text, captured_at").eq("owner", p.owner).is("deleted_at", null)
     .is("triaged_at", null).gt("captured_at", since).order("captured_at").limit(50);
   if (!inbox?.length) return "nothing";
   const refs = new Refs();
@@ -103,13 +115,16 @@ async function inboxTriage(p: Profile): Promise<string> {
     ...(people ?? []).map((x: { id: string; name: string }) => ({ ref: refs.ref("person", "p", x.id)!, type: "person", name: x.name })),
   ];
   const source = inbox.map((i: { text: string }) => i.text).join("\n");
-  return run(p, "inbox_split", `New Inbox items sorted (${inbox.length})`, items, refs, source, source);
+  const result = await run(p, "inbox_split", `New Inbox items sorted (${inbox.length})`, items, refs, source, source);
+  if (answered(result)) await remember(p, { inbox_until: inbox.at(-1)!.captured_at });
+  return result;
 }
 
 async function commitmentScan(p: Profile): Promise<string> {
   const { data: last } = await admin.from("pm_ai_suggestion").select("created_at").eq("owner", p.owner).eq("action", "commitments_slip_risk")
     .gt("created_at", new Date(Date.now() - 20 * 3600_000).toISOString()).limit(1).maybeSingle();
-  if (last) return "done_today";
+  const ran = p.ai_background_state?.commitments_at;
+  if (last || (ran && Date.parse(ran) > Date.now() - 20 * 3600_000)) return "done_today";
   const { data: cs } = await admin.from("pm_commitment").select("id, space_id, direction, person_id, what, due_at, status, priority, slip_count, chase_on")
     .eq("owner", p.owner).is("deleted_at", null).in("status", ["open", "at_risk", "renegotiated"]).limit(200);
   if (!cs?.length) return "nothing";
@@ -122,14 +137,16 @@ async function commitmentScan(p: Profile): Promise<string> {
     due: c.due_at ? new Date(c.due_at as string).toLocaleDateString("en-CA", { timeZone: p.time_zone }) : undefined,
     status: c.status, priority: c.priority, slipped: (c.slip_count as number) || undefined, chase_on: c.chase_on,
   }) as ContextItem);
-  return run(p, "commitments_slip_risk", "Promises that may slip", items, refs, undefined, undefined);
+  const result = await run(p, "commitments_slip_risk", "Promises that may slip", items, refs, undefined, undefined);
+  if (answered(result)) await remember(p, { commitments_at: new Date().toISOString() });
+  return result;
 }
 
 Deno.serve(async (req) => {
   const auth = req.headers.get("Authorization") ?? "";
   if (auth !== `Bearer ${SERVICE}`) return json(401, { error: "scheduler_only" });
   const { data: profiles } = await admin.from("pm_profile")
-    .select("owner, time_zone, ai_redact, ai_log, ai_daily_cap_tokens, ai_background");
+    .select("owner, time_zone, ai_redact, ai_log, ai_daily_cap_tokens, ai_background, ai_background_state");
   const results: Record<string, string> = {};
   for (const p of (profiles ?? []) as Profile[]) {
     try {

@@ -2,6 +2,7 @@
 
 import { queueEnrich } from "@/lib/data/enrich";
 import { tidyTitle } from "@/lib/tidyTitle";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { fmtStamp } from "@/lib/dates";
 import { LinkPreviews } from "@/components/LinkPreviews";
@@ -12,7 +13,7 @@ import { importFields, rowsFromText, type ImportRow } from "@/lib/import";
 import type { InboxItem, Op } from "@/lib/types";
 import { useUi } from "@/components/shell/ui-state";
 import { DraggableTaskRow } from "@/components/task/TaskRow";
-import { AiSuggestions, NewFromPhone, TaskMindMaybes } from "@/components/InboxExtras";
+import { AiSuggestions, ToDecide } from "@/components/InboxExtras";
 import { useMaybes } from "@/lib/data/maybes";
 import { Button, Card, Empty, Menu, Modal, PageHeader, Select, Tabs, Textarea } from "@/components/ui";
 
@@ -40,6 +41,7 @@ export default function InboxPage() {
   useEffect(() => {
     if (shared.current) return;
     const q = new URLSearchParams(window.location.search);
+    if (q.get("tab") === "captured") setTab("captured");
     const parts = [q.get("title"), q.get("text"), q.get("url")].map((v) => v?.trim()).filter((v): v is string => !!v);
     const text = [...new Set(parts)].join("\n").slice(0, 5000);
     if (!text) return;
@@ -92,17 +94,15 @@ export default function InboxPage() {
         </>} />
 
       <Tabs label="Inbox" value={active} onChange={setTab} tabs={[
-        { id: "tm", label: `From your phone${tmCount ? ` (${tmCount})` : ""}` },
+        { id: "tm", label: `To decide${tmCount ? ` (${tmCount})` : ""}` },
         { id: "captured", label: `Captured${items.length ? ` (${items.length})` : ""}` },
         { id: "home", label: `Needs a home${unfiled.length ? ` (${unfiled.length})` : ""}` },
       ]} />
 
       {active === "tm" ? (
         <div>
-          <NewFromPhone />
-          <h3 className="mb-1 text-xs font-semibold uppercase muted">Maybe tasks · {maybes.data?.length ?? 0}</h3>
-          <p className="mb-3 text-sm muted">Your phone found these but was not sure they are real tasks. Add the ones that are; the rest go to Discarded, where you can bring them back.</p>
-          <TaskMindMaybes />
+          <ToDecide />
+          <p className="text-xs muted">What you turn down goes to <Link className="underline" href="/discarded">Discarded</Link>, where you can bring it back.</p>
         </div>
       ) : null}
 
@@ -147,7 +147,7 @@ export default function InboxPage() {
       ) : null}
 
       {active === "home" ? (
-        <Card title="Tasks with no project or area" actions={<span className="text-xs muted">Optional. They work fine here; drag onto the sidebar to file.</span>}>
+        <Card title="Tasks with no project or area" actions={<span className="text-xs muted">Optional. They work fine here<span className="max-sm:hidden">; drag onto the sidebar to file</span>.</span>}>
           {unfiled.length ? unfiled.map((t) => (
             <DraggableTaskRow key={t.id} t={t} showSpace={false} extra={
               <Select aria-label="Move to" value="" onChange={(e) => e.target.value && moveToSpace(t, e.target.value)} className="py-0.5 text-xs">
