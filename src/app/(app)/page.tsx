@@ -14,25 +14,24 @@ import type { Commitment, Op, Task } from "@/lib/types";
 import { useUi } from "@/components/shell/ui-state";
 import { DraggableTaskRow, SortableTaskRow } from "@/components/task/TaskRow";
 import { DayAgenda } from "@/components/DayAgenda";
-import { NewFromPhone, TaskMindMaybes } from "@/components/InboxExtras";
-import { newFromPhone, useMaybes } from "@/lib/data/maybes";
+import { ToDecide } from "@/components/InboxExtras";
+import { useReviewCount } from "@/lib/data/maybes";
 import { usePhoneSync } from "@/lib/data/phoneSync";
 import { Button, cx, Empty, PageHeader, PriorityBadge, Spinner } from "@/components/ui";
 
 /**
  * Today, in the same order as TaskMind's Today on the phone, so the two read
  * as one list:
- *   1. To decide            new tasks from the phone (Today, Later, Keep, Drop)
- *   2. Waiting for your yes  TaskMind's maybes
- *   3. Your day             planned for today, here or on the phone; drag to order
- *   4. Suggested            due today or late, and what scores highest, with why
- *   5. Waiting on           what others owe you, and promises due soon
+ *   1. To decide            new tasks from the phone, and the ones it was not sure of
+ *   2. Your day             planned for today, here or on the phone; drag to order
+ *   3. Suggested            due today or late, and what scores highest, with why
+ *   4. Waiting on           what others owe you, and promises due soon
  * The agenda sits on the right. Everything decided here reaches the phone.
  */
 export default function TodayPage() {
   const { data, apply, loading } = useStore();
   const { openAi } = useUi();
-  const maybes = useMaybes();
+  const decideCount = useReviewCount();
   const phone = usePhoneSync();
   const tz = tzOf(data);
   const today = todayIn(tz);
@@ -44,7 +43,6 @@ export default function TodayPage() {
   const earlier = useMemo(() => tasks.filter((t) => carriedOver(t, today)).sort(dayOrder), [tasks, today]);
   const due = useMemo(() => tasks.filter((t) => dueNow(t, today, tz) && t.category !== "waiting")
     .sort((a, b) => (a.due_at! < b.due_at! ? -1 : 1)), [tasks, today, tz]);
-  const toDecide = newFromPhone(tasks);
   const waiting = useMemo(() => tasks.filter((t) => isOpenTask(t) && t.category === "waiting" && !t.tm_inbox && !dayIds.has(t.id))
     .sort((a, b) => (a.chase_on ?? a.due_at ?? "9999") < (b.chase_on ?? b.due_at ?? "9999") ? -1 : 1), [tasks, dayIds]);
   const owed = data.commitments.filter((c) => c.direction === "owed" && ["open", "at_risk", "renegotiated"].includes(c.status)
@@ -98,7 +96,6 @@ export default function TodayPage() {
 
   const hr = hourIn(tz, now);
   const hello = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
-  const decideCount = toDecide.length + (maybes.data?.length ?? 0);
   const sync = phone.data;
 
   return (
@@ -116,19 +113,11 @@ export default function TodayPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
           {/* 1. To decide */}
-          {toDecide.length ? <NewFromPhone limit={3} /> : null}
+          <ToDecide limit={3} />
 
-          {/* 2. Waiting for your yes */}
-          {maybes.data?.length ? (
-            <Section title="Waiting for your yes" count={maybes.data.length}
-              note="TaskMind was not sure these are tasks. Add or say no, here or on your phone.">
-              <TaskMindMaybes limit={3} />
-            </Section>
-          ) : null}
-
-          {/* 3. Your day */}
+          {/* 2. Your day */}
           <Section title="Your day" count={day.length} countLabel="left"
-            note="Planned for today here or on your phone. Drag to put them in order; tick when done.">
+            note="Planned for today here or on your phone. Tick when done.">
             <div ref={setNodeRef} className={cx("panel min-h-16 p-1", isOver && "ring-2 ring-brand-500")}>
               <SortableContext items={day.map((t) => `task:${t.id}`)} strategy={verticalListSortingStrategy}>
                 {day.map((t) => (
@@ -139,7 +128,7 @@ export default function TodayPage() {
                   } />
                 ))}
               </SortableContext>
-              {!day.length ? <Empty>Nothing planned yet. Add from Suggested below, drag a task here, or press ✨ Plan my day.</Empty> : null}
+              {!day.length ? <Empty>Nothing planned yet. Add from Suggested below, or press ✨ Plan my day.</Empty> : null}
             </div>
             {earlier.length ? (
               <div className="mt-3 rounded-lg border line px-3 py-2">
@@ -158,7 +147,7 @@ export default function TodayPage() {
             ) : null}
           </Section>
 
-          {/* 4. Suggested */}
+          {/* 3. Suggested */}
           {suggestions.length ? (
             <Section title="Suggested" count={suggestions.length}
               note="Not planned yet. Add the ones that belong to today."
@@ -176,7 +165,7 @@ export default function TodayPage() {
             </Section>
           ) : null}
 
-          {/* 5. Waiting on */}
+          {/* 4. Waiting on */}
           {waiting.length || owed.length ? (
             <Section title="Waiting on" count={waiting.length + owed.length}
               more={waiting.length > 5 ? { href: "/tasks?list=waiting", label: "See all" } : undefined}>

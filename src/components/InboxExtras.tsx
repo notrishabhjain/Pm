@@ -20,17 +20,15 @@ import { Badge, Button, Card, Check, Empty } from "./ui";
  * FR-SYN-9: TaskMind's "maybes" (things it found but was not sure were tasks).
  * "Add" makes the task here at once (pm_tm_approve); the phone adds its own
  * copy when it next syncs and the two are linked, so it is never added twice.
- * Turned-down ones move to the Discarded screen. [limit] shows the first few,
- * for Today.
+ * Turned-down ones move to the Discarded screen.
  */
-export function TaskMindMaybes({ limit }: { limit?: number } = {}) {
+function MaybeItem({ m }: { m: TmMaybe }) {
   const { data, toast, reload } = useStore();
   const qc = useQueryClient();
   const tz = tzOf(data);
-  const { data: items, isLoading } = useMaybes();
-  const [busy, setBusy] = useState<string | null>(null);
-  const decide = async (m: TmMaybe, decision: "APPROVED" | "REJECTED") => {
-    setBusy(m.id);
+  const [busy, setBusy] = useState(false);
+  const decide = async (decision: "APPROVED" | "REJECTED") => {
+    setBusy(true);
     let done: unknown = null;
     let error: { message?: string; code?: string } | null = null;
     let added: string | null = null;
@@ -47,7 +45,7 @@ export function TaskMindMaybes({ limit }: { limit?: number } = {}) {
       const r = await supabase.rpc("pm_tm_decide", { p_id: m.id, p_decision: decision });
       done = r.data; error = r.error;
     }
-    setBusy(null);
+    setBusy(false);
     if (error) { toast({ text: errorText(error), tone: "error" }); return; }
     // false: it was already decided (on the phone, or in another tab). Say so instead of pretending.
     toast({
@@ -62,39 +60,23 @@ export function TaskMindMaybes({ limit }: { limit?: number } = {}) {
     void qc.invalidateQueries({ queryKey: ["tm-maybes"] });
     if (added) { await reload(); queueEnrich([added]); }
   };
-  if (isLoading) return <p className="text-sm muted">Loading…</p>;
-  if (!items?.length) {
-    return <Empty>Nothing waiting from TaskMind. When your phone finds something it is not sure is a task, it shows up here instead of on your list.</Empty>;
-  }
-  const shown = limit ? items.slice(0, limit) : items;
   return (
-    <>
-      <ul className="space-y-3">
-        {shown.map((m) => (
-          <li key={m.id} className="panel flex flex-col gap-3 p-4 sm:flex-row sm:items-start">
-            <div className="min-w-0 flex-1">
-              <div className="whitespace-normal break-words font-medium">{m.title}</div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs muted">
-                <span>{m.source_label ?? m.source_type}</span>
-                {m.occurred_at ? <span>· {fmtStamp(m.occurred_at)}</span> : null}
-                {m.due_at ? <span>· due {formatDue(m.due_at, false, tz)}</span> : null}
-                {m.confidence != null ? <Badge>{Math.round(m.confidence * 100)}% sure</Badge> : null}
-              </div>
-              {m.notes ? <p className="mt-2 whitespace-pre-wrap break-words text-sm">{m.notes}</p> : null}
-              {m.evidence ? <p className="mt-2 whitespace-pre-wrap break-words border-l-2 border-brand-500 pl-2 text-xs italic">“{m.evidence}”</p> : null}
-              {m.reasoning ? <p className="mt-1 whitespace-pre-wrap break-words text-xs muted">{m.reasoning}</p> : null}
-            </div>
-            <div className="flex shrink-0 gap-2">
-              <Button tone="primary" disabled={busy === m.id} onClick={() => decide(m, "APPROVED")}>Add to my tasks</Button>
-              <Button disabled={busy === m.id} onClick={() => decide(m, "REJECTED")}>Not a task</Button>
-            </div>
-          </li>
-        ))}
-      </ul>
-      {limit && items.length > limit ? (
-        <p className="mt-2 text-sm"><Link className="underline" href="/inbox">See all {items.length} maybes</Link></p>
-      ) : null}
-    </>
+    <li className="px-2 py-3">
+      <p className="text-xs font-medium text-amber-700 dark:text-amber-300">Is this a task?</p>
+      <div className="mt-0.5 whitespace-normal break-words text-sm font-medium">{m.title}</div>
+      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs muted">
+        <span>{m.source_label ?? m.source_type}</span>
+        {m.occurred_at ? <span>· {fmtStamp(m.occurred_at)}</span> : null}
+        {m.due_at ? <span>· due {formatDue(m.due_at, false, tz)}</span> : null}
+        {m.confidence != null ? <Badge>{Math.round(m.confidence * 100)}% sure</Badge> : null}
+      </div>
+      {m.notes ? <p className="mt-1.5 whitespace-pre-wrap break-words text-xs">{m.notes}</p> : null}
+      {m.evidence ? <p className="mt-1.5 whitespace-pre-wrap break-words border-l-2 border-brand-500 pl-2 text-xs italic muted">“{m.evidence}”</p> : null}
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <Button size="sm" tone="primary" disabled={busy} onClick={() => decide("APPROVED")}>Add to my tasks</Button>
+        <Button size="sm" tone="ghost" disabled={busy} onClick={() => decide("REJECTED")}>Not a task</Button>
+      </div>
+    </li>
   );
 }
 
@@ -160,17 +142,24 @@ function Suggestion({ s }: { s: AiSuggestion }) {
 }
 
 /**
- * To decide: new tasks the phone made on its own and has not had a decision on.
- * The same choices as on the phone, and a choice here clears the mark on the
- * phone too, so a task never stays in one list after it has been moved out of
- * it. [limit] shows the newest few, for Today.
+ * To decide: the one list of what needs a yes or no, the same as on the phone.
+ * First the tasks the phone made on its own (Today, Later, Keep, Drop), then
+ * the ones it was not sure of. A choice here clears it on the phone too, so
+ * nothing stays in the list after it was decided. [limit] shows the newest
+ * few, for Today, with the notes captured here counted in, so the number is
+ * the same as on the Inbox badge.
  */
-export function NewFromPhone({ limit }: { limit?: number } = {}) {
+export function ToDecide({ limit }: { limit?: number } = {}) {
   const { data, apply } = useStore();
   const tz = tzOf(data);
   const today = todayIn(tz);
   const tasks = newFromPhone(data.tasks).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
-  if (!tasks.length) return null;
+  const { data: maybes, isLoading } = useMaybes();
+  const sure = tasks.length, unsure = maybes?.length ?? 0;
+  const captured = limit ? data.inbox.filter((i) => !i.triaged_at).length : 0;
+  const total = sure + unsure + captured;
+  if (!total) return limit ? null : isLoading ? <p className="text-sm muted">Loading…</p>
+    : <Empty>Nothing to decide. New tasks from your phone, and the ones it is not sure about, show up here.</Empty>;
   const last = data.tasks.filter((t) => onDay(t, today)).sort(dayOrder).at(-1)?.focus_rank ?? null;
 
   const todayOps = (ids: string[]): Op[] => {
@@ -182,19 +171,23 @@ export function NewFromPhone({ limit }: { limit?: number } = {}) {
   const drop = (ids: string[]): Op[] => ids.map((id) => ({ op: "delete", entity: "task", id }) as Op);
   const all = tasks.map((t) => t.id);
   const shown = limit ? tasks.slice(0, limit) : tasks;
+  // always at least one unsure one, so they are not hidden behind the others
+  const asked = (maybes ?? []).slice(0, limit ? Math.max(1, limit - shown.length) : undefined);
 
   return (
-    <section aria-label="To decide" className="mb-6">
+    <section aria-label="To decide" className={limit ? undefined : "mb-6"}>
       <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-semibold">To decide<span className="ml-1.5 text-sm font-normal muted">{tasks.length} new from your phone</span></h2>
+        <h2 className="text-base font-semibold">To decide<span className="ml-1.5 text-sm font-normal muted">{total}</span></h2>
         <span className="flex items-center gap-1.5">
-          <Button size="sm" onClick={() => apply(keep(all), { label: `Kept ${all.length} on your list` })}>Keep all</Button>
-          <Button size="sm" onClick={() => apply(later(all), { label: `${all.length} kept for later` })}>All for later</Button>
-          {limit && tasks.length > limit ? <Link href="/inbox" className="text-sm text-brand-600 hover:underline">See all →</Link> : null}
+          {sure > 1 ? <>
+            <Button size="sm" title="Keep every new task on your list, with no day" onClick={() => apply(keep(all), { label: `Kept ${all.length} on your list` })}>Keep all new</Button>
+            <Button size="sm" onClick={() => apply(later(all), { label: `${all.length} kept for later` })}>All for later</Button>
+          </> : null}
+          {limit && total > shown.length + asked.length ? <Link href="/inbox" className="text-sm text-brand-600 hover:underline">See all →</Link> : null}
         </span>
       </div>
-      <p className="mb-2 text-xs muted">TaskMind added these. Say when to do each: Today puts it on your day (on the phone too), Keep files it with no day.</p>
-      <ul className="panel divide-y line">
+      <p className="mb-2 text-xs muted">From TaskMind on your phone. Decide here or there; it counts in both.</p>
+      {shown.length || asked.length ? <ul className="panel divide-y line">
         {shown.map((t) => (
           <li key={t.id}>
             <TaskLine t={t} full />
@@ -207,7 +200,9 @@ export function NewFromPhone({ limit }: { limit?: number } = {}) {
             </div>
           </li>
         ))}
-      </ul>
+        {asked.map((m) => <MaybeItem key={m.id} m={m} />)}
+      </ul> : null}
+      {captured ? <p className="mt-2 text-sm"><Link className="text-brand-600 hover:underline" href="/inbox?tab=captured">{captured} captured note{captured === 1 ? "" : "s"} to sort →</Link></p> : null}
     </section>
   );
 }

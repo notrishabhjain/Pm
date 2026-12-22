@@ -22,7 +22,13 @@ import { Badge, cx, KindBadge, PriorityBadge } from "../ui";
  * line rather than ending in "…". [full] also shows the whole description,
  * for lists where each item is read and decided on (new from the phone).
  */
-export function TaskLine({ t, showSpace = true, extra, handle, compact, full }: { t: Task; showSpace?: boolean; extra?: ReactNode; handle?: ReactNode; compact?: boolean; full?: boolean }) {
+export function TaskLine({ t, showSpace = true, extra, handle, handleOnPhone = true, compact, full, select }: {
+  t: Task; showSpace?: boolean; extra?: ReactNode; handle?: ReactNode;
+  /** false when there is nothing to drop the row on, on a phone: the grip is then left out there */
+  handleOnPhone?: boolean; compact?: boolean; full?: boolean;
+  /** while choosing several tasks: the row's one checkbox chooses it instead of completing it */
+  select?: { on: boolean; toggle: () => void };
+}) {
   const data = useData();
   const { openTask } = useUi();
   const { complete } = useTaskActions();
@@ -54,9 +60,13 @@ export function TaskLine({ t, showSpace = true, extra, handle, compact, full }: 
   return (
     <div className="group flex flex-wrap items-start gap-x-2.5 gap-y-1 rounded-lg px-2 py-2 hover:bg-black/[0.03] sm:flex-nowrap dark:hover:bg-white/[0.04]">
       {handle}
-      <input type="checkbox" aria-label={done ? `Reopen ${t.title}` : `Complete ${t.title}`} className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600"
-        checked={t.category === "done"} onChange={() => complete(t)} />
-      <button type="button" className="min-w-0 flex-1 text-left" onClick={() => openTask(t.id)}>
+      {select ? (
+        <input type="checkbox" aria-label={`Select ${t.title}`} className="mt-0.5 h-4 w-4 shrink-0 accent-amber-600" checked={select.on} onChange={select.toggle} />
+      ) : (
+        <input type="checkbox" aria-label={done ? `Reopen ${t.title}` : `Complete ${t.title}`} className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600"
+          checked={t.category === "done"} onChange={() => complete(t)} />
+      )}
+      <button type="button" className="min-w-0 flex-1 text-left" onClick={() => (select ? select.toggle() : openTask(t.id))}>
         <span className={cx("block whitespace-normal break-words text-sm", done && "line-through muted")}>
           {t.item_type !== "task" && t.item_type !== "subtask" ? <span className="mr-1 text-[10px] uppercase muted">{t.item_type}</span> : null}
           {t.title}
@@ -79,7 +89,7 @@ export function TaskLine({ t, showSpace = true, extra, handle, compact, full }: 
         ) : null}
       </button>
       {/* on a phone the dates and badges drop under the title, so the title keeps the full width */}
-      <div className={cx("flex shrink-0 items-center gap-1.5 max-sm:basis-full max-sm:flex-wrap", handle ? "max-sm:pl-[3.25rem]" : "max-sm:pl-[1.625rem]")}>
+      <div className={cx("flex shrink-0 items-center gap-1.5 max-sm:basis-full max-sm:flex-wrap", handle && handleOnPhone ? "max-sm:pl-[3.25rem]" : "max-sm:pl-[1.625rem]")}>
         {extra}
         {kids.length ? <Badge title="Sub-tasks done">{kids.filter((k) => k.category === "done").length}/{kids.length} sub-tasks</Badge> : null}
         {t.recurrence_rule ? <span title={describeRule(t.recurrence_rule) ?? ""} aria-label="Repeats" className="text-xs muted">↻</span> : null}
@@ -102,16 +112,16 @@ export function TaskLine({ t, showSpace = true, extra, handle, compact, full }: 
   );
 }
 
-const Grip = (p: Record<string, unknown>) => (
-  <button type="button" aria-label="Drag to move" className="cursor-grab touch-none px-0.5 text-xs muted opacity-40 group-hover:opacity-100" {...p}>⋮⋮</button>
+const Grip = ({ onPhone, ...p }: Record<string, unknown> & { onPhone?: boolean }) => (
+  <button type="button" aria-label="Drag to move" className={cx("cursor-grab touch-none px-0.5 text-xs muted opacity-40 group-hover:opacity-100", !onPhone && "max-sm:hidden")} {...p}>⋮⋮</button>
 );
 
 /** A row that can be dragged onto a space, sprint, Focus or a board column. */
-export function DraggableTaskRow({ t, showSpace, extra, compact }: { t: Task; showSpace?: boolean; extra?: ReactNode; compact?: boolean }) {
+export function DraggableTaskRow({ t, showSpace, extra, compact, select }: { t: Task; showSpace?: boolean; extra?: ReactNode; compact?: boolean; select?: { on: boolean; toggle: () => void } }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `task:${t.id}`, data: { type: "task", task: t } });
   return (
     <div ref={setNodeRef} className={cx(isDragging && "opacity-40")}>
-      <TaskLine t={t} showSpace={showSpace} extra={extra} compact={compact} handle={<Grip {...attributes} {...listeners} />} />
+      <TaskLine t={t} showSpace={showSpace} extra={extra} compact={compact} select={select} handleOnPhone={!!compact} handle={<Grip onPhone={!!compact} {...attributes} {...listeners} />} />
     </div>
   );
 }
@@ -121,7 +131,7 @@ export function SortableTaskRow({ t, showSpace, extra, container }: { t: Task; s
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: `task:${t.id}`, data: { type: "task", task: t, container } });
   return (
     <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cx(isDragging && "opacity-40")}>
-      <TaskLine t={t} showSpace={showSpace} extra={extra} handle={<Grip {...attributes} {...listeners} />} />
+      <TaskLine t={t} showSpace={showSpace} extra={extra} handle={<Grip onPhone {...attributes} {...listeners} />} />
     </div>
   );
 }

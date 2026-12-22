@@ -34,7 +34,7 @@ export function Button({ tone = "default", size = "md", className, ...p }: Butto
 }
 
 export function Input({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...p} className={cx("w-full rounded-lg border line bg-[var(--panel)] px-3 py-2 text-sm outline-none focus:border-brand-500", className)} />;
+  return <input {...p} className={cx(/(^|\s)w-/.test(className ?? "") ? null : "w-full", "rounded-lg border line bg-[var(--panel)] px-3 py-2 text-sm outline-none focus:border-brand-500", className)} />;
 }
 
 export function Textarea({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) {

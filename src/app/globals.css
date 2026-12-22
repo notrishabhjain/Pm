@@ -34,7 +34,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 0.875rem; box-shadow: 0 1px 2px rgb(15 23 42 / 0.04); }
 .muted { color: var(--muted); }
-.line { border-color: var(--line); }
+.line, .divide-y.line > * { border-color: var(--line); }
 .hairline { border-top: 1px solid var(--line); }
 
 /* visible focus everywhere (NFR-ACC-1) */

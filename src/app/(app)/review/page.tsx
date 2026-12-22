@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useStore } from "@/lib/data/store";
 import { isOpenTask, isTaskOverdue, tzOf } from "@/lib/data/select";
 import { addDays, daysBetween, dueToIso, startOfWeek, todayIn, toZoned } from "@/lib/dates";
+import { useReviewCount } from "@/lib/data/maybes";
 import { useTaskActions } from "@/lib/data/actions";
 import type { Task } from "@/lib/types";
 import { useUi } from "@/components/shell/ui-state";
@@ -26,7 +27,8 @@ export default function ReviewPage() {
   const done = data.reviews.find((r) => r.kind === "weekly" && r.period_start === week && r.completed_at);
 
   const open = data.tasks.filter((t) => isOpenTask(t) && t.item_type !== "epic");
-  const inbox = data.inbox.filter((i) => !i.triaged_at).length + open.filter((t) => !t.space_id).length;
+  const toDecide = useReviewCount();
+  const homeless = open.filter((t) => !t.space_id && !t.tm_inbox).length;
   const overdue = open.filter((t) => isTaskOverdue(t, tz));
   const stale = open.filter((t) => !isTaskOverdue(t, tz) && daysBetween(toZoned(t.last_touched_at, tz).date, today) >= 21);
   const waiting = open.filter((t) => t.category === "waiting");
@@ -56,7 +58,13 @@ export default function ReviewPage() {
         ))}
       </ol>
       <Card title={STEPS[step]}>
-        {step === 0 ? (inbox ? <p className="text-sm">{inbox} item(s) to file. <Link href="/inbox" className="text-brand-600 underline">Open the Inbox</Link></p> : <Empty>The Inbox is empty.</Empty>) : null}
+        {step === 0 ? (toDecide || homeless ? (
+          <p className="text-sm">
+            {toDecide ? <>{toDecide} to decide. </> : <>Nothing left to decide. </>}
+            {homeless ? <>{homeless} task{homeless === 1 ? " has" : "s have"} no project or area; filing {homeless === 1 ? "it" : "them"} is optional. </> : null}
+            <Link href="/inbox" className="text-brand-600 underline">Open the Inbox</Link>
+          </p>
+        ) : <Empty>The Inbox is empty.</Empty>) : null}
         {step === 1 ? (overdue.length ? overdue.map((t) => <TaskLine key={t.id} t={t} extra={actions(t)} />) : <Empty>Nothing overdue.</Empty>) : null}
         {step === 2 ? (stale.length ? stale.map((t) => <TaskLine key={t.id} t={t} extra={actions(t)} />) : <Empty>Nothing has gone quiet for three weeks.</Empty>) : null}
         {step === 3 ? (waiting.length ? waiting.map((t) => <TaskLine key={t.id} t={t} extra={<Button size="sm" onClick={() => apply([{ op: "update", entity: "task", id: t.id, fields: { chase_on: addDays(today, 1) } }], { label: "Chase set for tomorrow" })}>Chase tomorrow</Button>} />) : <Empty>Nothing waiting on others.</Empty>) : null}

@@ -32,6 +32,8 @@ for f in "$HERE"/taskmind/schema.sql "$HERE"/taskmind/schema_v{2,3,4,5,6,7}.sql;
 for pass in 1 2; do
   for f in "$ROOT"/supabase/migrations/*.sql; do "${PSQL[@]}" -f "$f" >/dev/null; done
 done
+# TaskMind's own copy of the field-by-field merge, over ours: the two must agree
+"${PSQL[@]}" -f "$HERE/taskmind/schema_v9.sql" >/dev/null
 "${PSQL[@]}" -c "grant select, insert, update, delete on all tables in schema public to authenticated; grant usage, select on all sequences in schema public to authenticated;" >/dev/null
 
 fail=0

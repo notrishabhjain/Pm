@@ -10,6 +10,7 @@ import type {
   Bet, Objective, KeyResult, ReportDraft,
 } from "../types";
 import { ENTITY_TABLE } from "../types";
+import { Refresher, tablesTouched } from "./refresh";
 
 /**
  * All of one person's data, loaded once and kept fresh by Supabase Realtime.
@@ -114,7 +115,8 @@ export async function fetchAll<T>(table: string, build?: (q: any) => any): Promi
   for (let from = 0; ; from += page) {
     let q = supabase.from(table).select("*");
     if (build) q = build(q);
-    const { data, error } = await q.range(from, from + page - 1);
+    // a fixed order, or rows can repeat or go missing between pages
+    const { data, error } = await q.order("id").range(from, from + page - 1);
     if (error) throw new Error(`${table}: ${error.message}`);
     out.push(...((data ?? []) as T[]));
     if (!data || data.length < page) break;
@@ -122,19 +124,32 @@ export async function fetchAll<T>(table: string, build?: (q: any) => any): Promi
   return out;
 }
 
-async function loadAll(): Promise<Data> {
-  const [profile, notifications, ...rest] = await Promise.all([
-    supabase.from("pm_profile").select("*").maybeSingle().then((r) => (r.data ?? null) as Profile | null),
-    supabase.from("pm_notification").select("*").order("fire_at", { ascending: false }).limit(100).then((r) => (r.data ?? []) as NotificationRow[]),
-    ...TABLES.map((t) => fetchAll(t.table, (q) => {
-      const base = t.soft ? q.is("deleted_at", null) : q;
-      return t.narrow ? t.narrow(base) : base;
-    })),
-  ]);
-  const d: Record<string, unknown> = { profile, notifications };
-  TABLES.forEach((t, i) => (d[t.key] = rest[i]));
-  return d as unknown as Data;
+const ALL_TABLES = [...TABLES.map((t) => t.table), "pm_notification", "pm_profile"];
+
+/** Reads [tables] and returns the parts of [Data] they hold. */
+async function loadTables(tables: string[]): Promise<Partial<Data>> {
+  const d: Record<string, unknown> = {};
+  await Promise.all(tables.map(async (table) => {
+    if (table === "pm_profile") {
+      const { data, error } = await supabase.from(table).select("*").maybeSingle();
+      if (error) throw new Error(`${table}: ${error.message}`);
+      d.profile = data ?? null;
+    } else if (table === "pm_notification") {
+      const { data, error } = await supabase.from(table).select("*").order("fire_at", { ascending: false }).limit(100);
+      if (error) throw new Error(`${table}: ${error.message}`);
+      d.notifications = data ?? [];
+    } else {
+      const t = TABLES.find((x) => x.table === table);
+      if (t) d[t.key] = await fetchAll(t.table, (q) => {
+        const base = t.soft ? q.is("deleted_at", null) : q;
+        return t.narrow ? t.narrow(base) : base;
+      });
+    }
+  }));
+  return d as Partial<Data>;
 }
+
+const loadAll = async () => (await loadTables(ALL_TABLES)) as Data;
 
 const EMPTY: Data = {
   profile: null, spaces: [], statuses: [], tasks: [], commitments: [], deliverables: [], people: [], projectPeople: [],
@@ -219,23 +234,37 @@ export function DataProvider({ children }: { children: ReactNode }) {
     await qc.invalidateQueries({ queryKey: ["all"] });
   }, [qc]);
 
-  // Realtime: phone syncs, other tabs and devices (debounced refetch)
+  // After a change only the tables it touched are read again, not all of them
+  const live = useRef(false);
+  const [refresher] = useState(() => new Refresher({
+    read: loadTables as (t: string[]) => Promise<Record<string, unknown>>,
+    merge: (part) => qc.setQueryData<Data>(["all"], (d) => (d ? { ...d, ...part } : d)),
+    all: () => void qc.invalidateQueries({ queryKey: ["all"] }),
+    busy: () => qc.isFetching({ queryKey: ["all"] }) > 0,
+  }));
+
+  // Realtime: phone syncs, other tabs and devices
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const bump = () => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => qc.invalidateQueries({ queryKey: ["all"] }), 400);
-    };
+    let dropped = false;
     const ch = supabase.channel("pm-all");
-    for (const t of [...TABLES.map((x) => x.table), "pm_notification", "pm_profile"]) {
-      ch.on("postgres_changes", { event: "*", schema: "public", table: t }, bump);
+    for (const t of ALL_TABLES) {
+      ch.on("postgres_changes", { event: "*", schema: "public", table: t }, () => refresher.mark([t]));
     }
-    ch.subscribe();
+    ch.subscribe((status) => {
+      live.current = status === "SUBSCRIBED";
+      if (!live.current) dropped = true;
+      else if (dropped) {
+        // what changed while the connection was down was never announced
+        dropped = false;
+        void qc.invalidateQueries({ queryKey: ["all"] });
+      }
+    });
     return () => {
-      if (timer) clearTimeout(timer);
+      live.current = false;
+      refresher.stop();
       supabase.removeChannel(ch);
     };
-  }, [qc]);
+  }, [qc, refresher]);
 
   const undo = useCallback(async (changesetId: string) => {
     const { error } = await supabase.rpc("pm_undo_changeset", { p_id: changesetId });
@@ -250,9 +279,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const withIds = ops.map((o) => (o.op === "create" && !o.id ? { ...o, id: crypto.randomUUID() } : o));
     const prev = qc.getQueryData<Data>(["all"]);
     if (prev) qc.setQueryData<Data>(["all"], optimistic(prev, withIds));
+    refresher.writeStarted();
     const { data, error } = await supabase.rpc("pm_apply_changeset", {
       p_ops: withIds, p_actor: opts.actor ?? "user", p_source: opts.source ?? "app", p_label: opts.label ?? null, p_ai_call: opts.aiCall ?? null,
-    });
+    }).then((r) => r, (e: unknown) => ({ data: null, error: e as { message: string } }));
+    refresher.writeEnded();
     if (error) {
       if (prev) qc.setQueryData(["all"], prev);
       toast({ text: errorText(error), tone: "error" });
@@ -261,9 +292,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
     const res = data as ApplyResult;
     if (!opts.quiet) toast({ text: opts.label ?? "Saved", undo: () => undo(res.changeset_id) });
-    void qc.invalidateQueries({ queryKey: ["all"] });
+    // without realtime nothing would tell us what else the change set off
+    if (live.current) refresher.mark(tablesTouched(withIds));
+    else void qc.invalidateQueries({ queryKey: ["all"] });
     return res;
-  }, [qc, toast, undo, reload]);
+  }, [qc, toast, undo, reload, refresher]);
 
   const value = useMemo<Ctx>(() => ({
     data: q.data ?? EMPTY,

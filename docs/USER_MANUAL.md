@@ -1,6 +1,6 @@
 # PM Workspace user manual
 
-As of 16 December 2026 (Release 3, TaskMind 1.44). For the full two-app deployment reference, see [DEPLOY.md](../DEPLOY.md).
+As of 22 December 2026 (Release 3, TaskMind 1.48). For the full two-app deployment reference, see [DEPLOY.md](../DEPLOY.md).
 
 ## How PM Workspace fits with TaskMind
 
@@ -107,9 +107,9 @@ PM updates itself: when a change lands on `main`, Vercel rebuilds the site and *
 
 Connect the phone first, then map TaskMind into PM, then add your key and calendar. Sign in to PM with the same login the phone uses. The first sign-in creates your profile (set to India time, IST), default statuses, an Inbox, and a few starter areas under **Work** (Product & strategy, Team & people, Stakeholders) and **Personal** (Home, Money, Health, Family). Archive or rename any you do not want.
 
-### The phone (TaskMind 1.45 or later)
+### The phone (TaskMind 1.48 or later)
 
-1. On the phone, open the `tm2` repository on github.com, then **Releases**. Download `taskmind.apk` from the newest release (1.45.0 or later) and open it to install. Android asks once to allow installs from your browser.
+1. On the phone, open the `tm2` repository on github.com, then **Releases**. Download `taskmind.apk` from the newest release (1.48.0 or later) and open it to install. Android asks once to allow installs from your browser.
 2. Open **Settings → Web access**, paste the Project URL and the anon key, sign in, and tap **Connect**.
 3. Tap **Sync now**. The phone sends every task, then pulls browser edits and tasks queued by PM.
 4. Choose how often the phone checks on its own under **Also check every** (5, 10, 15, 30 minutes or 1 hour; 10 minutes is the default).
@@ -122,7 +122,7 @@ Open **Settings → TaskMind sync**.
 
 1. Map each TaskMind matter, area or tag to a PM project, or mark it ignored. A matter mapped to a project works both ways: filing a task into that project in PM moves it to the matter on the phone.
 2. Choose **Bring in all TaskMind tasks** once to backfill.
-3. Decide on TaskMind's "maybe" items under **Inbox → From your phone** when they appear.
+3. Decide on TaskMind's "maybe" items under **Inbox → To decide** when they appear.
 4. Use **Pause sync** if you ever need the two apps to stop talking.
 
 Press **Sync now** (here, or on the round chip at the top of every PM screen) whenever you want both sides reconciled at once. The chip reads **Phone in sync** or **N waiting for phone**, and shows when the phone last checked in. Pressing it compares every linked task, keeps the later edit, and queues any new PM task for the phone.
@@ -158,7 +158,7 @@ PM keeps three things apart so the list in front of you is only what you have to
 | **Inbox** | The same Inbox as on the phone. Decisions waiting for you: the "maybe" tasks your phone found in TaskMind, and things you captured. None of it is a task until you say so. |
 | **Discarded** | Tasks you dropped, TaskMind maybes you turned down, captured notes you dismissed, and deleted items. Nothing is lost; each can be brought back. |
 
-Tidying up never creates work. The badge on **Inbox** counts only decisions (a TaskMind maybe or a captured note). Tasks that merely have no project are listed under **Needs a home**, which is optional and not counted.
+Tidying up never creates work. The badge on **Inbox** counts only decisions (a new task from the phone, a TaskMind maybe or a captured note), and is the same number Today and the Weekly review show. Tasks that merely have no project are listed under **Needs a home**, which is optional and not counted.
 
 ### Time zone
 
@@ -168,11 +168,10 @@ PM runs on **India time (IST, UTC+5:30)** unless you change it. The clock beside
 
 Today is laid out like **Today on the TaskMind phone app**, in the same order, and works from the same lists, so the two always agree:
 
-1. **To decide:** new tasks your phone added. **Today** puts it on your day (on the phone too), **Later** sets it aside, **Keep** files it with no day, **Drop** deletes it. The newest three are shown; **See all** opens the Inbox.
-2. **Waiting for your yes:** TaskMind's maybes, in full, with **Add to my tasks** and **Not a task**.
-3. **Your day:** everything planned for today, whether you planned it here or on the phone. Drag to put it in order, tick to finish, ✕ to take it off today (it stays on your list). **Still open from earlier days** offers what you planned before and did not finish: **Today** for one, **All to today**, or **Unplan all**.
-4. **Suggested:** what is overdue or due today and not planned yet (marked **Overdue** or **Due today**), then the best of the rest, each with its reason. **＋ Today** adds one; **Add all** adds them all.
-5. **Waiting on:** tasks waiting on someone, and promises owed to you whose chase date has come.
+1. **To decide:** one list of everything that needs a yes or no, the same as on the phone. First the new tasks your phone added: **Today** puts it on your day (on the phone too), **Later** sets it aside, **Keep** files it with no day, **Drop** deletes it. Then the ones it was not sure of, marked **Is this a task?**, with **Add to my tasks** and **Not a task**. The newest few are shown; **See all** opens the Inbox.
+2. **Your day:** everything planned for today, whether you planned it here or on the phone. Drag to put it in order, tick to finish, ✕ to take it off today (it stays on your list). **Still open from earlier days** offers what you planned before and did not finish: **Today** for one, **All to today**, or **Unplan all**.
+3. **Suggested:** what is overdue or due today and not planned yet (marked **Overdue** or **Due today**), then the best of the rest, each with its reason. **＋ Today** adds one; **Add all** adds them all.
+4. **Waiting on:** tasks waiting on someone, and promises owed to you whose chase date has come.
 
 Beside the list: today's meetings and free time (drag a task onto free time to block it) and promises you owe in the next two days. If the phone is not connected yet, a bar at the top says so and links to Settings.
 
@@ -213,7 +212,7 @@ Every task is in exactly one list, so a task never sits in two places:
 | **Later** | Kept on purpose, not for now. A Later task comes back to Active when you plan it, focus it, or its due date arrives. |
 | **Done** | Completed or dropped. |
 
-On **Tasks**, the tabs **To decide** (only when something is waiting) **/ Active / Waiting / Later / Done / Everything**, with counts, switch between them. The list is grouped by when things are due (overdue, today, next 7 days, later, no date); change it with **Group by**. A task on today’s plan says **☀ Today**, and a task from the phone shows **⇄ Phone**. Open a task and use **List** under **Where it stands** to move it; a task waiting to be confirmed also shows a banner with **Today**, **Later** and **Keep**.
+On **Tasks**, the tabs **New from phone** (only when something is waiting) **/ Active / Waiting / Later / Done / Everything**, with counts, switch between them. The list is grouped by when things are due (overdue, today, next 7 days, later, no date); change it with **Group by**. A task on today’s plan says **☀ Today**, and a task from the phone shows **⇄ Phone**. To change several tasks together, press **Select**, tick them, and pick what to do. Open a task and use **List** under **Where it stands** to move it; a task waiting to be confirmed also shows a banner with **Today**, **Later** and **Keep**.
 
 Deciding a task in PM is final on the phone too: once you choose Today, Later or Keep (or change its priority, date, project or when it is planned), PM tells the phone, so it leaves the phone's review list as well. Choosing Later on the phone shows up here as Later. Editing only the title, description or AI details does not count as a decision.
 
@@ -221,7 +220,7 @@ Deciding a task in PM is final on the phone too: once you choose Today, Later or
 
 Open **Inbox** from the sidebar (or the bottom bar on a phone). It has three tabs:
 
-- **From your phone:** two groups. **To decide** are tasks your phone made and you have not decided on: **Today** puts it on your day here and on the phone, **Later** keeps it for later, **Keep** accepts it as it is, **Drop** deletes it; **Keep all** and **All for later** do the whole group. Below them, **Maybe tasks** are items your phone was not sure about, with how sure it was and the words it came from: **Add to my tasks** puts it on your list at once (from version 20261221001200 of the database; the phone adds its own copy at its next sync and the two are linked, never duplicated); **Not a task** sends it to **Discarded**. A maybe someone already decided (on the phone, say) shows "already decided" and disappears.
+- **To decide:** one list. First, tasks your phone made and you have not decided on: **Today** puts it on your day here and on the phone, **Later** keeps it for later, **Keep** accepts it as it is, **Drop** deletes it; **Keep all new** and **All for later** do all of these at once. Below them, marked **Is this a task?**, are items your phone was not sure about, with how sure it was and the words it came from: **Add to my tasks** puts it on your list at once (from version 20261221001200 of the database; the phone adds its own copy at its next sync and the two are linked, never duplicated); **Not a task** sends it to **Discarded**. A maybe someone already decided (on the phone, say) shows "already decided" and disappears.
 - **Captured:** things you typed, forwarded, shared or dumped in. **Make a task** turns one into a task; **More** makes it a promise you owe or one owed to you, or splits it with AI; **Discard** sets it aside. **✨ Triage with AI** proposes a home for each; nothing moves until you apply.
 - **Needs a home:** tasks that have no project or area yet. **Move to** files them. This is tidying, so it is never counted on the badge.
 
@@ -605,7 +604,8 @@ Most problems come from a missing SQL file, function, scheduled job or setting; 
 | A setup screen instead of sign-in | Vercel variables missing | Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` for all environments, then redeploy |
 | Password-reset email link fails | Redirect URL not allowed | Add `https://<pm-app>/reset` under Supabase **Authentication → URL Configuration** |
 | The phone shows "Invalid Refresh Token: Refresh Token Not Found" | A **Sign out** here ended every device's session (the default before this update) | Sign in again on the phone under **Settings → Web access**. **Sign out** now ends only this browser; **Sign out everywhere** still ends the phone's session too |
-| PM and the phone disagree on a task | Edit on both sides | The later edit wins; the task's history shows the lost value. Tap **Sync now** on the phone |
+| PM and the phone disagree on a task | Edit on both sides | With TaskMind 1.48 different fields are merged (a date set here and a title typed there are both kept); only when the same field was changed in both does the later edit win, and the task's history shows the lost value. Tap **Sync now** on the phone |
+| A task dropped on the phone is still here | The phone is older than 1.48 | Update TaskMind. Dropping a task then moves it to Trash here too; finished tasks stay in your record |
 | A task made in PM never reaches the phone | Phone has not synced, or sync paused | Press **Sync now** (the chip at the top, or on the phone); check **Settings → TaskMind sync** is not paused |
 | A PM task stays "waiting to be linked" | Phone older than 1.44, or `schema_v7.sql` not run | Update the phone and run the file; older builds link by title |
 | No reminders, briefs or report drafts | `reminders` job not scheduled | Create the Cron job (every minute) with the service-role header |

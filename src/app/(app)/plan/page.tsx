@@ -58,7 +58,7 @@ export default function PlanPage() {
         <Outcomes week={week} space={null} />
       </div>
 
-      <h2 className="mb-2 text-sm font-semibold">Days <span className="font-normal muted">· drag tasks onto a day</span></h2>
+      <h2 className="mb-2 text-sm font-semibold">Days <span className="font-normal muted max-sm:hidden">· drag tasks onto a day</span></h2>
       <div className="grid gap-2 md:grid-cols-7">
         {load.days.map((d) => <PlanDay key={d.day} d={d} today={today} />)}
       </div>
