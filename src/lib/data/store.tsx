@@ -6,10 +6,9 @@ import { supabase } from "../supabase";
 import type {
   Commitment, Decision, Deliverable, InboxItem, Link, Note, NotificationRow, Op, Person, Phase, Profile, ProjectPerson,
   RaidItem, SavedView, Space, Sprint, StatusUpdate, Task, WorkflowStatus, Entity, ReportTemplate, TmLink, Review,
-  CustomField, Routine, DeliverableReview, DeliverableVersion, WeeklyPlan, CalendarSource, CalendarEvent, Attachment, AiSuggestion,
+  CustomField, Routine, DeliverableReview, DeliverableVersion, WeeklyPlan, Attachment, AiSuggestion,
   Bet, Objective, KeyResult, ReportDraft,
 } from "../types";
-import { ENTITY_TABLE } from "../types";
 import { Refresher, tablesTouched } from "./refresh";
 
 /**
@@ -45,9 +44,6 @@ export interface Data {
   deliverableReviews: DeliverableReview[];
   deliverableVersions: DeliverableVersion[];
   weeklyPlans: WeeklyPlan[];
-  calendarSources: CalendarSource[];
-  /** events from 30 days back to 60 days ahead */
-  events: CalendarEvent[];
   attachments: Attachment[];
   /** background AI suggestions still waiting for a decision */
   suggestions: AiSuggestion[];
@@ -87,9 +83,6 @@ const TABLES: { key: keyof Data; table: string; soft: boolean; narrow?: Narrow }
   { key: "deliverableReviews", table: "pm_deliverable_review", soft: true },
   { key: "deliverableVersions", table: "pm_deliverable_version", soft: true },
   { key: "weeklyPlans", table: "pm_weekly_plan", soft: true },
-  { key: "calendarSources", table: "pm_calendar_source", soft: true },
-  { key: "events", table: "pm_calendar_event", soft: true, narrow: (q) => q
-      .gte("ends_at", new Date(Date.now() - 30 * DAY).toISOString()).lte("starts_at", new Date(Date.now() + 60 * DAY).toISOString()) },
   { key: "attachments", table: "pm_attachment", soft: true },
   { key: "suggestions", table: "pm_ai_suggestion", soft: false, narrow: (q) => q.eq("status", "pending") },
   { key: "bets", table: "pm_bet", soft: true },
@@ -104,12 +97,12 @@ const ENTITY_KEY: Partial<Record<Entity, keyof Data>> = {
   phase: "phases", deliverable: "deliverables", commitment: "commitments", link: "links", raid: "raid", decision: "decisions",
   note: "notes", update: "updates", inbox: "inbox", saved_view: "savedViews", report_template: "reportTemplates", review: "reviews",
   custom_field: "customFields", routine: "routines", deliverable_review: "deliverableReviews",
-  deliverable_version: "deliverableVersions", weekly_plan: "weeklyPlans", calendar_source: "calendarSources", attachment: "attachments",
+  deliverable_version: "deliverableVersions", weekly_plan: "weeklyPlans", attachment: "attachments",
   bet: "bets", objective: "objectives", key_result: "keyResults",
 };
 
 /** PostgREST returns at most 1000 rows per request; page through. */
-export async function fetchAll<T>(table: string, build?: (q: any) => any): Promise<T[]> {
+async function fetchAll<T>(table: string, build?: (q: any) => any): Promise<T[]> {
   const out: T[] = [];
   const page = 1000;
   for (let from = 0; ; from += page) {
@@ -155,7 +148,7 @@ const EMPTY: Data = {
   profile: null, spaces: [], statuses: [], tasks: [], commitments: [], deliverables: [], people: [], projectPeople: [],
   sprints: [], phases: [], raid: [], decisions: [], notes: [], updates: [], inbox: [], links: [], savedViews: [],
   reportTemplates: [], notifications: [], tmLinks: [], reviews: [], customFields: [], routines: [], deliverableReviews: [],
-  deliverableVersions: [], weeklyPlans: [], calendarSources: [], events: [], attachments: [], suggestions: [],
+  deliverableVersions: [], weeklyPlans: [], attachments: [], suggestions: [],
   bets: [], objectives: [], keyResults: [], reportDrafts: [],
 };
 
@@ -177,7 +170,7 @@ interface Ctx {
 }
 
 export interface ApplyOptions { label?: string; actor?: "user" | "ai" | "import" | "rule"; source?: string; aiCall?: string | null; quiet?: boolean }
-export interface ApplyResult { changeset_id: string; results: { id: string; entity: string; changed: boolean }[] }
+interface ApplyResult { changeset_id: string; results: { id: string; entity: string; changed: boolean }[] }
 
 const DataCtx = createContext<Ctx | null>(null);
 
@@ -319,5 +312,3 @@ export function QueryProvider({ children }: { children: ReactNode }) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: true, retry: 1 } } }));
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
-
-export { ENTITY_TABLE };

@@ -12,7 +12,7 @@ import { TaskLine } from "./task/TaskRow";
 import { Attachments } from "./Attachments";
 import { Badge, Button, cx, Empty, Field, Input, Modal, PriorityBadge, Select, Textarea } from "./ui";
 
-export const DELIVERABLE_STATUS: Record<DeliverableStatus, string> = {
+const DELIVERABLE_STATUS: Record<DeliverableStatus, string> = {
   not_started: "Not started", in_progress: "In progress", in_review: "In review", delivered: "Delivered", accepted: "Accepted", rework: "Rework", dropped: "Dropped",
 };
 const TYPES: Deliverable["type"][] = ["document", "release", "decision", "report", "milestone", "other"];

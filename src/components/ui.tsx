@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
-import type { Category, Health, Priority, WorkKind } from "@/lib/types";
-import { CATEGORY_LABEL, KIND_LABEL } from "@/lib/types";
+import type { Health, Priority, WorkKind } from "@/lib/types";
+import { KIND_LABEL } from "@/lib/types";
 
 /** Small, dependency-free UI kit. Every control has a visible focus ring (globals.css) and a label. */
 
@@ -115,17 +115,6 @@ const PRI_CLS: Record<Priority, string> = {
 };
 export function PriorityBadge({ p, labels }: { p: Priority; labels?: Record<Priority, string> }) {
   return <span title={labels?.[p]} className={cx("rounded px-1.5 py-0.5 text-[11px] font-semibold", PRI_CLS[p])}>{p}</span>;
-}
-
-const CAT_CLS: Record<Category, string> = {
-  todo: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-  doing: "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200",
-  waiting: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
-  done: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200",
-  dropped: "bg-zinc-100 text-zinc-500 line-through dark:bg-zinc-800",
-};
-export function CategoryBadge({ c, label }: { c: Category; label?: string }) {
-  return <span className={cx("rounded px-1.5 py-0.5 text-[11px] font-medium", CAT_CLS[c])}>{label ?? CATEGORY_LABEL[c]}</span>;
 }
 
 export function Badge({ children, className, title }: { children: ReactNode; className?: string; title?: string }) {
@@ -325,20 +314,5 @@ export function Chip({ active, onClick, children, count }: { active?: boolean; o
       {children}
       {count != null ? <span className={cx("rounded-full px-1.5 text-[11px]", active ? "bg-white/25" : "bg-black/5 dark:bg-white/10")}>{count}</span> : null}
     </button>
-  );
-}
-
-/** Hides the secondary stuff until it is wanted. */
-export function Collapsible({ title, children, defaultOpen = false, count }: { title: ReactNode; children: ReactNode; defaultOpen?: boolean; count?: number }) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <section className="panel">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-2 px-4 py-3 text-left md:px-5">
-        <span aria-hidden className="w-3 text-xs muted">{open ? "▾" : "▸"}</span>
-        <span className="text-[15px] font-semibold">{title}</span>
-        {count ? <span className="rounded-full bg-black/5 px-1.5 text-[11px] dark:bg-white/10">{count}</span> : null}
-      </button>
-      {open ? <div className="border-t line px-4 py-3 md:px-5">{children}</div> : null}
-    </section>
   );
 }

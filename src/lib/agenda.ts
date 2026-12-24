@@ -1,27 +1,21 @@
 import { fromZoned, toZoned, DEFAULT_TZ } from "./dates";
-import type { CalendarEvent, Profile, Task } from "./types";
+import type { Profile, Task } from "./types";
 
-/**
- * The day beside Today (FR-PLN-2): calendar events, task time blocks, and the
- * free time between them within working hours.
- */
+/** The day beside Today (FR-PLN-2): task time blocks, and the free time between them within working hours. */
 
-export interface AgendaItem { kind: "event" | "block"; id: string; title: string; start: string; end: string; allDay?: boolean; task?: Task; event?: CalendarEvent }
+export interface AgendaItem { id: string; title: string; start: string; end: string }
 export interface FreeSlot { start: string; end: string; minutes: number }
 
-export function dayAgenda(day: string, events: CalendarEvent[], tasks: Task[], tz = DEFAULT_TZ): { allDay: AgendaItem[]; timed: AgendaItem[] } {
+export function dayBlocks(day: string, tasks: Task[], tz = DEFAULT_TZ): AgendaItem[] {
   const dayStart = fromZoned(day, "00:00", tz);
   const next = new Date(Date.parse(dayStart) + 86_400_000).toISOString();
-  const overlaps = (s: string, e: string) => s < next && e > dayStart;
-  const evs: AgendaItem[] = events.filter((e) => !e.deleted_at && overlaps(e.starts_at, e.ends_at))
-    .map((e) => ({ kind: "event", id: e.id, title: e.title, start: e.starts_at, end: e.ends_at, allDay: e.all_day, event: e }));
-  const blocks: AgendaItem[] = tasks.filter((t) => !t.deleted_at && t.block_start && t.block_min && t.category !== "dropped")
-    .map((t) => ({ kind: "block" as const, id: t.id, title: t.title, start: t.block_start!, end: new Date(Date.parse(t.block_start!) + t.block_min! * 60_000).toISOString(), task: t }))
-    .filter((b) => overlaps(b.start, b.end));
-  return {
-    allDay: evs.filter((e) => e.allDay),
-    timed: [...evs.filter((e) => !e.allDay), ...blocks].sort((a, b) => a.start.localeCompare(b.start)),
-  };
+  return tasks.filter((t) => !t.deleted_at && t.block_start && t.block_min && t.category !== "dropped")
+    .map((t) => {
+      const from = Date.parse(t.block_start!);
+      return { id: t.id, title: t.title, start: new Date(from).toISOString(), end: new Date(from + t.block_min! * 60_000).toISOString() };
+    })
+    .filter((b) => b.start < next && b.end > dayStart)
+    .sort((a, b) => a.start.localeCompare(b.start));
 }
 
 /** Gaps of at least `min` minutes inside working hours, not before `now`. */

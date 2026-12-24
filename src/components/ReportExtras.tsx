@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Chart } from "./Chart";
 import { supabase } from "@/lib/supabase";
 import { useStore } from "@/lib/data/store";
 import { personName, tzOf } from "@/lib/data/select";
@@ -160,15 +160,8 @@ export function MyMetrics() {
         </button>
       </div>
       <Card title="Done each week" actions={<span className="text-xs muted">Click a bar to see the tasks</span>}>
-        <div className="h-52">
-          <ResponsiveContainer>
-            <BarChart data={m.weekly} onClick={(e) => { const w = m.weekly.find((x) => x.week === (e as { activeLabel?: string } | null)?.activeLabel); if (w) setOpen({ title: `Done in the week of ${formatDate(w.week)}`, kind: "task", ids: w.ids }); }}>
-              <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-              <XAxis dataKey="week" fontSize={11} tickFormatter={(d: string) => d.slice(5)} /><YAxis fontSize={11} allowDecimals={false} /><Tooltip />
-              <Bar dataKey="done" fill="#4f46e5" name="Done" />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+        <Chart className="h-52" data={m.weekly} x="week" shortDates unit="count" series={[{ key: "done", name: "Done", as: "bar", colour: "#4f46e5" }]}
+          onPick={(week) => { const w = m.weekly.find((x) => x.week === week); if (w) setOpen({ title: `Done in the week of ${formatDate(w.week)}`, kind: "task", ids: w.ids }); }} />
       </Card>
       <div className="grid gap-4 md:grid-cols-3">
         <ListCard title="How overdue" rows={m.ageing.map((a) => ({ name: a.bucket, count: a.ids.length, ids: a.ids }))} kind="task" onOpen={setOpen} />

@@ -14,8 +14,7 @@ of it run:
    public.tasks, web_new_tasks, ...      (TaskMind schema v1..v7)
    public.pm_*                           (PM Workspace migrations)
    triggers: tasks ⇄ pm_task             (two-way sync, in the database)
-   Edge Functions: ai, reminders, calendar, ai-background,
-                   api, inbound, link-preview
+   Edge Functions: ai, reminders, ai-background, api
       ▲                                ▲
       │                                │
  TaskMind web (Vercel, root: web/)   PM Workspace (Vercel, repo root)
@@ -64,7 +63,7 @@ github.com and vercel.com. You don't need a terminal or the Supabase CLI.
 ## B. Database changes and server functions (from GitHub, once)
 
 The `pm` repository has a **Deploy to Supabase** button (a GitHub Action). It
-installs PM's database tables and its seven server functions into your
+installs PM's database tables and its four server functions into your
 project. You never run them by hand.
 
 1. **Give GitHub the two values.** On github.com, open the `pm` repository,
@@ -94,11 +93,9 @@ What it installs:
 - the PM tables, in `supabase/migrations/`, applied in order after TaskMind's.
   The sync file adds its triggers only if `public.tasks` exists, so if you set
   up TaskMind later, press **Run workflow** again.
-- the functions `ai`, `reminders`, `calendar`, `ai-background`, `link-preview`,
-  `api` and `inbound`. `api` and `inbound` are called by your scripts, your
-  mail provider and Slack, none of which have a Supabase login, so they check
-  their own credentials: `api` a personal access token, `inbound` the private
-  token in its address plus Slack's signature.
+- the functions `ai`, `reminders`, `ai-background` and `api`. `api` is called
+  by your own scripts, which have no Supabase login, so it checks a personal
+  access token instead.
 
 **Email reminders (optional).** In Supabase, open **Edge Functions →
 Secrets** and add:
@@ -120,8 +117,10 @@ Secrets** and add:
 | Name and function | Schedule | Does |
 | --- | --- | --- |
 | `reminders` | `* * * * *` (every minute) | push and email reminders, briefs, scheduled report drafts, webhook deliveries and retries |
-| `calendar` | `*/5 * * * *` (every 5 minutes) | reads the ICS calendars you added |
 | `ai-background` | `0 * * * *` (every hour) | Suggestions for the To review screen and promise scanning, only for users who turned them on |
+
+`reminders` and `ai-background` refuse any call without that key. If you have
+a `calendar` job from an earlier version, delete it.
 
 The database schedules its own jobs too (reminders, sprint snapshots, trash,
 briefs and routines). You don't add those.
@@ -187,47 +186,10 @@ briefs and routines). You don't add those.
      TaskMind sync** until the phone makes it, then it is linked exactly.
 3. **Settings → AI:** paste your Anthropic or OpenAI-compatible key. It goes
    to Vault and cannot be read back.
-4. **Settings → Calendar:** paste your calendar's secret ICS address.
-5. **Settings → Notifications:** turn on push for this device and set your
+4. **Settings → Notifications:** turn on push for this device and set your
    briefs.
 
-## G. Integrations (Release 3, all optional; in Settings → Integrations)
-
-**Forward email to PM**
-1. Choose **Make my addresses**, then copy the email address it shows.
-2. In your inbound-mail provider, create an inbound route or webhook that
-   POSTs to that address:
-
-   | Provider | Where |
-   | --- | --- |
-   | Postmark | Servers → Inbound stream → Webhook URL. Forward to the inbound address it gives you. |
-   | SendGrid | Settings → Inbound Parse → add host and URL. Leave "POST the raw, full MIME message" **off**. |
-   | Mailgun | Receiving → Create route → match recipient → forward to the URL |
-   | Resend | Domains → Inbound → webhook for `email.received` |
-   | Cloudflare Email Routing | Email Worker that `fetch`es the URL with JSON `{from, subject, text}` |
-
-3. Forward a mail to the provider's address. It appears under To review → Captured with the
-   subject and what was written.
-
-Only your sign-in address and the addresses on the allow list are accepted.
-Everything else is refused, and the refusal is logged on that screen.
-
-The private token in the address is what keeps strangers out, because a
-`From:` line can be forged. If the address leaks, choose **Make new
-addresses**.
-
-**Slack message shortcut**
-1. On that screen, copy the manifest. Its Request URL is filled in already.
-2. At api.slack.com/apps, choose **Create New App → From an app manifest**,
-   paste the manifest and install the app.
-3. Copy the app's **Signing Secret** and save it on that screen.
-4. On any Slack message, choose **⋯ → Add to PM Inbox**.
-
-**Link previews**
-- Public GitHub links and public pages work without a token.
-- For private repositories, and for Linear and Jira, save a **read-only**
-  token. Jira also needs your site and email.
-- Tokens go to Vault, and only the `link-preview` function reads them.
+## G. API and webhooks (optional; in Settings → API and webhooks)
 
 **API and personal access tokens** (for your own scripts; skip it if you
 have none)
@@ -315,4 +277,4 @@ no harm.
 Paste each file in the `pm` repository's `supabase/migrations/` into the SQL
 Editor, **in file-name order**, after the TaskMind schema. The functions still
 need the workflow (or the Supabase CLI, from a computer with it installed:
-`supabase functions deploy`, with `--no-verify-jwt` for `api` and `inbound`).
+`supabase functions deploy`, with `--no-verify-jwt` for `api`).

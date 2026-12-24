@@ -7,7 +7,7 @@ export interface CallOpts { maxTokens: number; timeoutMs: number; json: boolean 
  * Models that think before they answer. Left alone they can spend the whole
  * budget on thinking, which is the usual reason an answer is slow or empty.
  */
-export const REASONING = /gpt-oss|gpt-5|\bo[1-9](?:-|\b)|deepseek-r1|\br1\b|qwq|qwen3|nemotron|thinking|reason/i;
+const REASONING = /gpt-oss|gpt-5|\bo[1-9](?:-|\b)|deepseek-r1|\br1\b|qwq|qwen3|nemotron|thinking|reason/i;
 
 /** Thinking is switched off through the chat template on these (NVIDIA Nemotron, Qwen3, QwQ). */
 const TEMPLATE_THINKING = /nemotron|qwen3|qwq/i;

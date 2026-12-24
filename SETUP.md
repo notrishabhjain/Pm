@@ -4,7 +4,7 @@ PM Workspace runs on the **same Supabase project as TaskMind**, with the web app
 hosted on Vercel. Each step is done once. Allow about 30 minutes.
 
 > Setting up both apps, or connecting them? [DEPLOY.md](DEPLOY.md) walks
-> through Supabase, both Vercel projects, the phone and the integrations end
+> through Supabase, both Vercel projects, and the phone end
 > to end. This file has the detail for PM Workspace alone.
 
 ## What you need
@@ -87,7 +87,7 @@ the bucket and attachments stay off.
 The Release 3 file (`20261216000700_pm_r3.sql`) adds the following, and
 schedules nothing new:
 - Shape Up cycles and bets, OKRs, and scheduled report drafts;
-- integrations, API tokens and webhooks.
+- API tokens and webhooks.
 
 The `reminders` function prepares the drafts and delivers the webhooks.
 
@@ -104,9 +104,10 @@ Turn on two-step sign-in later from **Settings → Account** in the app.
 
 ## 3. Edge Functions
 
-The same **Deploy to Supabase** run deploys all seven functions: `ai`,
-`reminders`, `calendar`, `ai-background` and `link-preview`, then `api` and
-`inbound` with JWT checking off (see below).
+The same **Deploy to Supabase** run deploys all four functions: `ai`,
+`reminders` and `ai-background`, then `api` with JWT checking off (see below).
+It also removes three older ones the app no longer has: `calendar`,
+`link-preview` and `inbound`.
 
 - **`ai`** is the only code that talks to an AI provider when you ask. It
   reads your key from Vault and needs no secrets of its own.
@@ -117,27 +118,16 @@ The same **Deploy to Supabase** run deploys all seven functions: `ai`,
 - **`reminders`** sends web push and email. It needs secrets only for the
   channels you want. It also removes attachment files 30 days after you
   delete them.
-- **`calendar`** reads your calendars' ICS addresses. It accepts only
-  `https` (or `webcal`) addresses on public hosts, reads at most 5 MB, and
-  keeps meetings from 30 days back to 60 days ahead.
 - **`ai-background`** makes suggestions for the Inbox and promise scanning you turn on in
   **Settings → AI**. It runs only for the scheduler, uses your key, honours
   your cap and switches, and never changes data: it leaves suggestions for
   you to apply.
-- **`link-preview`** (Release 3) shows the title and state of Jira, Linear,
-  GitHub and Google Docs links. It uses the read-only tokens you save in
-  **Settings → Integrations**, and caches each answer for 6 hours. It fetches
-  only public `https` hosts, and checks the host again on every redirect.
 - **`api`** (Release 3) is the REST API for personal access tokens. It is
   scoped, revocable, limited to 120 calls a minute and logged. Its writes go
   through the same change sets as the app.
-- **`inbound`** (Release 3) turns forwarded email and the Slack message
-  shortcut into items under Inbox.
-
-`api` and `inbound` check their own credentials (a token, a private address,
-a Slack signature), so they are deployed with JWT checking off (`--no-verify-jwt`). Neither needs
-a secret of its own. DEPLOY.md, section G, covers setting up email
-forwarding, Slack, link previews, tokens and webhooks.
+`api` checks its own tokens, so it is deployed with JWT checking off
+(`--no-verify-jwt`). It needs no secret of its own. DEPLOY.md, section G,
+covers tokens and webhooks.
 
 ### Web push
 
@@ -165,25 +155,24 @@ follows:
 - **Function:** `reminders`
 - **Method:** POST
 - **Schedule:** `* * * * *`
+- **HTTP headers:** `Authorization` set to `Bearer <service_role key>`. The
+  function refuses anyone else.
 
 The database job queues reminders. This job sends them, and it skips anything
 inside your quiet hours.
 
-### Schedule the calendar and background AI
+### Schedule the background AI
 
-Create two more jobs the same way:
+Create one more job the same way, with the same header. It only does work for
+users who turned it on:
 
-| Function | Schedule | Notes |
-| --- | --- | --- |
-| `calendar` | `*/5 * * * *` | syncs every user's calendars |
-| `ai-background` | `0 * * * *` | only does work for users who turned it on |
+| Function | Schedule |
+| --- | --- |
+| `ai-background` | `0 * * * *` |
 
-Both must be called with the service-role key, or they sync nothing (the
-calendar) or refuse (background AI). In the job's **HTTP headers**, set
-`Authorization` to `Bearer <service_role key>`. The key then lives in the
-cron job, inside Supabase. Never put it anywhere else. Each user's
-**Sync now** button calls `calendar` with their own sign-in, and syncs only
-their calendars.
+The key lives in the cron jobs, inside Supabase. Never put it anywhere else.
+
+If you have a `calendar` job from an earlier version, delete it.
 
 ## 4. Web app on Vercel
 
@@ -226,16 +215,9 @@ from the installed app.
    - map each TaskMind area or tag to a project, or ignore it;
    - choose **Bring in all TaskMind tasks** to backfill;
    - press **Sync now** any time you want both sides reconciled at once.
-3. **Settings → Calendar:** paste the secret ICS address of your work
-   calendar. Outlook gives you one under **Publish a calendar**; Google
-   Calendar calls it **Secret address in iCal format**. Meetings then appear on
-   Today, the Calendar, and in meeting prep.
-4. **Settings → Notifications:** turn on push for this device, set quiet
+3. **Settings → Notifications:** turn on push for this device, set quiet
    hours, and choose your briefs.
-5. **Settings → Integrations** (optional):
-   - email forwarding and the Slack shortcut;
-   - link-preview tokens;
-   - API tokens and webhooks.
+4. **Settings → API and webhooks** (optional): for your own scripts.
 
 ## TaskMind: what changes on the phone side
 

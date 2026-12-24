@@ -4,7 +4,7 @@ import type { Cell, Report, Section } from "./build";
 
 const mdCell = (c: Cell) => String(c ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ");
 
-export function sectionToMarkdown(s: Section): string {
+function sectionToMarkdown(s: Section): string {
   const out = [`## ${s.title}`, ""];
   if (s.kind === "stats" && s.stats) {
     out.push("| Measure | Value |", "| --- | --- |", ...s.stats.map((x) => `| ${mdCell(x.label)} | ${mdCell(x.value)} |`));
@@ -31,7 +31,7 @@ export function csvEscape(c: Cell): string {
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
-export function toCsv(columns: string[], rows: Cell[][]): string {
+function toCsv(columns: string[], rows: Cell[][]): string {
   return [columns, ...rows].map((r) => r.map(csvEscape).join(",")).join("\r\n") + "\r\n";
 }
 

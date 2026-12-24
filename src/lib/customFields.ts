@@ -3,7 +3,7 @@ import type { CustomField, Task } from "./types";
 
 /** Custom fields (FR-SRC-3): show, filter and group by a space's own fields. */
 
-export function fieldValue(t: Pick<Task, "custom">, f: Pick<CustomField, "id">): string | number | null {
+function fieldValue(t: Pick<Task, "custom">, f: Pick<CustomField, "id">): string | number | null {
   const v = t.custom?.[f.id];
   return v === undefined || v === "" ? null : v;
 }

@@ -17,7 +17,7 @@
 
 export type Scope = "read" | "write";
 
-export interface Route {
+interface Route {
   method: "GET" | "POST" | "PATCH" | "DELETE";
   resource: "me" | "spaces" | "tasks" | "commitments" | "deliverables" | "objectives" | "inbox";
   id?: string;

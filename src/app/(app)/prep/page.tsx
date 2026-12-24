@@ -5,9 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useStore } from "@/lib/data/store";
 import { isOpenTask, spaceName, tzOf } from "@/lib/data/select";
-import { formatDate, formatDue, formatTime, toZoned } from "@/lib/dates";
+import { formatDate, formatDue, toZoned } from "@/lib/dates";
 import { personRecord } from "@/lib/metrics";
-import { matchAttendees } from "@/components/Notes";
 import { useUi } from "@/components/shell/ui-state";
 import { Button, Empty, PageHeader, Select, Spinner } from "@/components/ui";
 
@@ -26,40 +25,33 @@ function Prep() {
   const { data, loading } = useStore();
   const { openAi } = useUi();
   const tz = tzOf(data);
-  const clock24 = data.profile?.clock24;
-  const ev = data.events.find((e) => e.id === params.get("event"));
-  const note = data.notes.find((n) => n.id === params.get("note")) ?? (ev ? data.notes.find((n) => n.calendar_event_id === ev.id && !n.deleted_at) : undefined);
-  const noteEvent = !ev && note?.calendar_event_id ? data.events.find((e) => e.id === note.calendar_event_id) : undefined;
-  const event = ev ?? noteEvent;
+  const note = data.notes.find((n) => n.id === params.get("note"));
   const ids = useMemo(() => {
     const s = new Set<string>((params.get("people") ?? "").split(",").filter(Boolean));
-    if (event) matchAttendees(event, data.people).forEach((id) => s.add(id));
     note?.attendee_ids.forEach((id) => s.add(id));
     return [...s].filter((id) => data.people.some((p) => p.id === id && !p.deleted_at));
-  }, [params, event, note, data.people]);
+  }, [params, note, data.people]);
   const people = ids.map((id) => data.people.find((p) => p.id === id)!);
 
   if (loading) return <Spinner />;
-  const unmatched = event ? event.attendees.filter((a) => !data.people.some((p) => (p.email && p.email.toLowerCase() === a.toLowerCase()) || p.name.toLowerCase() === a.toLowerCase())) : [];
-  const title = event?.title ?? note?.title ?? (people.length === 1 ? people[0].name : "Meeting prep");
-  const upcoming = data.events.filter((e) => Date.parse(e.ends_at) > Date.now()).sort((a, b) => a.starts_at.localeCompare(b.starts_at)).slice(0, 30);
+  const title = note?.title ?? (people.length === 1 ? people[0].name : "Meeting prep");
+  const meetings = data.notes.filter((n) => n.kind === "meeting" && !n.deleted_at).sort((a, b) => (b.held_at ?? b.created_at).localeCompare(a.held_at ?? a.created_at)).slice(0, 30);
 
   return (
     <div className="max-w-4xl">
       <PageHeader title={`Prep: ${title}`}
-        sub={event ? `${formatDate(toZoned(event.starts_at, tz).date)}${event.all_day ? "" : ` · ${formatTime(toZoned(event.starts_at, tz).time, clock24)}–${formatTime(toZoned(event.ends_at, tz).time, clock24)}`}${event.location ? ` · ${event.location}` : ""}` : undefined}
         actions={<div className="no-print flex gap-2">
           {people.length === 1 ? <Button onClick={() => openAi({ action: "person_brief", focus: { entity: "person", id: people[0].id } })}>✨ Brief me</Button> : null}
-          {event ? <Link href={`/notes?event=${event.id}`} className="inline-flex items-center rounded-lg border line px-3 py-1.5 text-sm hover:bg-black/5">Meeting notes</Link> : null}
+          {note ? <Link href={`/notes?id=${note.id}`} className="inline-flex items-center rounded-lg border line px-3 py-1.5 text-sm hover:bg-black/5">Meeting notes</Link> : null}
           <Button tone="primary" onClick={() => window.print()}>Print</Button>
         </div>} />
 
-      {!event && !note && !people.length ? (
+      {!note && !people.length ? (
         <div className="no-print space-y-3">
           <Empty>Pick a meeting, or open this from a person or a note.</Empty>
-          <Select aria-label="Meeting" value="" onChange={(e) => e.target.value && router.replace(`/prep?event=${e.target.value}`)}>
-            <option value="">Choose an upcoming meeting…</option>
-            {upcoming.map((e) => <option key={e.id} value={e.id}>{toZoned(e.starts_at, tz).date} {e.all_day ? "" : toZoned(e.starts_at, tz).time} · {e.title}</option>)}
+          <Select aria-label="Meeting" value="" onChange={(e) => e.target.value && router.replace(`/prep?note=${e.target.value}`)}>
+            <option value="">Choose a meeting note…</option>
+            {meetings.map((n) => <option key={n.id} value={n.id}>{toZoned(n.held_at ?? n.created_at, tz).date} · {n.title}</option>)}
           </Select>
         </div>
       ) : null}
@@ -70,7 +62,6 @@ function Prep() {
           <p className="whitespace-pre-wrap text-sm">{note.agenda}</p>
         </section>
       ) : null}
-      {unmatched.length ? <p className="mb-4 text-xs muted">Not in People: {unmatched.join(", ")}</p> : null}
 
       {people.map((p) => {
         const owe = data.commitments.filter((c) => c.person_id === p.id && c.direction === "owe" && ["open", "at_risk", "renegotiated"].includes(c.status));

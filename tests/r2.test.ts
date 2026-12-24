@@ -4,9 +4,9 @@ import { burnup, digestText, lastWorkingDay, planningLoad, standupDigest } from 
 import { minutesLabel, weekLoad } from "@/lib/plan";
 import { nudgeDraft, SPACE_TEMPLATES, templateOps } from "@/lib/templates";
 import { compareMeasures, personalMetrics, sprintPeriods } from "@/lib/report/compare";
-import { dayAgenda, freeSlots } from "@/lib/agenda";
+import { dayBlocks, freeSlots } from "@/lib/agenda";
 import { matchesField, parseFieldInput, groupKey } from "@/lib/customFields";
-import type { CalendarEvent, Commitment, Sprint, Task } from "@/lib/types";
+import type { Commitment, Sprint, Task } from "@/lib/types";
 
 const base = { owner: "u", created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z", deleted_at: null, row_version: 1 };
 const task = (o: Partial<Task>): Task => ({
@@ -146,17 +146,13 @@ describe("period comparison and personal metrics (FR-RPT-10, FR-RPT-11)", () => 
 });
 
 describe("day agenda (FR-PLN-2)", () => {
-  const ev = (id: string, s: string, e: string, allDay = false) => ({ ...base, id, source_id: "src", uid: id, title: id, starts_at: s, ends_at: e,
-    all_day: allDay, location: null, attendees: [], prep_prompt: true, agreed_prompt: true }) as CalendarEvent;
-  it("merges events and blocks and finds the free time in working hours", () => {
-    const events = [ev("standup", "2026-12-15T04:30:00Z", "2026-12-15T04:45:00Z"), ev("holiday", "2026-12-14T18:30:00Z", "2026-12-15T18:30:00Z", true),
-      ev("other-day", "2026-12-16T05:00:00Z", "2026-12-16T06:00:00Z")];
-    const blocks = [task({ id: "b", title: "Write PRD", block_start: "2026-12-15T06:30:00Z", block_min: 90 })];
-    const a = dayAgenda("2026-12-15", events, blocks, "Asia/Kolkata");
-    expect(a.allDay.map((x) => x.id)).toEqual(["holiday"]);
-    expect(a.timed.map((x) => x.id)).toEqual(["standup", "b"]);
-    const free = freeSlots("2026-12-15", a.timed, { start: "09:30", end: "18:30", days: [1, 2, 3, 4, 5] }, "Asia/Kolkata", new Date("2026-12-15T00:00:00Z"));
-    // 09:30-10:00 is before the 10:00 stand-up; then 10:15-12:00 and 13:30-18:30 IST
+  it("orders the day's blocks and finds the free time in working hours", () => {
+    const tasks = [task({ id: "b", title: "Write PRD", block_start: "2026-12-15T06:30:00Z", block_min: 90 }), task({ id: "a", block_start: "2026-12-15T04:30:00+00:00", block_min: 15 }),
+      task({ id: "tomorrow", block_start: "2026-12-16T05:00:00Z", block_min: 60 }), task({ id: "dropped", category: "dropped", block_start: "2026-12-15T05:00:00Z", block_min: 60 })];
+    const blocks = dayBlocks("2026-12-15", tasks, "Asia/Kolkata");
+    expect(blocks.map((x) => x.id)).toEqual(["a", "b"]);
+    const free = freeSlots("2026-12-15", blocks, { start: "09:30", end: "18:30", days: [1, 2, 3, 4, 5] }, "Asia/Kolkata", new Date("2026-12-15T00:00:00Z"));
+    // 09:30-10:00 is before the 10:00 block; then 10:15-12:00 and 13:30-18:30 IST
     expect(free.map((f) => f.minutes)).toEqual([30, 105, 300]);
   });
 });

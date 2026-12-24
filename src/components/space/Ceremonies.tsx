@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "@/lib/supabase";
 import { useStore } from "@/lib/data/store";
 import { statusFor, tzOf } from "@/lib/data/select";
@@ -11,6 +10,7 @@ import { ranksAfter } from "@/lib/rank";
 import type { HistoryRow, RetroItem, Space, Sprint, Task } from "@/lib/types";
 import { useUi } from "../shell/ui-state";
 import { TaskLine } from "../task/TaskRow";
+import { Chart } from "../Chart";
 import { Button, Card, cx, Empty, Input, Modal, Textarea } from "../ui";
 
 const pts = (ts: Task[]) => ts.reduce((s, t) => s + Number(t.story_points ?? 0), 0);
@@ -35,16 +35,10 @@ export function Burnup({ s }: { s: Sprint }) {
   const doneBy = (d: string) => data.tasks.filter((t) => t.sprint_id === s.id && !t.deleted_at && t.category === "done" && t.done_at && toZoned(t.done_at, tz).date <= d);
   return (
     <Card title="Burnup" actions={<span className="text-xs muted">Click a day to see what was done by then</span>}>
-      <div className="h-56">
-        <ResponsiveContainer>
-          <LineChart data={points} onClick={(e) => { const d = (e as { activeLabel?: string } | null)?.activeLabel; if (d) setDay(String(d)); }}>
-            <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-            <XAxis dataKey="day" fontSize={11} tickFormatter={(d: string) => d.slice(5)} /><YAxis fontSize={11} /><Tooltip /><Legend />
-            <Line type="stepAfter" dataKey="scope" stroke="#94a3b8" name="Scope" dot={false} />
-            <Line type="monotone" dataKey="done" stroke="#16a34a" strokeWidth={2} name="Done" />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
+      <Chart data={points} x="day" shortDates legend onPick={setDay} series={[
+        { key: "scope", name: "Scope", as: "line", colour: "#94a3b8", quiet: true, step: true },
+        { key: "done", name: "Done", as: "line", colour: "#16a34a" },
+      ]} />
       {day ? <RowsModal title={`Done by ${day}`} tasks={doneBy(day)} onClose={() => setDay(null)} /> : null}
     </Card>
   );

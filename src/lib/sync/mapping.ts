@@ -20,8 +20,8 @@ export function priorityIn(p: string | null | undefined): Priority {
   }
 }
 
-export const hasWaiting = (tags: string[]) => tags.some((t) => t.toLowerCase() === "waiting-on");
-export const stripWaiting = (tags: string[]) => tags.filter((t) => t.toLowerCase() !== "waiting-on");
+const hasWaiting = (tags: string[]) => tags.some((t) => t.toLowerCase() === "waiting-on");
+const stripWaiting = (tags: string[]) => tags.filter((t) => t.toLowerCase() !== "waiting-on");
 
 export function categoryIn(status: string, tags: string[], current: Category): Category {
   switch (status.toUpperCase()) {

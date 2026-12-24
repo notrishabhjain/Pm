@@ -10,7 +10,7 @@
  * in the description when the heading was shortened.
  */
 
-export const MAX_TITLE = 80;
+const MAX_TITLE = 80;
 
 const LEADING_NOISE = /^(?:hi+|hello|hey+|dear|yo|ok(?:ay)?|so|and|bhai|bro|sir|madam|ma'?am|ji|boss|team|guys|all|everyone|folks|haan|han|ha|theek hai|thik hai|acha|accha|achha|@\S+)(?:[\s,:;!.\-]+|$)/i;
 

@@ -4,8 +4,7 @@ import { fmtClock, fmtDay, fmtStamp } from "@/lib/dates";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { errorText, useStore } from "@/lib/data/store";
-import { useSession } from "@/components/AuthGate";
-import type { ApiToken, IntegrationRow, Webhook, WebhookDelivery } from "@/lib/types";
+import type { ApiToken, Webhook, WebhookDelivery } from "@/lib/types";
 import { Badge, Button, Card, Check, Empty, Field, Input, Modal, Select } from "@/components/ui";
 
 const BASE = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/+$/, "");
@@ -26,192 +25,13 @@ function Code({ children }: { children: string }) {
   return <code className="block overflow-x-auto whitespace-pre rounded-lg bg-black/5 p-2 text-xs dark:bg-white/10">{children}</code>;
 }
 
-/** Settings, Integrations: FR-INT-1, FR-INT-2, FR-INT-3. */
+/** Settings, Automation: FR-INT-3. */
 export function IntegrationsTab() {
-  const [rows, setRows] = useState<IntegrationRow[]>([]);
-  const load = useCallback(async () => {
-    const { data } = await supabase.from("pm_integration").select("owner, kind, config, secret_last4, updated_at");
-    setRows((data ?? []) as IntegrationRow[]);
-  }, []);
-  useEffect(() => { void load(); }, [load]);
-  const row = (k: IntegrationRow["kind"]) => rows.find((r) => r.kind === k);
   return (
     <div className="grid max-w-4xl gap-4">
-      <ForwardEmail />
-      <Slack row={row("slack")} onSaved={load} />
-      <PreviewTokens rows={rows} onSaved={load} />
       <ApiTokens />
       <Webhooks />
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// FR-INT-2: forward-to-inbox
-// ---------------------------------------------------------------------------
-function ForwardEmail() {
-  const { data, reload, toast } = useStore();
-  const session = useSession();
-  const token = data.profile?.inbound_token ?? null;
-  const [senders, setSenders] = useState((data.profile?.inbound_senders ?? []).join(", "));
-  const [log, setLog] = useState<{ kind: string; sender: string | null; accepted: boolean; reason: string | null; created_at: string }[]>([]);
-  useEffect(() => { setSenders((data.profile?.inbound_senders ?? []).join(", ")); }, [data.profile?.inbound_senders]);
-  useEffect(() => {
-    void supabase.from("pm_inbound_log").select("kind, sender, accepted, reason, created_at").order("created_at", { ascending: false }).limit(8)
-      .then(({ data: d }) => setLog((d ?? []) as typeof log));
-  }, [token]);
-  const rotate = async () => {
-    const { error } = await supabase.rpc("pm_rotate_inbound_token");
-    if (error) toast({ text: errorText(error), tone: "error" });
-    else toast({ text: token ? "New addresses made; the old ones stop working now" : "Addresses made", tone: "ok" });
-    await reload();
-  };
-  const saveSenders = async () => {
-    const list = senders.split(/[,\s]+/).map((s) => s.trim().toLowerCase()).filter((s) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s));
-    const { error } = await supabase.from("pm_profile").update({ inbound_senders: list }).eq("owner", session?.user.id ?? "");
-    if (error) toast({ text: errorText(error), tone: "error" }); else toast({ text: "Allow list saved", tone: "ok" });
-    await reload();
-  };
-  const url = token ? fnUrl(`inbound/email?t=${token}`) : null;
-  return (
-    <Card title="Forward email to your Inbox">
-      <p className="text-sm muted">
-        Mail you forward becomes an Inbox item with the subject and what was written (the quoted thread and signature are dropped).
-        Your email provider posts each message to the address below; the guide in SETUP.md shows Postmark, SendGrid, Mailgun, Resend and Cloudflare.
-      </p>
-      {url ? (
-        <div className="mt-2 flex items-center gap-2"><Code>{url}</Code><Copy text={url} /></div>
-      ) : <p className="mt-2 text-sm">No address yet.</p>}
-      <div className="mt-2 flex gap-2">
-        <Button onClick={rotate}>{token ? "Make new addresses" : "Make my addresses"}</Button>
-        {token ? <span className="self-center text-xs muted">Making new ones also changes the Slack address.</span> : null}
-      </div>
-      <Field label="Also accept mail from" hint={`Your sign-in address (${session?.user.email ?? "your email"}) is always accepted. Anything else is refused and logged.`} className="mt-3">
-        <div className="flex gap-2">
-          <Input value={senders} placeholder="boss@company.com, assistant@company.com" onChange={(e) => setSenders(e.target.value)} />
-          <Button onClick={saveSenders}>Save</Button>
-        </div>
-      </Field>
-      {log.length ? (
-        <details className="mt-2 text-sm">
-          <summary className="cursor-pointer muted">Recent messages</summary>
-          <ul className="mt-1 space-y-0.5 text-xs">
-            {log.map((l, i) => (
-              <li key={i}>{fmtStamp(l.created_at)} · {l.kind} · {l.sender ?? "?"} · {l.accepted ? "added" : `refused: ${l.reason}`}</li>
-            ))}
-          </ul>
-        </details>
-      ) : null}
-    </Card>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// FR-INT-2: Slack message shortcut
-// ---------------------------------------------------------------------------
-function Slack({ row, onSaved }: { row?: IntegrationRow; onSaved: () => void }) {
-  const { data, toast } = useStore();
-  const [secret, setSecret] = useState("");
-  const token = data.profile?.inbound_token ?? null;
-  const url = token ? fnUrl(`inbound/slack?t=${token}`) : null;
-  const manifest = `display_information:
-  name: PM Inbox
-features:
-  bot_user:
-    display_name: PM Inbox
-  shortcuts:
-    - name: Add to PM Inbox
-      type: message
-      callback_id: pm_inbox
-      description: Send this message to your PM Workspace Inbox
-oauth_config:
-  scopes:
-    bot:
-      - commands
-settings:
-  interactivity:
-    is_enabled: true
-    request_url: ${url ?? "<make your addresses first>"}`;
-  const save = async () => {
-    const { error } = await supabase.rpc("pm_set_integration", { p_kind: "slack", p_secret: secret, p_config: {} });
-    if (error) toast({ text: errorText(error), tone: "error" });
-    else { toast({ text: "Signing secret saved", tone: "ok" }); setSecret(""); onSaved(); }
-  };
-  return (
-    <Card title="Slack: send a message to your Inbox" actions={row?.secret_last4 ? <Badge>Connected · …{row.secret_last4}</Badge> : null}>
-      <ol className="list-decimal space-y-1 pl-5 text-sm">
-        <li>At api.slack.com/apps choose <b>Create New App</b>, <b>From an app manifest</b>, pick your workspace and paste this manifest:</li>
-      </ol>
-      <div className="mt-1 flex items-start gap-2"><Code>{manifest}</Code><Copy text={manifest} /></div>
-      <ol start={2} className="mt-2 list-decimal space-y-1 pl-5 text-sm">
-        <li>Install it to your workspace.</li>
-        <li>From <b>Basic Information</b>, copy the <b>Signing Secret</b> and save it here. Requests without a valid signature are refused.</li>
-        <li>On any message, open <b>More actions</b> (⋯) and choose <b>Add to PM Inbox</b>. Only you see the confirmation.</li>
-      </ol>
-      <div className="mt-2 flex gap-2">
-        <Input type="password" autoComplete="off" placeholder={row?.secret_last4 ? "Replace the signing secret" : "Signing secret"} value={secret} onChange={(e) => setSecret(e.target.value)} />
-        <Button onClick={save} disabled={!secret.trim()}>Save</Button>
-        {row ? <Button tone="ghost" onClick={async () => { await supabase.rpc("pm_clear_integration", { p_kind: "slack" }); onSaved(); }}>Disconnect</Button> : null}
-      </div>
-    </Card>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// FR-INT-1: read-only tokens for link previews
-// ---------------------------------------------------------------------------
-function PreviewTokens({ rows, onSaved }: { rows: IntegrationRow[]; onSaved: () => void }) {
-  const { toast } = useStore();
-  const [gh, setGh] = useState("");
-  const [ln, setLn] = useState("");
-  const jira = rows.find((r) => r.kind === "jira");
-  const [jSite, setJSite] = useState(jira?.config?.site ?? "");
-  const [jEmail, setJEmail] = useState(jira?.config?.email ?? "");
-  const [jTok, setJTok] = useState("");
-  useEffect(() => { setJSite(jira?.config?.site ?? ""); setJEmail(jira?.config?.email ?? ""); }, [jira?.config?.site, jira?.config?.email]);
-  const save = async (kind: "github" | "linear" | "jira", secret: string, config: Record<string, string> = {}) => {
-    const { error } = await supabase.rpc("pm_set_integration", { p_kind: kind, p_secret: secret || null, p_config: config });
-    if (error) toast({ text: errorText(error), tone: "error" }); else { toast({ text: "Saved", tone: "ok" }); onSaved(); }
-  };
-  const clear = async (kind: string) => { await supabase.rpc("pm_clear_integration", { p_kind: kind }); onSaved(); };
-  const last4 = (k: string) => rows.find((r) => r.kind === k)?.secret_last4;
-  return (
-    <Card title="Link previews">
-      <p className="text-sm muted">
-        Paste a Jira, Linear, GitHub or Google Docs link in a task&apos;s notes or the Inbox to see its title and status.
-        It only reads. Use read-only tokens; they are kept in Supabase Vault and used only by the link-preview function.
-        Public GitHub links and public pages work without any token.
-      </p>
-      <div className="mt-3 grid gap-3 md:grid-cols-2">
-        <Field label="GitHub" hint={last4("github") ? `Saved …${last4("github")}` : "A fine-grained token with read access to Issues and Pull requests"}>
-          <div className="flex gap-2">
-            <Input type="password" autoComplete="off" value={gh} onChange={(e) => setGh(e.target.value)} placeholder="github_pat_…" />
-            <Button onClick={() => { void save("github", gh); setGh(""); }} disabled={!gh}>Save</Button>
-            {last4("github") ? <Button tone="ghost" onClick={() => clear("github")}>Remove</Button> : null}
-          </div>
-        </Field>
-        <Field label="Linear" hint={last4("linear") ? `Saved …${last4("linear")}` : "A personal API key (Settings, Security & access)"}>
-          <div className="flex gap-2">
-            <Input type="password" autoComplete="off" value={ln} onChange={(e) => setLn(e.target.value)} placeholder="lin_api_…" />
-            <Button onClick={() => { void save("linear", ln); setLn(""); }} disabled={!ln}>Save</Button>
-            {last4("linear") ? <Button tone="ghost" onClick={() => clear("linear")}>Remove</Button> : null}
-          </div>
-        </Field>
-      </div>
-      <fieldset className="mt-3 rounded-lg border line p-3">
-        <legend className="px-1 text-sm font-medium">Jira Cloud {last4("jira") ? <Badge>Saved …{last4("jira")}</Badge> : null}</legend>
-        <div className="grid gap-2 md:grid-cols-3">
-          <Field label="Site"><Input value={jSite} onChange={(e) => setJSite(e.target.value)} placeholder="https://acme.atlassian.net" /></Field>
-          <Field label="Email"><Input value={jEmail} onChange={(e) => setJEmail(e.target.value)} placeholder="you@company.com" /></Field>
-          <Field label="API token"><Input type="password" autoComplete="off" value={jTok} onChange={(e) => setJTok(e.target.value)} /></Field>
-        </div>
-        <div className="mt-2 flex gap-2">
-          <Button onClick={() => { void save("jira", jTok, { site: jSite.trim(), email: jEmail.trim() }); setJTok(""); }}
-            disabled={!/^https:\/\//.test(jSite.trim()) || !jEmail.includes("@") || (!jTok && !jira)}>Save</Button>
-          {jira ? <Button tone="ghost" onClick={() => clear("jira")}>Remove</Button> : null}
-        </div>
-      </fieldset>
-    </Card>
   );
 }
 

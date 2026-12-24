@@ -86,7 +86,7 @@ export function AiPanel() {
     if (res) close();
   };
 
-  const ask = ai.ask ?? (["command", "search_nl", "report_qa", "inbox_split", "commitments_extract", "decision_draft", "space_draft_structure", "link_summary", "history_explain"].includes(action.id)
+  const ask = ai.ask ?? (["command", "search_nl", "report_qa", "inbox_split", "commitments_extract", "decision_draft", "space_draft_structure", "history_explain"].includes(action.id)
     ? "What should it work on?" : undefined);
 
   return (

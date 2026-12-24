@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -21,12 +22,15 @@ import { deviceZone, fmtClock, fmtStamp, setDisplayTz, zoneLabel, zoneShort } fr
 import { errorText } from "@/lib/data/store";
 import type { Domain, Space, Task } from "@/lib/types";
 import { useSession } from "../AuthGate";
-import { AiPanel } from "../ai/AiPanel";
-import { TaskDrawer } from "../task/TaskDrawer";
-import { CommandBar } from "./CommandBar";
-import { QuickAdd } from "./QuickAdd";
 import { useUi } from "./ui-state";
 import { Button, cx, HealthDot, Menu } from "../ui";
+
+// Panels that open on top of a page. They are fetched right after the page
+// shows, so they are ready when opened but do not hold up the first screen.
+const TaskDrawer = dynamic(() => import("../task/TaskDrawer").then((m) => m.TaskDrawer), { ssr: false });
+const QuickAdd = dynamic(() => import("./QuickAdd").then((m) => m.QuickAdd), { ssr: false });
+const CommandBar = dynamic(() => import("./CommandBar").then((m) => m.CommandBar), { ssr: false });
+const AiPanel = dynamic(() => import("../ai/AiPanel").then((m) => m.AiPanel), { ssr: false });
 
 /** What you act on. Everything else is one tap away under "More". */
 const PRIMARY: [string, string, string][] = [

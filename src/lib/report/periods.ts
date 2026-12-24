@@ -1,4 +1,4 @@
-import { addDays, addMonths, endOfMonth, startOfMonth, startOfWeek, todayIn, fromZoned, DEFAULT_TZ } from "../dates";
+import { addDays, addMonths, endOfMonth, startOfMonth, startOfWeek, todayIn, DEFAULT_TZ } from "../dates";
 
 export type PeriodPreset =
   | "today" | "this_week" | "last_week" | "last_7" | "last_14" | "last_30" | "this_month" | "last_month"
@@ -43,8 +43,4 @@ export function previousPeriod(p: Period): Period {
   const len = Math.round((Date.parse(p.to) - Date.parse(p.from)) / 86400000) + 1;
   const to = addDays(p.from, -1);
   return { from: addDays(to, -(len - 1)), to, label: "Previous period" };
-}
-
-export function periodBounds(p: Period, tz: string = DEFAULT_TZ): { start: string; end: string } {
-  return { start: fromZoned(p.from, "00:00", tz), end: fromZoned(addDays(p.to, 1), "00:00", tz) };
 }

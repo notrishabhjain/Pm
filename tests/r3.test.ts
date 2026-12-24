@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findUrls, fromGithub, fromJira, fromLinear, isSafeUrl, isSignInTitle, parseLink, titleFromHtml } from "@shared/links";
-import { emailToInboxText, hmacHex, parseEmail, parseSlackShortcut, sha256Hex, stripReply, verifySlack } from "@shared/inbound";
+import { fromScheduler, hmacHex, isSafeUrl, sha256Hex } from "@shared/net";
 import { allowedByScopes, checkCommitment, checkInbox, checkTask, limitParam, route } from "@shared/api";
 import { elapsed, krProgress, objectiveProgress, pace, quarterOf } from "@/lib/okr";
 import { appetiteUse, betScope, cycleClock, hillPhase, hillPoint, nextCycle } from "@/lib/shapeup";
@@ -30,77 +29,21 @@ const bet = (o: Partial<Bet>): Bet => ({
   appetite_weeks: 2, status: "bet", hill: 0, rank: "a", breaker_note: null, ...o,
 });
 
-describe("link previews (FR-INT-1)", () => {
-  it("finds https links, trims punctuation, de-duplicates", () => {
-    expect(findUrls("see https://github.com/a/b/pull/3. and https://github.com/a/b/pull/3, also http://x.com")).toEqual(["https://github.com/a/b/pull/3"]);
-  });
+describe("shared network helpers", () => {
   it("refuses private and non-https hosts", () => {
-    expect(isSafeUrl("https://example.com/x")).toBe(true);
-    for (const u of ["http://example.com", "https://localhost/x", "https://10.0.0.1/", "https://[::1]/", "https://db.internal/", "nonsense"]) expect(isSafeUrl(u)).toBe(false);
+    for (const u of ["https://example.com/x", "https://integrate.api.nvidia.com/v1/chat/completions", "https://openrouter.ai/api/v1"]) expect(isSafeUrl(u), u).toBe(true);
+    for (const u of ["http://example.com", "https://localhost/x", "https://localhost./x", "https://10.0.0.1/", "https://[::1]/", "https://db.internal/", "https://db.internal./",
+      "https://2130706433/", "https://intranet/", "https://127.0.0.1.nip.io/", "https://user:pw@example.com/", "nonsense"]) expect(isSafeUrl(u), u).toBe(false);
   });
-  it("recognises each provider", () => {
-    expect(parseLink("https://github.com/acme/app/pull/42")).toMatchObject({ provider: "github", kind: "pull", number: 42, key: "acme/app#42" });
-    expect(parseLink("https://github.com/acme/app/issues/7")).toMatchObject({ provider: "github", kind: "issue" });
-    expect(parseLink("https://github.com/acme/app")).toMatchObject({ provider: "github", kind: "repo" });
-    expect(parseLink("https://linear.app/acme/issue/eng-12/fix-it")).toMatchObject({ provider: "linear", key: "ENG-12" });
-    expect(parseLink("https://acme.atlassian.net/browse/PAY-301")).toMatchObject({ provider: "jira", key: "PAY-301", host: "acme.atlassian.net" });
-    expect(parseLink("https://acme.atlassian.net/jira/software/projects/PAY/boards/1?selectedIssue=PAY-9")).toMatchObject({ provider: "jira", key: "PAY-9" });
-    expect(parseLink("https://docs.google.com/spreadsheets/d/abc/edit")).toMatchObject({ provider: "gdocs", kind: "sheet" });
-    expect(parseLink("https://example.com/a")).toMatchObject({ provider: "web" });
-  });
-  it("maps provider answers to one shape", () => {
-    const pr = parseLink("https://github.com/acme/app/pull/42");
-    expect(fromGithub(pr, { title: "Add X", state: "closed", merged_at: "2026-12-01" })).toMatchObject({ ok: true, title: "Add X", state: "merged" });
-    expect(fromGithub(pr, { title: "WIP", state: "open", draft: true }).state).toBe("draft");
-    const lin = parseLink("https://linear.app/acme/issue/ENG-1");
-    expect(fromLinear(lin, { data: { issue: { title: "T", state: { name: "In Progress" }, assignee: { name: "Ana" } } } })).toMatchObject({ ok: true, state: "In Progress", detail: "ENG-1 · Ana" });
-    expect(fromLinear(lin, { data: { issue: null } }).ok).toBe(false);
-    const j = parseLink("https://acme.atlassian.net/browse/PAY-1");
-    expect(fromJira(j, { key: "PAY-1", fields: { summary: "S", status: { name: "Done" }, assignee: null } })).toMatchObject({ ok: true, title: "S", state: "Done", detail: "PAY-1" });
-  });
-  it("reads a page title and spots sign-in pages", () => {
-    expect(titleFromHtml(`<meta property="og:title" content="Roadmap &amp; plan"><title>x</title>`)).toBe("Roadmap & plan");
-    expect(titleFromHtml("<title>\n Q1 plan - Google Docs </title>")).toBe("Q1 plan");
-    expect(isSignInTitle("Sign in")).toBe(true);
-    expect(isSignInTitle("Q1 plan")).toBe(false);
-  });
-});
-
-describe("inbound capture (FR-INT-2)", () => {
-  it("reads each provider's email shape", () => {
-    expect(parseEmail({ From: "Boss <boss@co.com>", Subject: "Fwd: Budget", TextBody: "Please do it", MessageID: "m1" }))
-      .toEqual({ from: "Boss <boss@co.com>", subject: "Fwd: Budget", text: "Please do it", messageId: "m1" });
-    expect(parseEmail({ from: "a@b.com", subject: "S", "body-plain": "Hi", "Message-Id": "<x@y>" })?.messageId).toBe("<x@y>");
-    expect(parseEmail({ type: "email.received", data: { from: { email: "a@b.com", name: "A" }, subject: "S", html: "<p>Hello</p><br>there" } }))
-      .toMatchObject({ from: "A <a@b.com>", text: "Hello\n\nthere" });
-    expect(parseEmail({ subject: "no sender" })).toBeNull();
-  });
-  it("keeps what was written and drops the thread and signature", () => {
-    expect(stripReply("Do this by Friday\n\nOn Mon, Dec 14, 2026 at 9:00 AM Boss wrote:\n> old")).toBe("Do this by Friday");
-    expect(stripReply("Thanks\n-- \nMe\nTitle")).toBe("Thanks");
-    expect(emailToInboxText({ from: "a", subject: "RE: Fwd: Launch", text: "Ship it" })).toBe("Launch\n\nShip it");
-  });
-  it("verifies Slack signatures and refuses old ones", async () => {
-    const now = 1_765_000_000_000;
-    const ts = String(Math.floor(now / 1000));
-    const body = "payload=%7B%7D";
-    const sig = "v0=" + (await hmacHex("secret", `v0:${ts}:${body}`));
-    expect(await verifySlack("secret", ts, body, sig, now)).toBe(true);
-    expect(await verifySlack("other", ts, body, sig, now)).toBe(false);
-    expect(await verifySlack("secret", ts, body + "x", sig, now)).toBe(false);
-    expect(await verifySlack("secret", ts, body, sig, now + 301_000)).toBe(false);
-    expect(await verifySlack("secret", null, body, sig, now)).toBe(false);
-  });
-  it("hashes like Postgres sha256()", async () => {
+  it("signs and hashes like Postgres", async () => {
     expect(await sha256Hex("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    expect(await hmacHex("key", "The quick brown fox jumps over the lazy dog")).toBe("f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8");
   });
-  it("turns a message shortcut into an Inbox item", () => {
-    const c = parseSlackShortcut({
-      type: "message_action", channel: { id: "C1" }, team: { domain: "acme" }, user: { name: "me" }, response_url: "https://hooks.slack.com/x",
-      message: { ts: "1700000000.000200", text: "<@U1|ana> see <https://x.com|the doc> &amp; <#C2|eng>" },
-    });
-    expect(c).toEqual({ text: "@ana see the doc (https://x.com) & #eng", url: "https://acme.slack.com/archives/C1/p1700000000000200", ref: "C1:1700000000.000200", user: "me", responseUrl: "https://hooks.slack.com/x" });
-    expect(parseSlackShortcut({ type: "shortcut" })).toBeNull();
+  it("lets only the scheduler run the reminders", () => {
+    const jwt = (role: string) => `x.${btoa(JSON.stringify({ role })).replace(/=+$/, "")}.y`;
+    expect(fromScheduler("Bearer the-key", "the-key")).toBe(true);
+    expect(fromScheduler(`Bearer ${jwt("service_role")}`, "another")).toBe(true);
+    for (const a of [null, "", "Bearer ", `Bearer ${jwt("anon")}`, `Bearer ${jwt("authenticated")}`, "Bearer rubbish"]) expect(fromScheduler(a, "the-key"), String(a)).toBe(false);
   });
 });
 

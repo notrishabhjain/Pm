@@ -75,13 +75,25 @@ jobs:
 
       - name: Deploy Edge Functions
         if: steps.check.outputs.ready == 'true'
-        # api and inbound are called by scripts, mail providers and Slack,
-        # which have no Supabase login; they check their own tokens instead.
+        # api is called by scripts, which have no Supabase login; it checks
+        # its own tokens instead.
         run: |
-          supabase functions deploy ai reminders calendar ai-background link-preview \
+          supabase functions deploy ai reminders ai-background \
             --remote="$SUPABASE_PROJECT_ID" --use-api --yes
-          supabase functions deploy api inbound --no-verify-jwt \
+          supabase functions deploy api --no-verify-jwt \
             --remote="$SUPABASE_PROJECT_ID" --use-api --yes
+
+      # Deploying never removes a function, so ones the app no longer has would
+      # stay online. Delete only these three, and only if they are there.
+      - name: Remove retired Edge Functions
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          have=$(supabase functions list --remote="$SUPABASE_PROJECT_ID" --output-format json)
+          for f in calendar link-preview inbound; do
+            if printf '%s' "$have" | grep -Eq "\"(slug|name)\": *\"$f\""; then
+              supabase functions delete "$f" --remote="$SUPABASE_PROJECT_ID" --yes
+            fi
+          done
 
       - name: Make web-push keys
         if: steps.check.outputs.ready == 'true' && inputs.push_keys
@@ -109,5 +121,5 @@ jobs:
           {
             echo "### Deployed to project $SUPABASE_PROJECT_ID"
             echo "- Database migrations applied (already-applied ones are skipped)."
-            echo "- Edge Functions: ai, reminders, calendar, ai-background, link-preview, api, inbound."
+            echo "- Edge Functions: ai, reminders, ai-background, api."
           } >> "$GITHUB_STEP_SUMMARY"

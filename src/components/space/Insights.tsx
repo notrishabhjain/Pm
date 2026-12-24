@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Routines } from "@/components/Routines";
 import { ApplyTemplate, CustomFieldsEditor } from "@/components/space/SpaceExtras";
 import Link from "next/link";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Chart } from "../Chart";
 import { useStore } from "@/lib/data/store";
 import { domainOf, isOpenTask, isTaskOverdue, personName, statusesOf, tzOf } from "@/lib/data/select";
 import { suggestHealth, deliverableProgress } from "@/lib/health";
@@ -103,27 +103,22 @@ export function Metrics({ space }: { space: Space }) {
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Throughput (items done per week)">
-          <div className="h-56"><ResponsiveContainer><BarChart data={thr}><CartesianGrid strokeDasharray="3 3" opacity={0.3} /><XAxis dataKey="week" fontSize={11} tickFormatter={(d: string) => d.slice(5)} /><YAxis fontSize={11} allowDecimals={false} /><Tooltip /><Bar dataKey="done" fill="#4f46e5" name="Done" /></BarChart></ResponsiveContainer></div>
+          <Chart data={thr} x="week" shortDates unit="count" series={[{ key: "done", name: "Done", as: "bar", colour: "#4f46e5" }]} />
         </Card>
         <Card title="Cumulative flow (30 days)">
-          <div className="h-56">
-            <ResponsiveContainer>
-              <AreaChart data={cfd}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.3} /><XAxis dataKey="day" fontSize={11} tickFormatter={(d: string) => d.slice(5)} /><YAxis fontSize={11} /><Tooltip /><Legend />
-                <Area type="monotone" dataKey="done" stackId="1" stroke="#059669" fill="#6ee7b7" name="Done" />
-                <Area type="monotone" dataKey="waiting" stackId="1" stroke="#d97706" fill="#fcd34d" name="Waiting" />
-                <Area type="monotone" dataKey="doing" stackId="1" stroke="#2563eb" fill="#93c5fd" name="Doing" />
-                <Area type="monotone" dataKey="todo" stackId="1" stroke="#64748b" fill="#cbd5e1" name="To do" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+          <Chart data={cfd} x="day" shortDates legend series={[
+            { key: "done", name: "Done", as: "area", colour: "#059669", fill: "#6ee7b7" },
+            { key: "waiting", name: "Waiting", as: "area", colour: "#d97706", fill: "#fcd34d" },
+            { key: "doing", name: "Doing", as: "area", colour: "#2563eb", fill: "#93c5fd" },
+            { key: "todo", name: "To do", as: "area", colour: "#64748b", fill: "#cbd5e1" },
+          ]} />
         </Card>
         <Card title="Oldest work in progress">
           {ages.length ? <ul className="space-y-1 text-sm">{ages.map((a) => <li key={a.id} className="flex gap-2"><Badge className={a.days > 14 ? "bg-red-100 text-red-800" : ""}>{a.days}d</Badge><span className="truncate">{a.title}</span></li>)}</ul> : <Empty>Nothing in progress.</Empty>}
         </Card>
         <Card title="Cycle time by item (90 days)">
           {cycles.length ? (
-            <div className="h-56"><ResponsiveContainer><BarChart data={cycles.slice(-30)}><CartesianGrid strokeDasharray="3 3" opacity={0.3} /><XAxis dataKey="doneOn" fontSize={11} tickFormatter={(d: string) => d.slice(5)} /><YAxis fontSize={11} /><Tooltip formatter={(v) => `${Number(v).toFixed(1)} days`} labelFormatter={(_l, p) => (p?.[0]?.payload as { title?: string })?.title ?? ""} /><Bar dataKey="cycleDays" fill="#818cf8" name="Cycle days" /></BarChart></ResponsiveContainer></div>
+            <Chart data={cycles.slice(-30)} x="doneOn" shortDates unit="days" titleKey="title" series={[{ key: "cycleDays", name: "Cycle days", as: "bar", colour: "#818cf8" }]} />
           ) : <Empty>Finish some items to see cycle times.</Empty>}
         </Card>
       </div>

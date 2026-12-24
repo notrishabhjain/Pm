@@ -5,6 +5,7 @@
 // Also prepares scheduled report drafts (FR-RPT-12) and sends webhook
 // deliveries (FR-INT-3).
 // Schedule it every minute from Supabase Cron ("Invoke Edge Function").
+// The Authorization header must carry the service-role key, as in the guide.
 // Rows are claimed with a lock so two runs never send the same reminder.
 //
 // Secrets (supabase secrets set ...):
@@ -12,10 +13,10 @@
 //   RESEND_API_KEY, REMINDER_FROM (optional, for email)
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3";
-import { hmacHex } from "../_shared/inbound.ts";
-import { isSafeUrl } from "../_shared/links.ts";
+import { fromScheduler, hmacHex, isSafeUrl } from "../_shared/net.ts";
 
-const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const admin = createClient(Deno.env.get("SUPABASE_URL")!, SERVICE);
 const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC_KEY");
 const VAPID_PRIVATE = Deno.env.get("VAPID_PRIVATE_KEY");
 const VAPID_SUBJECT = Deno.env.get("VAPID_SUBJECT") ?? "mailto:admin@example.com";
@@ -29,7 +30,8 @@ function inQuietHours(q: { enabled?: boolean; start?: string; end?: string } | n
   return q.start <= q.end ? now >= q.start && now < q.end : now >= q.start || now < q.end;
 }
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  if (!fromScheduler(req.headers.get("Authorization"), SERVICE)) return new Response("Only the scheduler may call this", { status: 401 });
   const started = new Date().toISOString();
   await admin.rpc("pm_collect_reminders");
   await admin.rpc("pm_collect_briefs"); // FR-NTF-2 briefs and FR-MTG-4 meeting prompts

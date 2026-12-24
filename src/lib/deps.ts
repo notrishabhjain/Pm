@@ -14,7 +14,7 @@ export function blockersOf(id: string, links: L[], isOpen: (id: string) => boole
 }
 
 /** Items that `id` blocks. */
-export function blockedBy(id: string, links: L[]): string[] {
+function blockedBy(id: string, links: L[]): string[] {
   return live(links).filter((l) => l.from_id === id).map((l) => l.to_id);
 }
 
