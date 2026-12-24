@@ -45,9 +45,10 @@ export default function TodayPage() {
     .sort((a, b) => (a.due_at! < b.due_at! ? -1 : 1)), [tasks, today, tz]);
   const waiting = useMemo(() => tasks.filter((t) => isOpenTask(t) && t.category === "waiting" && !t.tm_inbox && !dayIds.has(t.id))
     .sort((a, b) => (a.chase_on ?? a.due_at ?? "9999") < (b.chase_on ?? b.due_at ?? "9999") ? -1 : 1), [tasks, dayIds]);
-  const owed = data.commitments.filter((c) => c.direction === "owed" && ["open", "at_risk", "renegotiated"].includes(c.status)
+  // a promise that follows a task is shown as that task, never a second time
+  const owed = data.commitments.filter((c) => c.source_type !== "task" && c.direction === "owed" && ["open", "at_risk", "renegotiated"].includes(c.status)
     && ((c.chase_on && c.chase_on <= today) || (c.due_at && toZoned(c.due_at, tz).date <= today)));
-  const oweSoon = data.commitments.filter((c) => c.direction === "owe" && ["open", "at_risk", "renegotiated"].includes(c.status)
+  const oweSoon = data.commitments.filter((c) => c.source_type !== "task" && c.direction === "owe" && ["open", "at_risk", "renegotiated"].includes(c.status)
     && c.due_at && toZoned(c.due_at, tz).date <= addDays(today, 2));
 
   // Suggested: due today or late first (each says so), then the scored picks, never twice

@@ -149,6 +149,7 @@ Sync is two-way and needs TaskMind and this app to share one Supabase project an
 | FR-SYN-8 | A sync status screen shows the last run each way, counts mirrored, conflicts and unlinked items, with "Re-sync this task", "Unlink" and a pause switch. | R1 | Unlink stops mirroring that task and deletes neither copy. Pause stops both directions and resumes without losing changes made meanwhile. |
 | FR-SYN-9 | TaskMind's maybes (review items) appear here with evidence and confidence. Approving or dropping one records the decision TaskMind carries out. | R2 | A decision made here is applied on the phone at its next sync, and the item leaves both lists. |
 | FR-SYN-10 | If TaskMind erases its data, linked tasks here are kept and marked Unlinked instead of being deleted. | R2 | After "Erase everything" in TaskMind, no task here disappears; each shows an Unlinked mark. |
+| FR-SYN-11 | When TaskMind finds a message saying a task is finished, ask here whether it is done, with the words. | R3 | Yes finishes it in both apps; Not yet leaves it open. Nothing is closed unasked. |
 
 ### Spaces (FR-SPC)
 
@@ -225,8 +226,9 @@ Commitments are the feature TaskMind users will miss most elsewhere, so they are
 | FR-CMT-3 | Renegotiate: changing the due date records old date, new date, reason and who asked, and adds one to the slip count. | R1 | The slip count shows on the commitment and in the ledger. The full history is listed (BR-2). |
 | FR-CMT-4 | Ledger view: two lists, I owe and Owed to me, grouped by person, with age, overdue marks and a filter by space. | R1 | Totals per person are visible. An overdue item is marked without opening it. |
 | FR-CMT-5 | Link a commitment to tasks and deliverables. When every linked task is done, ask whether to mark the commitment Kept. | R1 | The prompt appears once per commitment and can be dismissed with "not yet". |
-| FR-CMT-6 | Draft a nudge for an Owed-to-me item from a template (friendly or firm); copy it, never send it. | R2 | The draft names the item and date and is editable. Logging "nudged" stamps the date on the commitment (BR-5). |
+| FR-CMT-6 | Draft a follow-up for an overdue waiting task or an Owed-to-me item from a template (English or Hinglish, friendly or firm); open it in WhatsApp or copy it, never send it. | R2 | The draft names the item and date and is editable. Opening or copying stamps the date on the commitment (BR-5). |
 | FR-CMT-7 | Show each person's record: kept, late and broken counts over the last 90 days. | R2 | Shown on the person page once at least five commitments are closed. Each count links to its items. |
+| FR-CMT-8 | A confirmed task from TaskMind that is a promise becomes a commitment by itself: waiting is Owed to me, said by the user is I owe. | R3 | Finishing, dropping or moving the date of either does the same to the other. One task never makes two commitments. |
 
 ### Deliverables (FR-DLV)
 
@@ -265,6 +267,7 @@ Commitments are the feature TaskMind users will miss most elsewhere, so they are
 | FR-PPL-1 | Person record: name, team or organisation, role, contact notes and importance (Key or Normal). The person page lists open commitments both ways, assigned tasks, deliverables they review and recent meetings. | R1 | Opening a person shows what you owe them and what they owe you, with no filtering needed. |
 | FR-PPL-2 | Stakeholder list per project: role (Sponsor, Approver, Contributor, Informed), communication cadence and last contact date. | R1 | A person past their cadence is flagged on the project's People tab. |
 | FR-PPL-3 | Prep view for a 1:1 or meeting: everything open with the chosen people, on one page. | R2 | One click from a person, a meeting note or a calendar event. Printable. |
+| FR-PPL-4 | Everyone a confirmed TaskMind task came from becomes a person here, with the phone number the phone's contacts have. Two entries for one person can be merged. | R3 | No person is made for a task still to be decided. A merge keeps every task, promise and meeting. |
 
 ### Risks, issues and decisions (FR-RSK)
 

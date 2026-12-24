@@ -9,8 +9,8 @@ describe("reading only what changed", () => {
     return { read, merge, all, state, r: new Refresher({ read, merge, all, busy: () => state.busy }) };
   };
 
-  it("a task change touches its phone link and promise, not all 33 tables", () => {
-    expect([...tablesTouched([{ entity: "task" }])].sort()).toEqual(["pm_commitment", "pm_task", "pm_tm_link"]);
+  it("a task change touches its phone link, promise and person, not all 33 tables", () => {
+    expect([...tablesTouched([{ entity: "task" }])].sort()).toEqual(["pm_commitment", "pm_person", "pm_task", "pm_tm_link"]);
     expect([...tablesTouched([{ entity: "note" }])]).toEqual(["pm_note"]);
   });
   it("reads a burst once", async () => {

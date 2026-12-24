@@ -264,8 +264,9 @@ copy it. Nothing is ever sent on your behalf.
   live. The run applies new migrations and redeploys the `ai` and
   `ai-background` functions, which is what makes AI answers faster after an
   update.
-- **TaskMind:** if a release adds a `schema_v…sql` file, paste it into the SQL
-  Editor as in A2. Vercel rebuilds TaskMind's web page by itself.
+- **TaskMind:** its newest tables (`schema_v9.sql` and `schema_v10.sql`) come with
+  PM's own migrations, so there is nothing to paste. Vercel rebuilds TaskMind's
+  web page by itself.
 - **Phone:** download the newest `taskmind.apk` from the `tm2` Releases page.
 
 The web apps cope with a column that is not there yet, and the phone sends new

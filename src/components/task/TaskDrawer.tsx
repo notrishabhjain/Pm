@@ -8,6 +8,7 @@ import { categoryFields, children as kidsOf, domainOf, kindOf, statusesOf, tzOf 
 import { useAiReady, useEnrichNow } from "@/lib/data/enrich";
 import { LIST_LABEL, listOf, type TaskListId } from "@/lib/taskLists";
 import { needsTidy, tidyTitle } from "@/lib/tidyTitle";
+import { LOOKS_DONE, looksDone, looksDoneQuote } from "@/lib/followUp";
 import { Attachments } from "../Attachments";
 import { dueToIso, formatDate, toZoned, fromZoned, fmtStamp, todayIn } from "@/lib/dates";
 import { RULE_PRESETS, describeRule, isValidRule } from "@/lib/recurrence";
@@ -49,7 +50,8 @@ export function TaskDrawer() {
 function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>["apply"] }) {
   const { data } = useStore();
   const { update, remove } = useTaskActions();
-  const { openTask } = useUi();
+  const { openTask, openFollowUp } = useUi();
+  const { complete } = useTaskActions();
   const tz = tzOf(data);
   const statuses = statusesOf(data, t.space_id);
   const save = (fields: Record<string, unknown>, label?: string) => update(t, fields, label ?? "Saved");
@@ -125,6 +127,16 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
           <Button size="sm" onClick={() => setList("later")}>Later</Button>
           <Button size="sm" onClick={() => save({ tm_inbox: false }, "Kept")}>Keep</Button>
         </div>
+      ) : null}
+      {looksDone([t]).length ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm dark:border-emerald-800 dark:bg-emerald-950/30">
+          <span className="min-w-0 flex-1">Is this done? {looksDoneQuote(t.notes) ? <span className="block text-xs italic muted">{looksDoneQuote(t.notes)}</span> : null}</span>
+          <Button size="sm" tone="primary" onClick={() => complete(t)}>Yes, done</Button>
+          <Button size="sm" onClick={() => save({ tags: t.tags.filter((x) => x !== LOOKS_DONE) }, "Still open")}>Not yet</Button>
+        </div>
+      ) : null}
+      {!t.tm_inbox && (t.category === "waiting" || (t.tags.includes("promised") && t.category !== "done" && t.category !== "dropped")) ? (
+        <Button size="sm" onClick={() => openFollowUp({ task: t.id })}>{t.category === "waiting" ? "Follow up" : "Let them know"}</Button>
       ) : null}
       {t.evidence ? (
         <p className="border-l-2 border-brand-500 pl-2 text-xs italic muted">

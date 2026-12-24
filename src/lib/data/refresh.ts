@@ -2,14 +2,14 @@ import { ENTITY_TABLE, type Op } from "../types";
 
 /**
  * The tables a change of ours can touch, so only those are read again. A task
- * change can also move its phone link and the promise it carries. Anything
+ * change can also move its phone link and the promise it carries, and bring in a person. Anything
  * else the database does on the side is announced by realtime.
  */
 export function tablesTouched(ops: Pick<Op, "entity">[]): Set<string> {
   const out = new Set<string>();
   for (const { entity } of ops) {
     out.add(ENTITY_TABLE[entity]);
-    if (entity === "task") { out.add("pm_tm_link"); out.add("pm_commitment"); }
+    if (entity === "task") { out.add("pm_tm_link"); out.add("pm_commitment"); out.add("pm_person"); }
     if (entity === "space") { out.add("pm_workflow_status"); out.add("pm_task"); }
     if (entity === "deliverable" || entity === "commitment") out.add("pm_task");
   }

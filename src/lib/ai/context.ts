@@ -290,7 +290,7 @@ export function buildRequest(actionId: string, data: Data, args: BuildArgs = {})
       if (p) {
         b.person(p);
         data.commitments.filter((c) => c.person_id === p.id && !c.deleted_at).slice(0, 60).forEach((c) => b.commitment(c));
-        data.tasks.filter((t) => (t.waiting_person_id === p.id || t.assignee_person_id === p.id) && open(t)).forEach((t) => b.task(t));
+        data.tasks.filter((t) => (t.waiting_person_id === p.id || t.assignee_person_id === p.id || t.from_person_id === p.id) && open(t)).forEach((t) => b.task(t));
         data.notes.filter((n) => n.attendee_ids.includes(p.id)).slice(0, 10).forEach((n) => b.note(n));
       }
       break;

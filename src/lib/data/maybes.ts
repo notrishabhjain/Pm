@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { useStore } from "@/lib/data/store";
+import { looksDone } from "@/lib/followUp";
 import type { Task, TmMaybe } from "@/lib/types";
 
 /** TaskMind's "maybes" waiting for a yes or no (FR-SYN-9). Shared by the sidebar badge, Today and the review screen. */
@@ -35,9 +36,9 @@ export function newFromPhone(tasks: Task[]): Task[] {
 }
 
 /** The one number for "to decide", used by the badge, Today, the Inbox and the weekly review.
- * Things that need a yes or no from you: TaskMind maybes, new tasks from the phone, and captured items. Filing is never counted; it can wait. */
+ * Things that need a yes or no from you: TaskMind maybes, new tasks from the phone, tasks that look done, and captured items. Filing is never counted; it can wait. */
 export function useReviewCount(): number {
   const { data } = useStore();
   const maybes = useMaybes();
-  return data.inbox.filter((i) => !i.triaged_at).length + (maybes.data?.length ?? 0) + newFromPhone(data.tasks).length;
+  return data.inbox.filter((i) => !i.triaged_at).length + (maybes.data?.length ?? 0) + newFromPhone(data.tasks).length + looksDone(data.tasks).length;
 }

@@ -27,6 +27,7 @@ import { Button, cx, HealthDot, Menu } from "../ui";
 
 // Panels that open on top of a page. They are fetched right after the page
 // shows, so they are ready when opened but do not hold up the first screen.
+const FollowUp = dynamic(() => import("../FollowUp").then((m) => m.FollowUp), { ssr: false });
 const TaskDrawer = dynamic(() => import("../task/TaskDrawer").then((m) => m.TaskDrawer), { ssr: false });
 const QuickAdd = dynamic(() => import("./QuickAdd").then((m) => m.QuickAdd), { ssr: false });
 const CommandBar = dynamic(() => import("./CommandBar").then((m) => m.CommandBar), { ssr: false });
@@ -124,6 +125,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {dragging ? <div className="panel max-w-sm truncate px-3 py-2 text-sm shadow-xl">{dragging.title}</div> : null}
       </DragOverlay>
       <TaskDrawer />
+      <FollowUp />
       <QuickAdd />
       <CommandBar />
       <AiPanel />

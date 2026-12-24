@@ -1,5 +1,5 @@
-import { addDays, dueToIso, formatDate, toZoned, DEFAULT_TZ } from "./dates";
-import type { Commitment, Op, Person, Priority, RoutineItem } from "./types";
+import { addDays, dueToIso, DEFAULT_TZ } from "./dates";
+import type { Op, Priority, RoutineItem } from "./types";
 
 /** FR-MTG-3: headings plus an action section; inserted, never replacing what is there. */
 export const MEETING_TEMPLATES: Record<string, { agenda: string; body: string }> = {
@@ -108,19 +108,4 @@ export function templateOps(
     space_id: spaceId, name: r.name, rule: r.rule, next_on: addDays(start, r.first), items: r.items, active: true,
   } }));
   return ops;
-}
-
-// ---------------------------------------------------------------------------
-// FR-CMT-6: nudge drafts. Copied, never sent.
-// ---------------------------------------------------------------------------
-export type NudgeTone = "friendly" | "firm";
-
-export function nudgeDraft(c: Pick<Commitment, "what" | "due_at">, person: Pick<Person, "name"> | null, tone: NudgeTone, tz: string = DEFAULT_TZ, now = new Date()): string {
-  const first = person?.name.split(/\s+/)[0] ?? "there";
-  const due = c.due_at ? formatDate(toZoned(c.due_at, tz).date) : null;
-  const late = c.due_at ? new Date(c.due_at).getTime() < now.getTime() : false;
-  if (tone === "friendly") {
-    return `Hi ${first}, a quick check on ${c.what}${due ? ` (${late ? "it was due" : "due"} ${due})` : ""}. How is it going? Let me know if anything is blocking it.`;
-  }
-  return `Hi ${first}, I need ${c.what}${due ? ` - it ${late ? "was due" : "is due"} ${due}` : ""}. Can you confirm when I'll have it? If the date has to move, tell me the new one today so I can plan around it.`;
 }

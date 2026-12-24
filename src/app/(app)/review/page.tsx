@@ -32,7 +32,8 @@ export default function ReviewPage() {
   const overdue = open.filter((t) => isTaskOverdue(t, tz));
   const stale = open.filter((t) => !isTaskOverdue(t, tz) && daysBetween(toZoned(t.last_touched_at, tz).date, today) >= 21);
   const waiting = open.filter((t) => t.category === "waiting");
-  const promises = data.commitments.filter((c) => ["open", "at_risk", "renegotiated"].includes(c.status) && c.due_at && toZoned(c.due_at, tz).date <= addDays(today, 14));
+  // A promise owed to you that is also a waiting task was the step before.
+  const promises = data.commitments.filter((c) => !(c.direction === "owed" && c.source_type === "task" && waiting.some((t) => t.id === c.source_ref)) && ["open", "at_risk", "renegotiated"].includes(c.status) && c.due_at && toZoned(c.due_at, tz).date <= addDays(today, 14));
   const projects = data.spaces.filter((s) => s.kind === "project" && s.status === "active" && !s.archived_at);
 
   const move = (t: Task, days: number) => apply([{ op: "update", entity: "task", id: t.id, fields: dueToIso(addDays(today, days), t.due_has_time && t.due_at ? toZoned(t.due_at, tz).time : null, tz) }], { label: "Rescheduled" });
