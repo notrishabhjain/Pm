@@ -87,7 +87,7 @@ const inRange = (iso: string | null | undefined, p: Period, tz: string) => {
 };
 const dateIn = (d: string | null | undefined, p: Period) => !!d && d.slice(0, 10) >= p.from && d.slice(0, 10) <= p.to;
 
-export function scopeFilter(scope: Scope, data: ReportData): {
+function scopeFilter(scope: Scope, data: ReportData): {
   spaceOk: (id: string | null) => boolean;
   personOk: (ids: (string | null)[]) => boolean;
   sprintOk: (t: Task) => boolean;

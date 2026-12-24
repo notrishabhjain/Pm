@@ -12,7 +12,7 @@ PM Workspace is your personal project-management app. It keeps tasks, promises, 
                               v
                           PM tables  <-> PM Workspace (Vercel)
                               ^
-                       Edge Functions <- email, Slack, your scripts
+                       Edge Functions <- your own scripts
 ```
 
 The phone and the TaskMind web page work on TaskMind's tables; PM works on its own, and database triggers copy changes between the two.
@@ -47,7 +47,7 @@ Never put the `service_role` key or the access token in Vercel, on the phone or 
 
 ### 2. PM's tables and functions, from GitHub
 
-The `pm` repository has a **Deploy to Supabase** button. It installs PM's tables and its seven server functions into your project.
+The `pm` repository has a **Deploy to Supabase** button. It installs PM's tables and its four server functions into your project.
 
 1. On github.com, open the `pm` repository, then **Settings → Secrets and variables → Actions → New repository secret**. Add `SUPABASE_ACCESS_TOKEN` with the access token, and `SUPABASE_PROJECT_ID` with the Project ID. GitHub keeps them encrypted.
 2. Open the **Actions** tab, choose **Deploy to Supabase**, then **Run workflow**. The first time, tick **Also make new web-push keys**. Press the green **Run workflow** button.
@@ -62,13 +62,14 @@ For email reminders and briefs (optional), open **Edge Functions → Secrets** i
 These wake the functions on a timer.
 
 1. In Supabase, copy the `service_role` key from **Project Settings → API Keys** (under **Legacy API keys** if there are two tabs). Press **Reveal** first.
-2. Open **Integrations → Cron → Create job** three times, once per row below. Choose the type **Supabase Edge Function**, the method **POST** and the function. Under HTTP headers, add `Authorization` with the value `Bearer `, a space, then the key. The key then stays inside Supabase.
+2. Open **Integrations → Cron → Create job** twice, once per row below. Choose the type **Supabase Edge Function**, the method **POST** and the function. Under HTTP headers, add `Authorization` with the value `Bearer `, a space, then the key. The key then stays inside Supabase.
 
 | Function | Schedule | What it does |
 | --- | --- | --- |
 | `reminders` | `* * * * *` (every minute) | Push and email reminders, briefs, scheduled report drafts, webhook deliveries |
-| `calendar` | `*/5 * * * *` (every 5 minutes) | Reads the calendars you added |
 | `ai-background` | `0 * * * *` (hourly) | Suggestions for the Inbox and promise scanning, only if you turned them on |
+
+Both jobs need that header: without the key the functions refuse the call. If you have a `calendar` job from an earlier version, delete it; the app no longer uses it.
 
 The database schedules its own jobs (reminders queue, sprint snapshots, trash, briefs, routines); you set nothing up for those.
 
@@ -105,7 +106,7 @@ PM updates itself: when a change lands on `main`, Vercel rebuilds the site and *
 
 ## Connect
 
-Connect the phone first, then map TaskMind into PM, then add your key and calendar. Sign in to PM with the same login the phone uses. The first sign-in creates your profile (set to India time, IST), default statuses, an Inbox, and a few starter areas under **Work** (Product & strategy, Team & people, Stakeholders) and **Personal** (Home, Money, Health, Family). Archive or rename any you do not want.
+Connect the phone first, then map TaskMind into PM, then add your key. Sign in to PM with the same login the phone uses. The first sign-in creates your profile (set to India time, IST), default statuses, an Inbox, and a few starter areas under **Work** (Product & strategy, Team & people, Stakeholders) and **Personal** (Home, Money, Health, Family). Archive or rename any you do not want.
 
 ### The phone (TaskMind 1.48 or later)
 
@@ -139,10 +140,6 @@ If both sides change the same task, the later edit wins and the lost value is ke
 ### AI key
 
 Open **Settings → AI** and paste your Anthropic or OpenAI-compatible key (OpenAI, Groq, OpenRouter). It is stored in Supabase Vault and cannot be read back; saving asks for your password again if you signed in more than ten minutes ago. Press **Test**. You can also add a backup key, set a daily token cap, turn redaction on, and choose which actions are allowed.
-
-### Calendar
-
-Open **Settings → Calendar** and paste your calendar's secret ICS address. Outlook calls it **Publish a calendar**; Google calls it **Secret address in iCal format**. Meetings then appear on Today, the Calendar page and in meeting prep. The calendar is read only.
 
 ### Notifications and briefs
 
@@ -198,7 +195,7 @@ Other ways to capture something for review:
 - **Brain dump** under **Inbox → Captured**: one item per line, or paste messy text and choose **✨ Split with AI**.
 - **Share to PM** from your phone's share sheet (installed app).
 - **Import CSV / JSON** on the **Inbox** page.
-- Forwarded email, the Slack shortcut and the API (see Integrations).
+- The API, for your own scripts (see API and webhooks).
 
 ### Your lists
 
@@ -383,12 +380,9 @@ Add the people you work with, their organisation, role and importance. A person'
 
 ### Meetings and calendar
 
-With a calendar connected (see Connect):
-
-- **Calendar** shows a week or month of meetings and dated tasks; drag tasks onto days.
-- Before a meeting, the **prep sheet** gathers open items with the attendees, promises both ways and recent decisions. **✨ Draft an agenda** proposes one.
-- After it, **Notes** opens a meeting note linked to the event. **✨ Summarise and extract actions** turns the notes into tasks, promises and decisions for you to apply.
-- Optional prompts remind you to prep before and to record "what was agreed?" after.
+- **Calendar** shows a week or month of dated tasks, promises, deliverables and time blocks; drag tasks onto days.
+- Before a meeting, open its note under **Notes**, add the attendees and choose **Prep sheet**. It gathers open items with them, promises both ways and recent decisions. **✨ Draft an agenda** proposes one.
+- After it, **✨ Summarise and extract actions** turns the note into tasks, promises and decisions for you to apply.
 
 ## Planning and review
 
@@ -497,43 +491,9 @@ AI runs only when you press a **✨** button or turn on background suggestions, 
 
 A project marked **Never send to AI** in its settings is left out of every request.
 
-## Integrations
+## API and webhooks
 
-All integrations are optional and live under **Settings → Integrations**. None of them can be used by anyone without your private address, token or signing secret.
-
-### Forward email to PM
-
-1. Choose **Make my addresses** and copy the address shown (`…/functions/v1/inbound/email?t=…`).
-2. In an inbound-mail provider, create a route that POSTs each message to that address:
-
-| Provider | Where to set it |
-| --- | --- |
-| Postmark | Servers → Inbound stream → Webhook URL |
-| SendGrid | Settings → Inbound Parse; leave "POST the raw, full MIME message" off |
-| Mailgun | Receiving → Create route → forward to the URL |
-| Resend | Domains → Inbound → webhook for `email.received` |
-| Cloudflare Email Routing | An Email Worker that POSTs JSON `{from, subject, text}` to the URL |
-
-3. Forward an email to the provider's address. It arrives under **Inbox → Captured** with the subject and what was written; the quoted thread and signature are dropped.
-
-Mail is accepted only from your sign-in address and the addresses under **Also accept mail from**. Everything else is refused and listed under **Recent messages**. If the address ever leaks, choose **Make new addresses**; the old ones stop working at once (the Slack address changes too).
-
-### Slack: Add to PM
-
-1. Copy the manifest shown on the screen; its Request URL is already filled in. (Make your addresses first.)
-2. At api.slack.com/apps choose **Create New App → From an app manifest**, pick your workspace, paste the manifest, and install the app.
-3. From the app's **Basic Information**, copy the **Signing Secret** and save it in PM.
-4. On any Slack message, open **⋯ More actions → Add to PM Inbox**. Only you see the confirmation. The captured item links back with **Open in Slack**.
-
-### Link previews
-
-Paste a Jira, Linear, GitHub or Google Docs link into a task's notes or a captured item to see its title and status. Public GitHub links and public pages work without a token. For private items, save a read-only token:
-
-- **GitHub:** a fine-grained token with read access to Issues and Pull requests.
-- **Linear:** a personal API key.
-- **Jira Cloud:** your site (`https://<company>.atlassian.net`), email and an API token.
-
-Tokens are stored in Vault and used only to read previews. A preview that fails falls back to the plain link.
+Both are optional, for your own scripts, and live under **Settings → API and webhooks**. Skip this if you have none.
 
 ### API and personal access tokens
 
@@ -573,9 +533,8 @@ Each delivery is JSON `{event, at, delivery, data}`. Failed deliveries are retri
 | Profile | Name, time zone, week start, working hours, day size, close-out time, theme, 12/24-hour clock, priority labels, what Today suggests (weights, with reset) |
 | AI | Keys, limits and privacy, AI actions and their instructions, background suggestions, recent AI calls |
 | TaskMind sync | Status, pause, where TaskMind tasks go, field mapping, sync log |
-| Calendar | Calendar addresses, sync now |
-| Notifications | This device's push, how to reach you, quiet hours, briefs, meeting prompts |
-| Integrations | Email forwarding, Slack, link previews, API tokens, webhooks |
+| Notifications | This device's push, how to reach you, quiet hours, briefs |
+| API and webhooks | API tokens, webhooks |
 | Account | Password, two-factor sign-in (an authenticator app), sessions |
 | Your data | Export everything |
 
@@ -608,20 +567,16 @@ Most problems come from a missing SQL file, function, scheduled job or setting; 
 | A task dropped on the phone is still here | The phone is older than 1.48 | Update TaskMind. Dropping a task then moves it to Trash here too; finished tasks stay in your record |
 | A task made in PM never reaches the phone | Phone has not synced, or sync paused | Press **Sync now** (the chip at the top, or on the phone); check **Settings → TaskMind sync** is not paused |
 | A PM task stays "waiting to be linked" | Phone older than 1.44, or `schema_v7.sql` not run | Update the phone and run the file; older builds link by title |
-| No reminders, briefs or report drafts | `reminders` job not scheduled | Create the Cron job (every minute) with the service-role header |
+| No reminders, briefs or report drafts | `reminders` job not scheduled, or its header is missing | Create the Cron job (every minute), or open it and check that `Authorization` is `Bearer `, a space, then the `service_role` key |
 | No push on this device | Push off, quiet hours, or VAPID keys missing | Turn on **This device** in Notifications; set the VAPID secrets and Vercel variable; on iPhone use the installed app |
-| Calendar empty | `calendar` job missing, or wrong address | Create the job; use the secret ICS address, not the calendar's share page |
 | AI says no key or cap reached | Key missing, wrong or over the daily cap | **Settings → AI → Test**; raise the cap |
 | AI is slow or returns nothing | A reasoning model, or a free tier near its limit | Test shows the seconds; switch to a fast non-reasoning model; redeploy the `ai` and `ai-background` functions |
 | A maybe added here appears twice | The phone is older than 1.47 and the title was changed before the phone synced | Delete one copy. From TaskMind 1.47 the phone sends the link and this cannot happen |
 | A task stays on the phone's review list after I decided it here | `20261220001100_pm_lists.sql` not run, or the phone is older than 1.45 | Run **Deploy to Supabase** again, update the phone, press **Sync now** |
 | New tasks stay bare | No key, **Fill in details** off, or the daily cap reached | Check **Settings → AI**; press **✨ Fill in details** on the task |
-| Forwarded email does not arrive | Sender not allowed, or provider not posting | Check **Recent messages**; add the sender; check the provider's webhook log |
-| Slack says it could not reach the app | Signing secret not saved, or `inbound` was deployed with JWT checking on | Save the secret; on GitHub, run **Actions → Deploy to Supabase** again |
 | **Deploy to Supabase** shows a red cross | A secret is missing or mistyped, or the access token was revoked | Open the failed step to read why; make a new access token, update the secret, and press **Run workflow** again |
 | API returns 401 | Token wrong, expired or revoked | Make a new token; send it as `Authorization: Bearer <token>` |
 | API returns 429 | Over 120 calls a minute | Slow down and retry after a minute |
 | A webhook switched off | 20 failures in a row | Fix the receiving address, **Test** it, then turn the webhook back on in **Edit** |
-| A link shows no preview | Private item without a token | Save a read-only token in **Link previews**; the plain link always works |
 
-For anything else, the **Sync log**, **Recent AI calls**, **Recent messages**, **Recent calls** and **Recent deliveries** lists in Settings show what happened and why.
+For anything else, the **Sync log**, **Recent AI calls**, **Recent calls** and **Recent deliveries** lists in Settings show what happened and why.

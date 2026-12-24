@@ -106,10 +106,10 @@ project and sign-in with **TaskMind** and keeps tasks in two-way sync with it.
 
 | Part | What |
 | --- | --- |
-| Web | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS 4, dnd-kit, Recharts, jsPDF, docx, ExcelJS |
+| Web | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS 4, dnd-kit, Recharts, jsPDF, docx, JSZip |
 | Data | Supabase Postgres with row-level security on every `pm_` table |
 | Writes | `pm_apply_changeset` only: one transaction per user action, with history and undo |
-| Server code | Edge Functions `ai`, `ai-background`, `calendar` and `reminders`; `pg_cron` jobs |
+| Server code | Edge Functions `ai`, `ai-background`, `reminders` and `api`; `pg_cron` jobs |
 | Hosting | Vercel (web) + Supabase (data, auth, functions) |
 
 ```
@@ -157,10 +157,8 @@ Against the release plan in the requirements doc:
   - nudge drafts for promises owed to you;
   - assumptions to confirm on Today.
 - Meetings:
-  - read-only calendar sync (ICS);
   - meeting prep sheets;
-  - notes linked to events;
-  - prep and "what was agreed?" prompts.
+  - turning notes into tasks, promises and decisions.
 - Inbox: TaskMind "maybe" items to approve or reject, and background AI
   suggestions to apply or dismiss.
 - Reports:
@@ -188,11 +186,6 @@ Against the release plan in the requirements doc:
   - progress, pace and closing scores.
 - Scheduled report drafts: a template on a weekly, monthly or weekday
   schedule. It prepares a draft and notifies you; nothing is sent for you.
-- Link previews for Jira, Linear, GitHub and Google Docs, in task notes and
-  the Inbox.
-- Forward-to-Inbox email with a sender allow list. It works with Postmark,
-  SendGrid, Mailgun, Resend and Cloudflare.
-- A Slack "Add to PM Inbox" message shortcut. It checks Slack's signature.
 - Personal access tokens:
   - a REST API (`/v1/tasks`, commitments, deliverables, objectives, inbox);
   - scoped, revocable, limited to 120 calls a minute and logged.

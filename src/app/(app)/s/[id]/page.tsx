@@ -1,24 +1,33 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import dynamic from "next/dynamic";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useStore } from "@/lib/data/store";
-import { Cycles } from "@/components/space/Cycles";
-import { Okrs } from "@/components/Okrs";
 import { tabsFor, TAB_LABEL, METHODOLOGY_LABEL, type ProjectTab } from "@/lib/methodology";
 import { OPEN_FILTER, TaskList } from "@/components/TaskList";
-import { Deliverables } from "@/components/Deliverables";
-import { Commitments } from "@/components/Commitments";
-import { Notes } from "@/components/Notes";
-import { Board } from "@/components/space/Board";
-import { Backlog, Sprints } from "@/components/space/Sprints";
-import { Timeline } from "@/components/space/Timeline";
-import { Matrix } from "@/components/space/Matrix";
-import { Decisions, Raid, Updates } from "@/components/space/Records";
-import { Metrics, Overview, SpacePeople, SpaceSettings } from "@/components/space/Insights";
 import { useUi } from "@/components/shell/ui-state";
 import { Badge, Button, HealthDot, PageHeader, Spinner, Tabs } from "@/components/ui";
 import type { TaskFilters } from "@/lib/types";
+
+// Each tab is fetched when it is opened, so a project opens as fast as a plain list.
+const Cycles = dynamic(() => import("@/components/space/Cycles").then((m) => m.Cycles), { loading: () => <Spinner /> });
+const Okrs = dynamic(() => import("@/components/Okrs").then((m) => m.Okrs), { loading: () => <Spinner /> });
+const Deliverables = dynamic(() => import("@/components/Deliverables").then((m) => m.Deliverables), { loading: () => <Spinner /> });
+const Commitments = dynamic(() => import("@/components/Commitments").then((m) => m.Commitments), { loading: () => <Spinner /> });
+const Notes = dynamic(() => import("@/components/Notes").then((m) => m.Notes), { loading: () => <Spinner /> });
+const Board = dynamic(() => import("@/components/space/Board").then((m) => m.Board), { loading: () => <Spinner /> });
+const Backlog = dynamic(() => import("@/components/space/Sprints").then((m) => m.Backlog), { loading: () => <Spinner /> });
+const Sprints = dynamic(() => import("@/components/space/Sprints").then((m) => m.Sprints), { loading: () => <Spinner /> });
+const Timeline = dynamic(() => import("@/components/space/Timeline").then((m) => m.Timeline), { loading: () => <Spinner /> });
+const Matrix = dynamic(() => import("@/components/space/Matrix").then((m) => m.Matrix), { loading: () => <Spinner /> });
+const Decisions = dynamic(() => import("@/components/space/Records").then((m) => m.Decisions), { loading: () => <Spinner /> });
+const Raid = dynamic(() => import("@/components/space/Records").then((m) => m.Raid), { loading: () => <Spinner /> });
+const Updates = dynamic(() => import("@/components/space/Records").then((m) => m.Updates), { loading: () => <Spinner /> });
+const Metrics = dynamic(() => import("@/components/space/Insights").then((m) => m.Metrics), { loading: () => <Spinner /> });
+const Overview = dynamic(() => import("@/components/space/Insights").then((m) => m.Overview), { loading: () => <Spinner /> });
+const SpacePeople = dynamic(() => import("@/components/space/Insights").then((m) => m.SpacePeople), { loading: () => <Spinner /> });
+const SpaceSettings = dynamic(() => import("@/components/space/Insights").then((m) => m.SpaceSettings), { loading: () => <Spinner /> });
 
 /** One project or area (FR-SPC, FR-MTH): its tabs follow its way of working. */
 export default function SpacePage() {

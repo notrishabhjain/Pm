@@ -90,33 +90,15 @@ begin
   end;
 end $$;
 
--- FR-INT-2: forward-to-inbox only from allowed senders; Slack by token; no duplicates
-select pm_rotate_inbound_token();
-update pm_profile set inbound_senders = array['Boss@Example.com'] where owner = auth.uid();
-reset role;
+-- Removed integrations leave no function behind that could still be called
 do $$
-declare
-  v_tok text := (select inbound_token from pm_profile where owner = '00000000-0000-0000-0000-0000000000e7');
-  r jsonb;
 begin
-  assert length(v_tok) >= 32, 'token';
-  r := pm_inbound_add(v_tok, 'email', 'Stranger <x@spam.test>', 'Buy now');
-  assert not (r ->> 'ok')::boolean, 'stranger refused';
-  r := pm_inbound_add(v_tok, 'email', 'Me <ME@example.com>', 'Fwd: Send the deck', null, 'msg-1');
-  assert (r ->> 'ok')::boolean, 'own address accepted: ' || r::text;
-  r := pm_inbound_add(v_tok, 'email', 'boss@example.com', 'Budget by Friday', null, 'msg-2');
-  assert (r ->> 'ok')::boolean, 'allow-listed sender accepted';
-  r := pm_inbound_add(v_tok, 'email', 'boss@example.com', 'Budget by Friday', null, 'msg-2');
-  assert (r ->> 'duplicate')::boolean, 'same message once';
-  r := pm_inbound_add(v_tok, 'slack', 'U123', 'Can you review the PRD?', 'https://acme.slack.com/archives/C1/p1700000000000100', 'C1:1700000000.000100');
-  assert (r ->> 'ok')::boolean, 'slack';
-  r := pm_inbound_add('wrong-token-wrong-token-wrong-token', 'email', 'me@example.com', 'x');
-  assert not (r ->> 'ok')::boolean, 'unknown address';
-  assert (select count(*) from pm_inbox_item where owner = '00000000-0000-0000-0000-0000000000e7' and source in ('email','slack')) = 3, 'three items';
-  assert (select source_url from pm_inbox_item where source = 'slack') like 'https://acme.slack.com/%', 'links to the source';
-  assert (select count(*) from pm_inbound_log where not accepted) = 1, 'refusal logged';
+  assert not exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace
+    and proname in ('pm_inbound_add','pm_inbound_owner','pm_rotate_inbound_token','pm_save_link_preview','pm_integration_secret',
+                    'pm_set_integration','pm_clear_integration','pm_move_item')), 'removed functions are gone';
+  assert to_regclass('public.pm_external_ref') is null, 'the unused, empty table is gone';
+  assert to_regclass('public.pm_calendar_event') is not null, 'tables that may hold data stay';
 end $$;
-set role authenticated;
 
 -- FR-INT-3: tokens are shown once, stored hashed, scoped, rate-limited and revocable
 create temp table tok as select pm_create_api_token('Zapier', array['read','write'], 30) as j;

@@ -2,7 +2,8 @@
 // The key is read from Vault with the service role and never leaves this code.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { cutOff, errorSnippet, readReply, RETRY_CEILING, shapes, type CallOpts } from "./providerShapes.ts";
-export { errorSnippet, shapes };
+import { isSafeUrl } from "./net.ts";
+;
 export type { CallOpts };
 // deno-lint-ignore no-explicit-any
 type Admin = any;
@@ -10,9 +11,9 @@ type Admin = any;
 export interface Provider { kind: "openai_compatible" | "anthropic"; base_url: string | null; model: string; is_backup: boolean }
 export interface CallOut { text: string; tokensIn: number; tokensOut: number; ms: number }
 
-export const DEFAULT_OPTS: CallOpts = { maxTokens: 4000, timeoutMs: 45_000, json: true };
+const DEFAULT_OPTS: CallOpts = { maxTokens: 4000, timeoutMs: 45_000, json: true };
 
-export class ProviderError extends Error {
+class ProviderError extends Error {
   constructor(message: string, public retryOnBackup: boolean) { super(message); }
 }
 
@@ -50,6 +51,7 @@ const worked = new Map<string, number>();
 
 async function callOpenAiCompatible(key: string, baseUrl: string, model: string, system: string, user: string, o: CallOpts): Promise<CallOut> {
   const url = baseUrl.replace(/\/+$/, "") + "/chat/completions";
+  if (!isSafeUrl(url)) throw new ProviderError("The AI address must be a public https address", true);
   const slot = `${url}|${model}|${o.json}`;
   let tokens = o.maxTokens;
   let list = shapes(model, o);
@@ -80,10 +82,13 @@ async function callOpenAiCompatible(key: string, baseUrl: string, model: string,
     worked.set(slot, i);
     const body = await res.json();
     const reply = readReply(body);
-    if (!reply.text.trim()) {
-      // A thinking model that spent its whole budget thinking. Once, with more
-      // room, if there is time left; otherwise say so plainly.
-      const room = Math.min(Math.max(tokens * 3, 4096), RETRY_CEILING);
+    const empty = !reply.text.trim();
+    const short = !empty && o.json && cutOff(reply.text, reply.finishReason);
+    if (empty || short) {
+      // It ran out of room: a thinking model that spent the whole budget
+      // thinking, or an answer cut off mid-way. Once more with more room if
+      // there is time left; otherwise say so plainly.
+      const room = Math.min(Math.max(tokens * (empty ? 3 : 2), 4096), RETRY_CEILING);
       const left = o.timeoutMs - (Date.now() - started);
       if (!retried && room > tokens && left > 10_000) {
         retried = true;
@@ -92,23 +97,13 @@ async function callOpenAiCompatible(key: string, baseUrl: string, model: string,
         continue;
       }
       throw new ProviderError(
-        reply.finishReason === "length" || reply.thought
+        short
+          ? "The model's answer was cut off at its output limit. Try again, or pick a model that answers more briefly."
+          : reply.finishReason === "length" || reply.thought
           ? "The model sent no answer: it used its whole limit thinking. Choose a non-reasoning model in Settings, AI, or one that lets thinking be switched off."
           : "The model sent an empty answer.",
         true,
       );
-    }
-    if (o.json && cutOff(reply.text, reply.finishReason)) {
-      // The answer ran into the limit mid-way. Once more with room, if there is time.
-      const room = Math.min(Math.max(tokens * 2, 4096), RETRY_CEILING);
-      const left = o.timeoutMs - (Date.now() - started);
-      if (!retried && room > tokens && left > 10_000) {
-        retried = true;
-        tokens = room;
-        list = shapes(model, { ...o, maxTokens: tokens });
-        continue;
-      }
-      throw new ProviderError("The model's answer was cut off at its output limit. Try again, or pick a model that answers more briefly.", true);
     }
     return { text: reply.text, tokensIn: body?.usage?.prompt_tokens ?? 0, tokensOut: body?.usage?.completion_tokens ?? 0, ms: Date.now() - started };
   }

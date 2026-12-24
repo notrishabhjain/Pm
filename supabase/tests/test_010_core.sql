@@ -38,7 +38,8 @@ do $$
 declare v_status uuid; t pm_task;
 begin
   select id into v_status from pm_workflow_status where space_id = '10000000-0000-0000-0000-000000000001' and name = 'In review';
-  perform pm_move_item('20000000-0000-0000-0000-000000000001', v_status, 'a5');
+  perform pm_apply_changeset(jsonb_build_array(jsonb_build_object('op','update','entity','task','id','20000000-0000-0000-0000-000000000001',
+    'fields', jsonb_build_object('status_id', v_status, 'rank', 'a5'))), 'user', 'drag', 'Move');
   select * into t from pm_task where id = '20000000-0000-0000-0000-000000000001';
   assert t.category = 'doing' and t.started_at is not null and t.rank = 'a5', 'moved';
   assert (select actor from pm_history where entity_id = t.id order by id desc limit 1) = 'user', 'actor';

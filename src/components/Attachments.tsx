@@ -6,10 +6,10 @@ import { useStore } from "@/lib/data/store";
 import { useSession } from "./AuthGate";
 import { Button } from "./ui";
 
-export const ATTACH_BUCKET = "pm-attachments";
-export const MAX_ATTACH = 25 * 1024 * 1024;
+const ATTACH_BUCKET = "pm-attachments";
+const MAX_ATTACH = 25 * 1024 * 1024;
 
-export function sizeLabel(n: number): string {
+function sizeLabel(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
   return `${(n / 1024 / 1024).toFixed(1)} MB`;

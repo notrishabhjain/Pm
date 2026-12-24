@@ -7,8 +7,8 @@ import type { Bet, Sprint, Task } from "./types";
  * it starts (enforced in the database); unfinished bets go back to shaping.
  */
 
-export const DEFAULT_CYCLE_WEEKS = 6;
-export const DEFAULT_COOLDOWN_WEEKS = 2;
+const DEFAULT_CYCLE_WEEKS = 6;
+const DEFAULT_COOLDOWN_WEEKS = 2;
 
 export const BET_STATUS_LABEL: Record<Bet["status"], string> = {
   shaped: "Shaped", bet: "Bet on", building: "Building", shipped: "Shipped", dropped: "Dropped",

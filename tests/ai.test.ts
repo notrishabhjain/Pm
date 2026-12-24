@@ -6,7 +6,7 @@ import { AI_ACTIONS, AI_MODULES, buildMessages, checkReply, extractJson, prepare
 describe("AI in every module (SRS AI layer)", () => {
   it("every module registers at least one action", () => {
     for (const m of AI_MODULES) expect(AI_ACTIONS.some((a) => a.module === m), m).toBe(true);
-    expect(AI_MODULES).toHaveLength(21);
+    expect(AI_MODULES).toHaveLength(20);
   });
   it("action ids are unique", () => {
     expect(new Set(AI_ACTIONS.map((a) => a.id)).size).toBe(AI_ACTIONS.length);

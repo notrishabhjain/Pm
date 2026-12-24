@@ -11,7 +11,7 @@
 // Base URL: https://<project>.supabase.co/functions/v1/api/v1/...
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { allowedByScopes, checkCommitment, checkInbox, checkTask, COLUMNS, limitParam, route, type Body } from "../_shared/api.ts";
-import { sha256Hex } from "../_shared/inbound.ts";
+import { sha256Hex } from "../_shared/net.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 

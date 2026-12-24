@@ -5,7 +5,7 @@ import type { Commitment, Link, Person, Priority, Space, Task } from "./types";
  * Today suggestions (FR-PRI-3, SRS Scoring rules). Each suggestion carries a
  * one-line reason naming the two signals that contributed most.
  */
-export const WEIGHTS = {
+const WEIGHTS = {
   overdue: 40,
   overduePerDay: 2,
   overdueMaxExtra: 20,
@@ -34,10 +34,9 @@ export const WEIGHT_KEYS = [
   { key: "key_person", label: "Key person" },
   { key: "stale", label: "Untouched (lowers score)" },
 ] as const;
-export type WeightKey = (typeof WEIGHT_KEYS)[number]["key"];
-export type Weights = Partial<Record<string, number>>;
+type Weights = Partial<Record<string, number>>;
 
-export interface Signal {
+interface Signal {
   key: string;
   label: string;
   points: number;

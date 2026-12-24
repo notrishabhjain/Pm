@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { countLists, type TaskListId } from "@/lib/taskLists";
 import { useStore } from "@/lib/data/store";
-import { categoryFields, isOpenTask, isTaskOverdue, kindOf, personName, spaceName, statusFor, tzOf } from "@/lib/data/select";
+import { categoryFields, isTaskOverdue, kindOf, personName, spaceName, statusFor, tzOf } from "@/lib/data/select";
 import { addDays, dueToIso, todayIn, toZoned } from "@/lib/dates";
 import { compareRank } from "@/lib/rank";
 import { CATEGORY_LABEL, KIND_PLURAL, KINDS, PRIORITIES, type Domain, type Op, type Priority, type Task, type TaskFilters, type WorkKind } from "@/lib/types";
@@ -231,4 +231,3 @@ function FieldChips({ t, fields }: { t: Task; fields: CustomField[] }) {
 }
 
 export const OPEN_FILTER: TaskFilters = { list: "active" };
-export { isOpenTask };

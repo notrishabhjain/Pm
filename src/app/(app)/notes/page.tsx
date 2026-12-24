@@ -14,7 +14,7 @@ function Inner() {
   return (
     <div>
       <PageHeader title="Notes" sub="Meeting notes and anything else. Turn any line into a task, promise or decision." />
-      <Notes focusId={params.get("id")} eventId={params.get("event")} />
+      <Notes focusId={params.get("id")} />
     </div>
   );
 }

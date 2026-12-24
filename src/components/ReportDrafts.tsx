@@ -39,7 +39,7 @@ export function ReportSections({ report }: { report: Report }) {
   );
 }
 
-export function describeSchedule(s: ReportSchedule | null | undefined): string {
+function describeSchedule(s: ReportSchedule | null | undefined): string {
   if (!s?.on) return "Not scheduled";
   const when = s.freq === "daily" ? "Every weekday" : s.freq === "monthly" ? `Monthly on day ${s.dom ?? 1}` : `Every ${DAYS[s.day ?? 5]}`;
   return `${when} at ${s.at || "15:00"} · ${PERIOD_LABEL[s.period as PeriodPreset] ?? s.period}`;

@@ -1,4 +1,4 @@
-import { actionById, type AiRequest, type ContextItem, type Proposal } from "@shared/ai";
+import { type AiRequest, type ContextItem, type Proposal } from "@shared/ai";
 import { daysBetween, dueToIso, todayIn, toZoned, DEFAULT_TZ } from "../dates";
 import type { Data } from "../data/store";
 import { KINDS, type Commitment, type Deliverable, type Entity, type Note, type Op, type Person, type RaidItem, type Space, type Sprint, type Task, type WorkKind } from "../types";
@@ -50,7 +50,7 @@ export class Refs {
   }
 }
 
-export interface Focus { entity: string; id: string }
+interface Focus { entity: string; id: string }
 export interface BuildArgs { focus?: Focus | null; focusIds?: string[]; input?: string; source?: string; facts?: Record<string, unknown>; spaceId?: string | null }
 
 const short = (s: string | null | undefined, n = 280) => (s ? (s.length > n ? s.slice(0, n) + "…" : s) : undefined);
@@ -61,7 +61,7 @@ function clean(o: Record<string, unknown>): ContextItem {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && !v.length))) as ContextItem;
 }
 
-export class ContextBuilder {
+class ContextBuilder {
   refs = new Refs();
   items: ContextItem[] = [];
   private seen = new Set<string>();
@@ -319,7 +319,6 @@ export function buildRequest(actionId: string, data: Data, args: BuildArgs = {})
     }
     case "setup_check":
     case "report_narrative":
-    case "link_summary":
       break;
     default:
       // command bar, search, report Q&A: a broad picture
@@ -457,8 +456,4 @@ export function proposalsToOps(proposals: Proposal[], refs: Refs, data: Data): O
     }
   }
   return ops;
-}
-
-export function actionLabel(id: string): string {
-  return actionById(id)?.label ?? id;
 }

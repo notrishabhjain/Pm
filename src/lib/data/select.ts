@@ -32,10 +32,6 @@ export function children(d: Pick<Data, "tasks">, parentId: string): Task[] {
   return d.tasks.filter((t) => t.parent_task_id === parentId).sort(compareRank);
 }
 
-export function dueDate(t: { due_at: string | null }, tz: string): string | null {
-  return t.due_at ? toZoned(t.due_at, tz).date : null;
-}
-
 export function isTaskOverdue(t: Task, tz: string, now = new Date()): boolean {
   if (!isOpenTask(t) || !t.due_at) return false;
   if (t.due_has_time) return new Date(t.due_at) < now;

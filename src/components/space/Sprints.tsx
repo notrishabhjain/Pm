@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useDndMonitor, useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Bar, BarChart } from "recharts";
+import { Chart } from "../Chart";
 import { supabase } from "@/lib/supabase";
 import { useStore } from "@/lib/data/store";
 import { isOpenTask, tzOf } from "@/lib/data/select";
@@ -170,16 +170,10 @@ export function Sprints({ space }: { space: Space }) {
       {planning && planned.some((p) => p.id === planning) ? <Planning s={planned.find((p) => p.id === planning)!} /> : null}
       {vel.length ? (
         <Card title="Velocity · committed against completed" actions={<span className="text-xs muted">Click a sprint to see its items</span>}>
-          <div className="h-56">
-            <ResponsiveContainer>
-              <BarChart data={vel} onClick={(e) => { const n = (e as { activeLabel?: string } | null)?.activeLabel; const sp = closed.find((x) => x.name === n); if (sp) setVelRows(sp); }}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-                <XAxis dataKey="name" fontSize={11} /><YAxis fontSize={11} /><Tooltip /><Legend />
-                <Bar dataKey="committed" fill="#a5b4fc" name="Committed" />
-                <Bar dataKey="completed" fill="#4f46e5" name="Completed" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <Chart data={vel} x="name" legend onPick={(n) => { const sp = closed.find((x) => x.name === n); if (sp) setVelRows(sp); }} series={[
+            { key: "committed", name: "Committed", as: "bar", colour: "#a5b4fc" },
+            { key: "completed", name: "Completed", as: "bar", colour: "#4f46e5" },
+          ]} />
         </Card>
       ) : null}
       {closed.length ? (
@@ -231,16 +225,10 @@ function ActiveSprint({ s, onClose }: { s: Sprint; onClose: () => void }) {
         <div><div className="text-xs muted">Items</div>{done.length}/{items.length} done</div>
       </div>
       {burn.length ? (
-        <div className="h-56">
-          <ResponsiveContainer>
-            <LineChart data={burn}>
-              <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-              <XAxis dataKey="day" fontSize={11} tickFormatter={(d: string) => d.slice(5)} /><YAxis fontSize={11} /><Tooltip /><Legend />
-              <Line type="monotone" dataKey="ideal" stroke="#94a3b8" strokeDasharray="5 5" dot={false} name="Ideal" />
-              <Line type="monotone" dataKey="remaining" stroke="#4f46e5" strokeWidth={2} name="Remaining" />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
+        <Chart data={burn} x="day" shortDates legend series={[
+          { key: "ideal", name: "Ideal", as: "line", colour: "#94a3b8", quiet: true, dashed: true },
+          { key: "remaining", name: "Remaining", as: "line", colour: "#4f46e5" },
+        ]} />
       ) : <p className="text-sm muted">The burndown starts once the sprint has dates.</p>}
     </Card>
   );

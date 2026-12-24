@@ -331,6 +331,8 @@ The portal builds a report for any scope and any period from your own data, and 
 
 ### Other integrations (FR-INT)
 
+> December 2026: FR-INT-1, FR-INT-2, and the calendar sync in FR-PLN-2 and FR-MTG-4 were built, never used, and removed to keep the app light. Time blocks, meeting notes and prep sheets stay.
+
 TaskMind is covered by FR-SYN and the calendar by FR-PLN-2. These are the remaining connections.
 
 | ID | Requirement | Rel. | Acceptance criteria |

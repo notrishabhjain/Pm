@@ -16,7 +16,7 @@ export interface ZonedParts {
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** Offset of `tz` from UTC at instant `d`, in minutes (IST: +330). */
-export function tzOffsetMinutes(tz: string, d: Date): number {
+function tzOffsetMinutes(tz: string, d: Date): number {
   const f = new Intl.DateTimeFormat("en-US", {
     timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
     hour: "2-digit", minute: "2-digit", second: "2-digit",
@@ -383,7 +383,6 @@ export function isOverdue(iso: string | null, hasTime: boolean, tz: string = DEF
 let displayTz: string = DEFAULT_TZ;
 /** Set once the profile has loaded; every timestamp the app prints follows it. */
 export function setDisplayTz(tz: string | null | undefined): void { displayTz = tz || DEFAULT_TZ; }
-export function getDisplayTz(): string { return displayTz; }
 
 const fmt = (tz: string, o: Intl.DateTimeFormatOptions) => {
   try { return new Intl.DateTimeFormat("en-IN", { timeZone: tz, ...o }); } catch { return new Intl.DateTimeFormat("en-IN", { timeZone: DEFAULT_TZ, ...o }); }

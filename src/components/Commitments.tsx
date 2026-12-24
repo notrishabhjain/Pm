@@ -11,7 +11,7 @@ import { nudgeDraft, type NudgeTone } from "@/lib/templates";
 import { Attachments } from "./Attachments";
 import { Badge, Button, cx, Empty, Field, Input, Menu, Modal, PriorityBadge, Select, Tabs, Textarea } from "./ui";
 
-export const COMMITMENT_STATUS: Record<CommitmentStatus, string> = {
+const COMMITMENT_STATUS: Record<CommitmentStatus, string> = {
   open: "Open", at_risk: "At risk", kept: "Kept", broken: "Broken", renegotiated: "Renegotiated", cancelled: "Cancelled",
 };
 const OPEN: CommitmentStatus[] = ["open", "at_risk", "renegotiated"];

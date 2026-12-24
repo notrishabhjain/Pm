@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useStore } from "@/lib/data/store";
 import { tzOf } from "@/lib/data/select";
@@ -9,10 +10,12 @@ import { toCsvFiles, toMarkdown } from "@/lib/report/render";
 import { toPdf } from "@/lib/report/pdf";
 import { useUi } from "@/components/shell/ui-state";
 import { toDocx, toXlsx } from "@/lib/report/office";
-import { Compare, MyMetrics } from "@/components/ReportExtras";
 import { ReportDrafts, ReportSections } from "@/components/ReportDrafts";
 import { useSearchParams } from "next/navigation";
 import { Button, Card, Check, download, Field, Input, Menu, PageHeader, Select, Tabs, Textarea } from "@/components/ui";
+
+const Compare = dynamic(() => import("@/components/ReportExtras").then((m) => m.Compare));
+const MyMetrics = dynamic(() => import("@/components/ReportExtras").then((m) => m.MyMetrics));
 
 const SCOPES: Record<ScopeKind, string> = {
   my_tasks: "My tasks (everything)", project: "One project", projects: "Several projects", all_projects: "All projects", space: "One space (any kind)", person: "One person", sprint: "One sprint",

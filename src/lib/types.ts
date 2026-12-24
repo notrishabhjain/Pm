@@ -4,7 +4,7 @@ export type Priority = "P0" | "P1" | "P2" | "P3";
 export type Category = "todo" | "doing" | "waiting" | "done" | "dropped";
 export type Methodology = "scrum" | "kanban" | "scrumban" | "waterfall" | "shapeup" | "custom";
 export type Health = "green" | "amber" | "red";
-export type ItemType = "epic" | "story" | "task" | "bug" | "spike" | "subtask";
+type ItemType = "epic" | "story" | "task" | "bug" | "spike" | "subtask";
 /** What a task is, read from its words by the database (you can override it). */
 export type WorkKind = "task" | "commitment" | "deliverable" | "followup";
 export type Domain = "work" | "personal";
@@ -20,9 +20,6 @@ interface Base {
 
 export interface Profile {
   owner: string;
-  /** FR-INT-2: the private token in your forward-to-inbox and Slack addresses */
-  inbound_token?: string | null;
-  inbound_senders?: string[];
   display_name: string | null;
   time_zone: string;
   week_start: number;
@@ -45,13 +42,12 @@ export interface Profile {
   /** FR-NTF-2 */
   briefs: { morning: BriefSlot; evening: BriefSlot; weekly: BriefSlot & { day?: number } };
   /** FR-MTG-4 */
-  meeting_prompts: { prep: boolean; agreed: boolean };
   /** FR-AI-9 */
   ai_background: { inbox_triage: boolean; commitment_scan: boolean; /** fill in details on new tasks; on unless false */ autofill?: boolean };
   row_version: number;
 }
 
-export interface BriefSlot { on: boolean; at?: string }
+interface BriefSlot { on: boolean; at?: string }
 
 export interface Space extends Base {
   name: string;
@@ -417,16 +413,6 @@ export interface HistoryRow {
   changes: Record<string, unknown>;
 }
 
-export interface Changeset {
-  id: string;
-  source: string;
-  actor: string;
-  label: string | null;
-  ops: Op[];
-  created_at: string;
-  undone_at: string | null;
-}
-
 export interface TmLink {
   id: string;
   pm_task_id: string;
@@ -486,7 +472,7 @@ export type Entity =
   | "task" | "space" | "status" | "person" | "project_person" | "sprint" | "phase" | "deliverable"
   | "commitment" | "link" | "raid" | "decision" | "note" | "update" | "inbox" | "review"
   | "saved_view" | "report_template" | "custom_field" | "routine" | "deliverable_review" | "deliverable_version"
-  | "weekly_plan" | "calendar_source" | "attachment" | "bet" | "objective" | "key_result";
+  | "weekly_plan" | "attachment" | "bet" | "objective" | "key_result";
 
 export type Op =
   | { op: "create"; entity: Entity; id?: string; fields: Record<string, unknown> }
@@ -501,7 +487,7 @@ export const ENTITY_TABLE: Record<Entity, string> = {
   update: "pm_status_update", inbox: "pm_inbox_item", review: "pm_review", saved_view: "pm_saved_view",
   report_template: "pm_report_template", custom_field: "pm_custom_field", routine: "pm_routine",
   deliverable_review: "pm_deliverable_review", deliverable_version: "pm_deliverable_version",
-  weekly_plan: "pm_weekly_plan", calendar_source: "pm_calendar_source", attachment: "pm_attachment",
+  weekly_plan: "pm_weekly_plan", attachment: "pm_attachment",
   bet: "pm_bet", objective: "pm_objective", key_result: "pm_key_result",
 };
 
@@ -559,27 +545,6 @@ export interface WeeklyPlan extends Base {
   week_start: string;
   space_id: string | null;
   outcomes: WeeklyOutcome[];
-}
-
-export interface CalendarSource extends Base {
-  name: string;
-  ics_url: string;
-  colour: string | null;
-  last_synced_at: string | null;
-  last_error: string | null;
-}
-
-export interface CalendarEvent extends Base {
-  source_id: string;
-  uid: string;
-  title: string;
-  starts_at: string;
-  ends_at: string;
-  all_day: boolean;
-  location: string | null;
-  attendees: string[];
-  prep_prompt: boolean;
-  agreed_prompt: boolean;
 }
 
 export interface Attachment extends Base {
@@ -661,24 +626,6 @@ export interface KeyResult extends Base {
   current_value: number | null;
   unit: string | null;
   rank: string;
-}
-
-export interface LinkPreview {
-  url: string;
-  provider: "github" | "linear" | "jira" | "gdocs" | "web";
-  ok: boolean;
-  title?: string;
-  state?: string;
-  detail?: string;
-  error?: string;
-}
-
-export interface IntegrationRow {
-  owner: string;
-  kind: "github" | "linear" | "jira" | "slack";
-  config: Record<string, string>;
-  secret_last4: string | null;
-  updated_at: string;
 }
 
 export interface ApiToken {

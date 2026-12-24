@@ -5,7 +5,6 @@ import { tidyTitle } from "@/lib/tidyTitle";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { fmtStamp } from "@/lib/dates";
-import { LinkPreviews } from "@/components/LinkPreviews";
 import { useStore } from "@/lib/data/store";
 import { isOpenTask, statusFor, tzOf } from "@/lib/data/select";
 import { useTaskActions } from "@/lib/data/actions";
@@ -127,7 +126,6 @@ export default function InboxPage() {
                       {i.source.replace("_", " ")} · {fmtStamp(i.captured_at)}
                       {i.source_url ? <> · <a className="underline" href={i.source_url} target="_blank" rel="noopener noreferrer">{i.source === "slack" ? "Open in Slack" : "Open the source"}</a></> : null}
                     </p>
-                    <LinkPreviews text={i.text} className="mt-1" />
                   </div>
                   <Button tone="primary" size="sm" onClick={() => toTask(i, null)}>Make a task</Button>
                   <Menu label="More ▾" buttonClass="border line px-2 py-1 text-xs" items={[
