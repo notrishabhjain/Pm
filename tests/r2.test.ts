@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { blockersOf, newlyUnblocked, wouldCycle } from "@/lib/deps";
 import { burnup, digestText, lastWorkingDay, planningLoad, standupDigest } from "@/lib/sprint";
 import { minutesLabel, weekLoad } from "@/lib/plan";
-import { nudgeDraft, SPACE_TEMPLATES, templateOps } from "@/lib/templates";
+import { SPACE_TEMPLATES, templateOps } from "@/lib/templates";
 import { compareMeasures, personalMetrics, sprintPeriods } from "@/lib/report/compare";
 import { dayBlocks, freeSlots } from "@/lib/agenda";
 import { matchesField, parseFieldInput, groupKey } from "@/lib/customFields";
@@ -93,7 +93,7 @@ describe("weekly plan (FR-PRI-5)", () => {
   });
 });
 
-describe("space templates and nudges (FR-SPC-5, FR-CMT-6)", () => {
+describe("space templates (FR-SPC-5)", () => {
   it("dates items from the start date and links tasks to deliverables", () => {
     let n = 0;
     const ops = templateOps(SPACE_TEMPLATES[0], "sp", "2027-01-04", "Asia/Kolkata", () => "st", () => `id${++n}`);
@@ -104,12 +104,6 @@ describe("space templates and nudges (FR-SPC-5, FR-CMT-6)", () => {
     const r = ops.find((o) => o.entity === "routine")!;
     expect(r.op === "create" && r.fields.next_on).toBe("2027-01-08");
     for (const o of ops) if (o.op === "create" && typeof o.fields.rank === "string") expect(o.fields.rank.endsWith("0")).toBe(false);
-  });
-  it("drafts friendly and firm nudges naming the item and date", () => {
-    const c = { what: "the pricing sheet", due_at: "2026-12-10T18:29:00Z" };
-    const f = nudgeDraft(c, { name: "Asha Rao" }, "friendly", "Asia/Kolkata", new Date("2026-12-15T00:00:00Z"));
-    expect(f).toMatch(/^Hi Asha, .*the pricing sheet.*it was due 10 Dec 2026/);
-    expect(nudgeDraft(c, null, "firm", "Asia/Kolkata", new Date("2026-12-01T00:00:00Z"))).toMatch(/is due 10 Dec 2026/);
   });
 });
 

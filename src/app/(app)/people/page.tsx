@@ -15,7 +15,7 @@ export default function PeoplePage() {
   const openWith = (pid: string) => ({
     owe: data.commitments.filter((c) => c.person_id === pid && c.direction === "owe" && ["open", "at_risk", "renegotiated"].includes(c.status)).length,
     owed: data.commitments.filter((c) => c.person_id === pid && c.direction === "owed" && ["open", "at_risk", "renegotiated"].includes(c.status)).length,
-    waiting: data.tasks.filter((t) => t.waiting_person_id === pid && t.category === "waiting" && !t.deleted_at).length,
+    waiting: data.tasks.filter((t) => t.waiting_person_id === pid && t.category === "waiting" && !t.tm_inbox && !t.deleted_at && !data.commitments.some((c) => c.source_type === "task" && c.source_ref === t.id && !c.deleted_at)).length,
   });
   return (
     <div>
@@ -36,7 +36,7 @@ export default function PeoplePage() {
             );
           })}
         </ul>
-      ) : <Empty>No people yet. They are also added when you write @name in quick add or accept an AI proposal that names someone.</Empty>}
+      ) : <Empty>No people yet. They are added by themselves from the tasks TaskMind finds in your chats, calls and mail, once you keep a task. You can also add someone here.</Empty>}
       {adding ? (
         <Modal open onClose={() => setAdding(false)} title="Add person" footer={<><Button onClick={() => setAdding(false)}>Cancel</Button><Button tone="primary" disabled={!f.name.trim()} onClick={async () => {
           await apply([{ op: "create", entity: "person", fields: { name: f.name.trim(), organisation: f.organisation || null, role: f.role || null, email: f.email || null, importance: f.importance } }], { label: "Person added" });

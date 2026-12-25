@@ -7,9 +7,8 @@ import { personName, spaceName, tzOf } from "@/lib/data/select";
 import { dueToIso, fmtDay, formatDate, todayIn, toZoned } from "@/lib/dates";
 import { PRIORITIES, type Commitment, type CommitmentChange, type CommitmentStatus } from "@/lib/types";
 import { useUi } from "./shell/ui-state";
-import { nudgeDraft, type NudgeTone } from "@/lib/templates";
 import { Attachments } from "./Attachments";
-import { Badge, Button, cx, Empty, Field, Input, Menu, Modal, PriorityBadge, Select, Tabs, Textarea } from "./ui";
+import { Badge, Button, cx, Empty, Field, Input, Menu, Modal, PriorityBadge, Select, Tabs } from "./ui";
 
 const COMMITMENT_STATUS: Record<CommitmentStatus, string> = {
   open: "Open", at_risk: "At risk", kept: "Kept", broken: "Broken", renegotiated: "Renegotiated", cancelled: "Cancelled",
@@ -19,7 +18,7 @@ const OPEN: CommitmentStatus[] = ["open", "at_risk", "renegotiated"];
 /** The commitments ledger (FR-COM-1..8): promises both ways, with every date change kept. */
 export function Commitments({ spaceId, personId, focusId }: { spaceId?: string; personId?: string; focusId?: string | null }) {
   const { data, apply } = useStore();
-  const { openAi } = useUi();
+  const { openAi, openFollowUp } = useUi();
   const tz = tzOf(data);
   const today = todayIn(tz);
   const [dir, setDir] = useState<"owe" | "owed">("owe");
@@ -37,8 +36,6 @@ export function Commitments({ spaceId, personId, focusId }: { spaceId?: string; 
   const all = data.commitments.filter((c) => (!spaceId || c.space_id === spaceId) && (!personId || c.person_id === personId));
   const rows = all.filter((c) => c.direction === dir && (showClosed || OPEN.includes(c.status)))
     .sort((a, b) => (a.due_at ?? "9999").localeCompare(b.due_at ?? "9999"));
-  const waitingTasks = dir === "owed" ? data.tasks.filter((t) => t.category === "waiting" && t.waiting_person_id && !t.deleted_at && (!spaceId || t.space_id === spaceId) && (!personId || t.waiting_person_id === personId)
-    && !data.links.some((l) => (l.from_id === t.id || l.to_id === t.id) && data.commitments.some((c) => c.id === l.from_id || c.id === l.to_id))) : [];
 
   const setStatus = (c: Commitment, status: CommitmentStatus) => apply([{ op: "update", entity: "commitment", id: c.id, fields: { status } }], { label: `${COMMITMENT_STATUS[status]}: ${c.what}` });
 
@@ -77,7 +74,8 @@ export function Commitments({ spaceId, personId, focusId }: { spaceId?: string; 
                     { label: "At risk", onClick: () => setStatus(c, "at_risk") },
                     { label: "Renegotiate date…", onClick: () => setReneg(c) },
                     { label: "Cancel", onClick: () => setStatus(c, "cancelled") },
-                    ...(c.direction === "owed" ? [{ label: "✨ Draft a nudge", onClick: () => openAi({ action: "commitment_nudge", focus: { entity: "commitment", id: c.id } }) }] : []),
+                    ...(OPEN.includes(c.status) ? [{ label: c.direction === "owed" ? "Follow up…" : "Let them know…", onClick: () => openFollowUp({ commitment: c.id }) }] : []),
+                    ...(c.direction === "owed" ? [{ label: "✨ Draft with AI", onClick: () => openAi({ action: "commitment_nudge", focus: { entity: "commitment", id: c.id } }) }] : []),
                     ...(!OPEN.includes(c.status) ? [{ label: "Reopen", onClick: () => setStatus(c, "open") }] : []),
                     "sep",
                     { label: "Delete", danger: true, onClick: () => apply([{ op: "delete", entity: "commitment", id: c.id }], { label: "Moved to Trash" }) },
@@ -90,26 +88,6 @@ export function Commitments({ spaceId, personId, focusId }: { spaceId?: string; 
         </ul>
       ) : <Empty>{dir === "owe" ? "No open promises you made." : "Nobody owes you anything open."}</Empty>}
 
-      {waitingTasks.length ? (
-        <div className="mt-4">
-          <h3 className="mb-1 text-xs font-semibold uppercase muted">Waiting tasks you could track as promises</h3>
-          <ul className="panel divide-y line text-sm">
-            {waitingTasks.map((t) => (
-              <li key={t.id} className="flex items-center gap-2 px-3 py-2">
-                <span className="min-w-0 flex-1 truncate">{t.title} <span className="text-xs muted">· {personName(data, t.waiting_person_id)}</span></span>
-                <Button size="sm" onClick={() => {
-                  const id = crypto.randomUUID();
-                  void apply([
-                    { op: "create", entity: "commitment", id, fields: { direction: "owed", what: t.waiting_reason || t.title, person_id: t.waiting_person_id, space_id: t.space_id, due_at: t.due_at, priority: t.priority, chase_on: t.chase_on, source_type: "link" } },
-                    { op: "create", entity: "link", fields: { from_type: "commitment", from_id: id, to_type: "task", to_id: t.id, kind: "delivers" } },
-                  ], { label: "Now tracked as a promise" });
-                }}>Track as promise</Button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
       {adding ? <NewCommitment dir={dir} spaceId={spaceId} personId={personId} onClose={() => setAdding(false)} /> : null}
       {reneg ? <Renegotiate c={reneg} onClose={() => setReneg(null)} /> : null}
     </div>
@@ -118,6 +96,8 @@ export function Commitments({ spaceId, personId, focusId }: { spaceId?: string; 
 
 function CommitmentDetail({ c }: { c: Commitment }) {
   const { data, apply } = useStore();
+  const { openFollowUp, openTask } = useUi();
+  const task = c.source_type === "task" ? data.tasks.find((t) => t.id === c.source_ref && !t.deleted_at) : undefined;
   const tz = tzOf(data);
   const [changes, setChanges] = useState<CommitmentChange[]>([]);
   useEffect(() => {
@@ -142,7 +122,14 @@ function CommitmentDetail({ c }: { c: Commitment }) {
       <Field label="Priority"><Select className="w-full" value={c.priority} onChange={(e) => save({ priority: e.target.value })}>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</Select></Field>
       <Field label="Notes"><Input defaultValue={c.notes ?? ""} onBlur={(e) => e.target.value !== (c.notes ?? "") && save({ notes: e.target.value || null })} /></Field>
       {c.source_quote ? <p className="border-l-2 border-brand-500 pl-2 text-xs italic sm:col-span-2">“{c.source_quote}”</p> : null}
-      {c.direction === "owed" && !["kept", "cancelled", "broken"].includes(c.status) ? <Nudge c={c} /> : null}
+      {OPEN.includes(c.status) ? (
+        <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+          <Button size="sm" tone="primary" onClick={() => openFollowUp({ commitment: c.id })}>{c.direction === "owed" ? "Follow up" : "Let them know"}</Button>
+          {task ? <Button size="sm" onClick={() => openTask(task.id)}>Open the task</Button> : null}
+          {c.nudged_at ? <span className="text-xs muted">Last followed up {fmtDay(c.nudged_at)}</span> : null}
+        </div>
+      ) : null}
+      {task ? <p className="text-xs muted sm:col-span-2">This is also a task. Finishing, dropping or moving either one does the same to the other.</p> : null}
       <div className="sm:col-span-2"><Attachments entityType="commitment" entityId={c.id} /></div>
       {changes.length ? (
         <div className="sm:col-span-2">
@@ -226,36 +213,5 @@ function Renegotiate({ c, onClose }: { c: Commitment; onClose: () => void }) {
         <Field label="Asked for by"><Input value={by} onChange={(e) => setBy(e.target.value)} /></Field>
       </div>
     </Modal>
-  );
-}
-
-/** FR-CMT-6: a nudge to copy and send yourself; logging it stamps when. */
-function Nudge({ c }: { c: Commitment }) {
-  const { data, apply, toast } = useStore();
-  const tz = tzOf(data);
-  const [tone, setTone] = useState<NudgeTone>(c.slip_count >= 1 ? "firm" : "friendly");
-  const person = data.people.find((p) => p.id === c.person_id) ?? null;
-  const [text, setText] = useState(() => nudgeDraft(c, person, tone, tz));
-  const pick = (t: NudgeTone) => { setTone(t); setText(nudgeDraft(c, person, t, tz)); };
-  const copy = async () => {
-    await navigator.clipboard.writeText(text);
-    toast({ text: "Copied. Paste it where you talk to them.", tone: "ok" });
-  };
-  return (
-    <div className="sm:col-span-2">
-      <div className="mb-1 flex items-center gap-2">
-        <h4 className="text-xs font-semibold uppercase muted">Nudge</h4>
-        <Select aria-label="Tone" className="py-0.5 text-xs" value={tone} onChange={(e) => pick(e.target.value as NudgeTone)}>
-          <option value="friendly">Friendly</option><option value="firm">Firm</option>
-        </Select>
-        {c.nudged_at ? <span className="text-xs muted">Last nudged {fmtDay(c.nudged_at)}</span> : null}
-      </div>
-      <Textarea rows={3} aria-label="Nudge text" value={text} onChange={(e) => setText(e.target.value)} />
-      <div className="mt-1 flex gap-2">
-        <Button size="sm" onClick={copy}>Copy</Button>
-        {person?.email ? <a className="self-center text-xs text-brand-600" href={`mailto:${person.email}?subject=${encodeURIComponent(c.what)}&body=${encodeURIComponent(text)}`}>Open in email</a> : null}
-        <Button size="sm" onClick={() => apply([{ op: "update", entity: "commitment", id: c.id, fields: { nudged_at: new Date().toISOString() } }], { label: "Nudge logged" })}>Log as nudged</Button>
-      </div>
-    </div>
   );
 }

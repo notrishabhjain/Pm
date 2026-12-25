@@ -10,12 +10,13 @@ import { useData } from "@/lib/data/store";
 import { domainOf, isTaskOverdue, itemTitle, kindOf, openItemTest, personName, tzOf } from "@/lib/data/select";
 import { listOf } from "@/lib/taskLists";
 import { detailLine, statusNote } from "@/lib/taskDisplay";
+import { needsFollowUp, promiseOf } from "@/lib/followUp";
 import { blockersOf } from "@/lib/deps";
 import { useTaskActions } from "@/lib/data/actions";
 import type { Task } from "@/lib/types";
 import { describeRule } from "@/lib/recurrence";
 import { useUi } from "../shell/ui-state";
-import { Badge, cx, KindBadge, PriorityBadge } from "../ui";
+import { Badge, Button, cx, KindBadge, PriorityBadge } from "../ui";
 
 /**
  * One task as a row. The title is never cut: a long heading wraps onto a second
@@ -30,7 +31,7 @@ export function TaskLine({ t, showSpace = true, extra, handle, handleOnPhone = t
   select?: { on: boolean; toggle: () => void };
 }) {
   const data = useData();
-  const { openTask } = useUi();
+  const { openTask, openFollowUp } = useUi();
   const { complete } = useTaskActions();
   const tz = tzOf(data);
   const overdue = isTaskOverdue(t, tz);
@@ -52,7 +53,8 @@ export function TaskLine({ t, showSpace = true, extra, handle, handleOnPhone = t
     );
   }
   const area = t.space_id ? data.spaces.find((x) => x.id === t.space_id) : null;
-  const detail = detailLine(t, t.waiting_person_id ? personName(data, t.waiting_person_id) : null);
+  const detail = detailLine(t, t.waiting_person_id ? personName(data, t.waiting_person_id) : null, t.from_person_id ? personName(data, t.from_person_id) : null);
+  const chase = t.category === "waiting" && needsFollowUp(t, promiseOf(t.id, data.commitments, data.links)?.nudged_at, tz);
   const list = listOf(t, tz);
   const planned = onDay(t, todayIn(tz));
   const status = list === "later" ? "Later" : list === "confirm" ? "New · to decide"
@@ -91,6 +93,7 @@ export function TaskLine({ t, showSpace = true, extra, handle, handleOnPhone = t
       {/* on a phone the dates and badges drop under the title, so the title keeps the full width */}
       <div className={cx("flex shrink-0 items-center gap-1.5 max-sm:basis-full max-sm:flex-wrap", handle && handleOnPhone ? "max-sm:pl-[3.25rem]" : "max-sm:pl-[1.625rem]")}>
         {extra}
+        {chase && !select ? <Button size="sm" onClick={() => openFollowUp({ task: t.id })}>Follow up</Button> : null}
         {kids.length ? <Badge title="Sub-tasks done">{kids.filter((k) => k.category === "done").length}/{kids.length} sub-tasks</Badge> : null}
         {t.recurrence_rule ? <span title={describeRule(t.recurrence_rule) ?? ""} aria-label="Repeats" className="text-xs muted">↻</span> : null}
         {blockers.length ? <Badge title={`Blocked by ${blockers.map((id) => itemTitle(data, id)).join(", ")}`} className="bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-200">⛔ blocked</Badge> : null}

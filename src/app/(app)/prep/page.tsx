@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useStore } from "@/lib/data/store";
 import { isOpenTask, spaceName, tzOf } from "@/lib/data/select";
-import { formatDate, formatDue, toZoned } from "@/lib/dates";
+import { fmtDay, formatDate, formatDue, toZoned } from "@/lib/dates";
 import { personRecord } from "@/lib/metrics";
 import { useUi } from "@/components/shell/ui-state";
 import { Button, Empty, PageHeader, Select, Spinner } from "@/components/ui";
@@ -66,7 +66,8 @@ function Prep() {
       {people.map((p) => {
         const owe = data.commitments.filter((c) => c.person_id === p.id && c.direction === "owe" && ["open", "at_risk", "renegotiated"].includes(c.status));
         const owed = data.commitments.filter((c) => c.person_id === p.id && c.direction === "owed" && ["open", "at_risk", "renegotiated"].includes(c.status));
-        const waiting = data.tasks.filter((t) => isOpenTask(t) && (t.waiting_person_id === p.id || t.assignee_person_id === p.id));
+        const waiting = data.tasks.filter((t) => isOpenTask(t) && !t.tm_inbox && (t.waiting_person_id === p.id || t.assignee_person_id === p.id || t.from_person_id === p.id)
+          && ![...owe, ...owed].some((c) => c.source_type === "task" && c.source_ref === t.id));
         const reviews = data.deliverableReviews.filter((r) => r.person_id === p.id && r.status === "pending" && !r.deleted_at);
         const notes = data.notes.filter((n) => n.attendee_ids.includes(p.id) && n.id !== note?.id).sort((a, b) => (b.held_at ?? b.created_at).localeCompare(a.held_at ?? a.created_at)).slice(0, 3);
         const rec = personRecord(data.commitments, p.id);
@@ -78,7 +79,7 @@ function Prep() {
             {rec.enough ? <p className="text-xs muted">Last 90 days: {rec.onTime.length} kept on time, {rec.late.length} late, {rec.broken.length} broken.</p> : null}
             <div className="mt-2 grid gap-4 sm:grid-cols-2">
               <Block title={`I owe ${p.name.split(" ")[0]}`} items={owe.map((c) => `${c.what} · ${due(c.due_at)}${c.slip_count ? ` · slipped ${c.slip_count}×` : ""}`)} />
-              <Block title={`${p.name.split(" ")[0]} owes me`} items={owed.map((c) => `${c.what} · ${due(c.due_at)}${c.nudged_at ? ` · nudged ${new Date(c.nudged_at).toLocaleDateString()}` : ""}`)} />
+              <Block title={`${p.name.split(" ")[0]} owes me`} items={owed.map((c) => `${c.what} · ${due(c.due_at)}${c.nudged_at ? ` · nudged ${fmtDay(c.nudged_at)}` : ""}`)} />
               <Block title="Tasks with them" items={waiting.map((t) => `${t.title}${t.space_id ? ` · ${spaceName(data, t.space_id)}` : ""}`)} />
               <Block title="Waiting for their sign-off" items={reviews.map((r) => {
                 const d = data.deliverables.find((x) => x.id === r.deliverable_id);

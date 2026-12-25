@@ -185,6 +185,8 @@ export interface Task extends Base {
   phase_id: string | null;
   assignee_person_id: string | null;
   waiting_person_id: string | null;
+  /** who it came from, read from the phone's label */
+  from_person_id?: string | null;
   waiting_reason: string | null;
   chase_on: string | null;
   recurrence_rule: string | null;
@@ -229,7 +231,7 @@ export interface Commitment extends Base {
   status: CommitmentStatus;
   priority: Priority;
   slip_count: number;
-  source_type: "manual" | "quote" | "meeting" | "link" | "ai" | "taskmind";
+  source_type: "manual" | "quote" | "meeting" | "link" | "ai" | "taskmind" | "task";
   source_quote: string | null;
   source_ref: string | null;
   notes: string | null;

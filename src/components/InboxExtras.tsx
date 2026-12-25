@@ -11,9 +11,11 @@ import { ranksAfter } from "@/lib/rank";
 import { dayOrder, onDay, planFields } from "@/lib/today";
 import { TaskLine } from "./task/TaskRow";
 import { describeProposal, proposalsToOps, Refs } from "@/lib/ai/context";
-import type { AiSuggestion, Op, TmMaybe } from "@/lib/types";
+import type { AiSuggestion, Op, Task, TmMaybe } from "@/lib/types";
 import { useQueryClient } from "@tanstack/react-query";
+import { useTaskActions } from "@/lib/data/actions";
 import { newFromPhone, useMaybes } from "@/lib/data/maybes";
+import { LOOKS_DONE, looksDone, looksDoneQuote } from "@/lib/followUp";
 import { Badge, Button, Card, Check, Empty } from "./ui";
 
 /**
@@ -75,6 +77,23 @@ function MaybeItem({ m }: { m: TmMaybe }) {
       <div className="mt-2 flex flex-wrap gap-1.5">
         <Button size="sm" tone="primary" disabled={busy} onClick={() => decide("APPROVED")}>Add to my tasks</Button>
         <Button size="sm" tone="ghost" disabled={busy} onClick={() => decide("REJECTED")}>Not a task</Button>
+      </div>
+    </li>
+  );
+}
+
+/** A task a chat, call or mail says is finished. Yes closes it here and on the phone; no only takes the question away. */
+function LooksDoneItem({ t }: { t: Task }) {
+  const { complete, update } = useTaskActions();
+  const quote = looksDoneQuote(t.notes);
+  return (
+    <li>
+      <p className="px-2 pt-3 text-xs font-medium text-emerald-700 dark:text-emerald-300">Is this done?</p>
+      <TaskLine t={t} />
+      {quote ? <p className="ml-9 mr-2 whitespace-pre-wrap break-words border-l-2 border-emerald-500 pl-2 text-xs italic muted">{quote}</p> : null}
+      <div className="mt-2 flex flex-wrap gap-1.5 px-2 pb-2.5 pl-9">
+        <Button size="sm" tone="primary" onClick={() => complete(t)}>Yes, done</Button>
+        <Button size="sm" tone="ghost" onClick={() => update(t, { tags: t.tags.filter((x) => x !== LOOKS_DONE) }, `Still open: ${t.title}`)}>Not yet</Button>
       </div>
     </li>
   );
@@ -143,7 +162,8 @@ function Suggestion({ s }: { s: AiSuggestion }) {
 
 /**
  * To decide: the one list of what needs a yes or no, the same as on the phone.
- * First the tasks the phone made on its own (Today, Later, Keep, Drop), then
+ * First the tasks a chat says are finished (Done, Not yet), then
+ * the tasks the phone made on its own (Today, Later, Keep, Drop), then
  * the ones it was not sure of. A choice here clears it on the phone too, so
  * nothing stays in the list after it was decided. [limit] shows the newest
  * few, for Today, with the notes captured here counted in, so the number is
@@ -155,9 +175,10 @@ export function ToDecide({ limit }: { limit?: number } = {}) {
   const today = todayIn(tz);
   const tasks = newFromPhone(data.tasks).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
   const { data: maybes, isLoading } = useMaybes();
+  const finished = looksDone(data.tasks);
   const sure = tasks.length, unsure = maybes?.length ?? 0;
   const captured = limit ? data.inbox.filter((i) => !i.triaged_at).length : 0;
-  const total = sure + unsure + captured;
+  const total = finished.length + sure + unsure + captured;
   if (!total) return limit ? null : isLoading ? <p className="text-sm muted">Loading…</p>
     : <Empty>Nothing to decide. New tasks from your phone, and the ones it is not sure about, show up here.</Empty>;
   const last = data.tasks.filter((t) => onDay(t, today)).sort(dayOrder).at(-1)?.focus_rank ?? null;
@@ -170,9 +191,10 @@ export function ToDecide({ limit }: { limit?: number } = {}) {
   const keep = (ids: string[]): Op[] => ids.map((id) => ({ op: "update", entity: "task", id, fields: { tm_inbox: false } }) as Op);
   const drop = (ids: string[]): Op[] => ids.map((id) => ({ op: "delete", entity: "task", id }) as Op);
   const all = tasks.map((t) => t.id);
-  const shown = limit ? tasks.slice(0, limit) : tasks;
+  const ended = limit ? finished.slice(0, 2) : finished;
+  const shown = limit ? tasks.slice(0, Math.max(1, limit - ended.length)) : tasks;
   // always at least one unsure one, so they are not hidden behind the others
-  const asked = (maybes ?? []).slice(0, limit ? Math.max(1, limit - shown.length) : undefined);
+  const asked = (maybes ?? []).slice(0, limit ? Math.max(1, limit - ended.length - shown.length) : undefined);
 
   return (
     <section aria-label="To decide" className={limit ? undefined : "mb-6"}>
@@ -183,11 +205,12 @@ export function ToDecide({ limit }: { limit?: number } = {}) {
             <Button size="sm" title="Keep every new task on your list, with no day" onClick={() => apply(keep(all), { label: `Kept ${all.length} on your list` })}>Keep all new</Button>
             <Button size="sm" onClick={() => apply(later(all), { label: `${all.length} kept for later` })}>All for later</Button>
           </> : null}
-          {limit && total > shown.length + asked.length ? <Link href="/inbox" className="text-sm text-brand-600 hover:underline">See all →</Link> : null}
+          {limit && total > ended.length + shown.length + asked.length ? <Link href="/inbox" className="text-sm text-brand-600 hover:underline">See all →</Link> : null}
         </span>
       </div>
       <p className="mb-2 text-xs muted">From TaskMind on your phone. Decide here or there; it counts in both.</p>
-      {shown.length || asked.length ? <ul className="panel divide-y line">
+      {ended.length || shown.length || asked.length ? <ul className="panel divide-y line">
+        {ended.map((t) => <LooksDoneItem key={t.id} t={t} />)}
         {shown.map((t) => (
           <li key={t.id}>
             <TaskLine t={t} full />

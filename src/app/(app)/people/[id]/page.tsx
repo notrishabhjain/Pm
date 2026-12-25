@@ -1,12 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useStore } from "@/lib/data/store";
+import { errorText, useStore } from "@/lib/data/store";
 import { isOpenTask } from "@/lib/data/select";
 import { formatDate } from "@/lib/dates";
 import { personRecord } from "@/lib/metrics";
-import type { Commitment } from "@/lib/types";
+import { whatsappNumber } from "@/lib/followUp";
+import { supabase } from "@/lib/supabase";
+import type { Commitment, Person } from "@/lib/types";
 import { Commitments } from "@/components/Commitments";
 import { useUi } from "@/components/shell/ui-state";
 import { DraggableTaskRow } from "@/components/task/TaskRow";
@@ -21,7 +24,9 @@ export default function PersonPage() {
   const p = data.people.find((x) => x.id === id);
   if (!p) return <p className="text-sm muted">This person is not here (deleted, or still loading).</p>;
   const save = (fields: Record<string, unknown>) => apply([{ op: "update", entity: "person", id: p.id, fields }], { quiet: true });
-  const tasks = data.tasks.filter((t) => isOpenTask(t) && (t.waiting_person_id === p.id || t.assignee_person_id === p.id));
+  const tasks = data.tasks.filter((t) => isOpenTask(t) && !t.tm_inbox && (t.waiting_person_id === p.id || t.assignee_person_id === p.id || t.from_person_id === p.id)
+    // what is a promise is listed above
+    && !data.commitments.some((c) => c.source_type === "task" && c.source_ref === t.id && !c.deleted_at));
   const notes = data.notes.filter((n) => n.attendee_ids.includes(p.id)).sort((a, b) => (b.held_at ?? b.created_at).localeCompare(a.held_at ?? a.created_at));
   const projects = data.projectPeople.filter((pp) => pp.person_id === p.id);
   const record = personRecord(data.commitments, p.id);
@@ -55,9 +60,11 @@ export default function PersonPage() {
               <Field label="Role"><Input defaultValue={p.role ?? ""} onBlur={(e) => save({ role: e.target.value || null })} /></Field>
               <Field label="Organisation"><Input defaultValue={p.organisation ?? ""} onBlur={(e) => save({ organisation: e.target.value || null })} /></Field>
               <Field label="Email"><Input type="email" defaultValue={p.email ?? ""} onBlur={(e) => save({ email: e.target.value || null })} /></Field>
-              <Field label="Phone"><Input defaultValue={p.phone ?? ""} onBlur={(e) => save({ phone: e.target.value || null })} /></Field>
+              <Field label="Phone"><Input defaultValue={p.phone ?? ""} onBlur={(e) => e.target.value !== (p.phone ?? "") && save({ phone: e.target.value || null })} /></Field>
+              {whatsappNumber(p.phone) ? <a className="inline-block text-sm text-brand-600 hover:underline" href={`https://wa.me/${whatsappNumber(p.phone)}`} target="_blank" rel="noreferrer">Open WhatsApp chat</a> : null}
               <Field label="Importance"><Select className="w-full" value={p.importance} onChange={(e) => save({ importance: e.target.value })}><option value="normal">Normal</option><option value="key">Key</option></Select></Field>
               <Field label="Notes"><Textarea rows={3} defaultValue={p.notes ?? ""} onBlur={(e) => save({ notes: e.target.value || null })} /></Field>
+              <SamePerson p={p} />
             </div>
           </Card>
           <Card title="Projects">
@@ -83,5 +90,37 @@ function RecordCount({ label, items }: { label: string; items: Commitment[] }) {
         {items.map((c) => <li key={c.id}><Link className="hover:underline" href={`/commitments?id=${c.id}`}>{c.what}</Link></li>)}
       </ul>
     </details>
+  );
+}
+
+/** "Priya" from one chat and "Priya Sharma" from another: makes the two entries one. */
+function SamePerson({ p }: { p: Person }) {
+  const { data, reload, toast } = useStore();
+  const [other, setOther] = useState("");
+  const [busy, setBusy] = useState(false);
+  const first = p.name.split(" ")[0].toLowerCase();
+  const others = data.people.filter((x) => x.id !== p.id && !x.deleted_at)
+    .sort((a, b) => Number(b.name.toLowerCase().startsWith(first)) - Number(a.name.toLowerCase().startsWith(first)) || a.name.localeCompare(b.name));
+  if (!others.length) return null;
+  const picked = others.find((x) => x.id === other);
+  const merge = async () => {
+    setBusy(true);
+    const { error } = await supabase.rpc("pm_person_merge", { p_keep: p.id, p_gone: other });
+    setBusy(false);
+    if (error) { toast({ text: errorText(error), tone: "error" }); return; }
+    setOther("");
+    toast({ text: `${picked?.name} is now part of ${p.name}.`, tone: "ok" });
+    await reload();
+  };
+  return (
+    <div className="border-t line pt-2">
+      <Field label="Listed twice?" hint="Pick the other entry. Everything on it moves here, and new tasks from either name come here too.">
+        <Select className="w-full" value={other} onChange={(e) => setOther(e.target.value)}>
+          <option value="">Choose the other entry…</option>
+          {others.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        </Select>
+      </Field>
+      {picked ? <Button size="sm" className="mt-1.5" disabled={busy} onClick={merge}>Move {picked.name} into {p.name}</Button> : null}
+    </div>
   );
 }

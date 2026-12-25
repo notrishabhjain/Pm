@@ -1,13 +1,13 @@
 # PM Workspace user manual
 
-As of 22 December 2026 (Release 3, TaskMind 1.48). For the full two-app deployment reference, see [DEPLOY.md](../DEPLOY.md).
+As of 24 December 2026 (Release 3, TaskMind 1.50). For the full two-app deployment reference, see [DEPLOY.md](../DEPLOY.md).
 
 ## How PM Workspace fits with TaskMind
 
 PM Workspace is your personal project-management app. It keeps tasks, promises, deliverables and priorities for every project and your personal life in one place, and it stays in step with TaskMind on your phone.
 
 ```
- Phone (TaskMind 1.44) <-> TaskMind tables <-> TaskMind web page
+ Phone (TaskMind 1.50) <-> TaskMind tables <-> TaskMind web page
                               ^ sync triggers (both directions)
                               v
                           PM tables  <-> PM Workspace (Vercel)
@@ -102,15 +102,15 @@ On a phone the layout changes to fit the narrow screen:
 
 ### Updating later
 
-PM updates itself: when a change lands on `main`, Vercel rebuilds the site and **Deploy to Supabase** updates the tables and functions. A green tick on the repository's **Actions** tab means it is live. If a TaskMind release adds a `schema_v…sql` file, paste it into the SQL Editor as in step 1. A short gap between these steps does no harm.
+PM updates itself: when a change lands on `main`, Vercel rebuilds the site and **Deploy to Supabase** updates the tables and functions. A green tick on the repository's **Actions** tab means it is live. TaskMind's newest tables (`schema_v9.sql` and `schema_v10.sql`) come with PM's own update, so there is nothing to paste for them. A short gap between these steps does no harm.
 
 ## Connect
 
 Connect the phone first, then map TaskMind into PM, then add your key. Sign in to PM with the same login the phone uses. The first sign-in creates your profile (set to India time, IST), default statuses, an Inbox, and a few starter areas under **Work** (Product & strategy, Team & people, Stakeholders) and **Personal** (Home, Money, Health, Family). Archive or rename any you do not want.
 
-### The phone (TaskMind 1.48 or later)
+### The phone (TaskMind 1.50 or later)
 
-1. On the phone, open the `tm2` repository on github.com, then **Releases**. Download `taskmind.apk` from the newest release (1.48.0 or later) and open it to install. Android asks once to allow installs from your browser.
+1. On the phone, open the `tm2` repository on github.com, then **Releases**. Download `taskmind.apk` from the newest release (1.50.0 or later) and open it to install. Android asks once to allow installs from your browser.
 2. Open **Settings → Web access**, paste the Project URL and the anon key, sign in, and tap **Connect**.
 3. Tap **Sync now**. The phone sends every task, then pulls browser edits and tasks queued by PM.
 4. Choose how often the phone checks on its own under **Also check every** (5, 10, 15, 30 minutes or 1 hour; 10 minutes is the default).
@@ -168,7 +168,9 @@ Today is laid out like **Today on the TaskMind phone app**, in the same order, a
 1. **To decide:** one list of everything that needs a yes or no, the same as on the phone. First the new tasks your phone added: **Today** puts it on your day (on the phone too), **Later** sets it aside, **Keep** files it with no day, **Drop** deletes it. Then the ones it was not sure of, marked **Is this a task?**, with **Add to my tasks** and **Not a task**. The newest few are shown; **See all** opens the Inbox.
 2. **Your day:** everything planned for today, whether you planned it here or on the phone. Drag to put it in order, tick to finish, ✕ to take it off today (it stays on your list). **Still open from earlier days** offers what you planned before and did not finish: **Today** for one, **All to today**, or **Unplan all**.
 3. **Suggested:** what is overdue or due today and not planned yet (marked **Overdue** or **Due today**), then the best of the rest, each with its reason. **＋ Today** adds one; **Add all** adds them all.
-4. **Waiting on:** tasks waiting on someone, and promises owed to you whose chase date has come.
+4. **Waiting on:** tasks waiting on someone, and promises owed to you whose chase date has come. **Follow up** writes the message for you (see *Follow-ups*).
+
+When a chat, call or email says something on your list is finished, **Is this done?** comes first under **To decide**, with the words it was said in. **Yes, done** finishes it here and on the phone; **Not yet** leaves it open and does not ask about that message again. Nothing is ever closed without you.
 
 Beside the list: today's meetings and free time (drag a task onto free time to block it) and promises you owe in the next two days. If the phone is not connected yet, a bar at the top says so and links to Settings.
 
@@ -354,8 +356,19 @@ A commitment is a promise with a person and a date: something **I owe** someone,
 - Add one with quick add (`I owe Asha the deck fri`), from **More** under **Inbox → Captured**, or on the **Commitments** page.
 - Moving a date is a renegotiation: choose **Renegotiate date…** and give a reason. The old date, the reason and a slip count are kept.
 - Close it as **Kept**, **Broken**, **Renegotiated** or **Cancelled**. Mark one **At risk** early.
-- For promises owed to you, set a chase date. **✨ Draft a nudge** writes a polite follow-up for you to send.
+- For promises owed to you, set a chase date. **Follow up** writes a message for you to send; **✨ Draft with AI** does it with your own key.
 - **✨ Find promises in text** pulls them out of pasted chat or meeting notes, each with its quote.
+
+**Promises that fill themselves in.** You do not have to add the ones made in chats, calls and email. When you keep a task from the phone and it is a promise, it appears here by itself:
+
+- "I'll send it Friday", said by the other person, is **owed to me**.
+- "I'll share the deck tomorrow", said by you, is **I owe**. TaskMind reads what you typed in WhatsApp from its nightly backup, so your own promises usually arrive the next morning. Promises made in a call or by email come as soon as it is read.
+
+The task and the promise are one thing. Finish, drop or move the date of either and the other follows. Tasks you only make a note of, with no person, do not become promises.
+
+### Follow-ups
+
+**Follow up** is on overdue waiting tasks and on promises owed to you (**Let them know** on what you owe). It opens a short message, ready in English or Hinglish, friendly or firm, that you can edit. **Open WhatsApp** opens that person's chat with it typed in; you press send. If the number is not known, WhatsApp asks which chat, and **Copy** always works. The date you followed up is kept, so the same person is not suggested again straight away. No AI is used for it.
 
 ### Deliverables
 
@@ -376,7 +389,7 @@ A deliverable is something you hand over: a document, a release, a decision, a m
 
 ### People
 
-Add the people you work with, their organisation, role and importance. A person's page shows tasks with them, their promise record for the last 90 days, the projects they are in and meetings together. **Prep sheet** and **✨ Brief me** prepare you before you meet them. In a project's **People** tab you set each person's role and how often, in days, you want to be in touch.
+People from your TaskMind tasks appear here by themselves once you keep a task that came from them, with the phone number your contacts have. Add others, and an organisation, role or importance, when you want to. If the same person is there twice (for example "Asha" and "Asha Rao"), their page asks **Listed twice?** and makes them one. A person's page shows tasks with them, their promise record for the last 90 days, the projects they are in and meetings together. **Prep sheet** and **✨ Brief me** prepare you before you meet them. In a project's **People** tab you set each person's role and how often, in days, you want to be in touch.
 
 ### Meetings and calendar
 
@@ -471,7 +484,7 @@ AI runs only when you press a **✨** button or turn on background suggestions, 
 | Inbox | Split text into items, Triage captured items |
 | Tasks and backlog | Break into sub-tasks, Sharpen title, estimate and priority, Refine backlog, Propose a sprint, Where does this belong? |
 | Sprints | Write stand-up digest, Summarise the retrospective |
-| Promises and deliverables | Find promises in text, Spot commitments likely to slip, Draft a nudge, Draft acceptance criteria, Do the tasks cover it? |
+| Promises and deliverables | Find promises in text, Spot commitments likely to slip, Draft a follow-up, Draft acceptance criteria, Do the tasks cover it? |
 | Risks and meetings | Propose risks, Draft decision records, Summarise and extract actions, Draft an agenda, Brief me on this person |
 | Reports and search | Write the narrative, Ask about my work, Search in plain words, Why did this change?, Summarise a linked item |
 | Sync | Suggest spaces for unfiled TaskMind tasks, Find likely duplicates |
@@ -566,6 +579,8 @@ Most problems come from a missing SQL file, function, scheduled job or setting; 
 | PM and the phone disagree on a task | Edit on both sides | With TaskMind 1.48 different fields are merged (a date set here and a title typed there are both kept); only when the same field was changed in both does the later edit win, and the task's history shows the lost value. Tap **Sync now** on the phone |
 | A task dropped on the phone is still here | The phone is older than 1.48 | Update TaskMind. Dropping a task then moves it to Trash here too; finished tasks stay in your record |
 | A task made in PM never reaches the phone | Phone has not synced, or sync paused | Press **Sync now** (the chip at the top, or on the phone); check **Settings → TaskMind sync** is not paused |
+| People stay empty, or **Open WhatsApp** asks which chat | The phone is older than 1.50 and has not sent names and numbers, or that person is not in your contacts | Update TaskMind and press **Sync now**; add the number on the person's page |
+| A promise you typed in WhatsApp is not here | WhatsApp's nightly backup has not been read yet, or your WhatsApp history is not connected on the phone | On the phone: **Settings → You and your chats → Your WhatsApp history → Read again** |
 | A PM task stays "waiting to be linked" | Phone older than 1.44, or `schema_v7.sql` not run | Update the phone and run the file; older builds link by title |
 | No reminders, briefs or report drafts | `reminders` job not scheduled, or its header is missing | Create the Cron job (every minute), or open it and check that `Authorization` is `Bearer `, a space, then the `service_role` key |
 | No push on this device | Push off, quiet hours, or VAPID keys missing | Turn on **This device** in Notifications; set the VAPID secrets and Vercel variable; on iPhone use the installed app |

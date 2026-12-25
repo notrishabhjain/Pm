@@ -29,7 +29,7 @@ export default function CalendarPage() {
 
   const tasksOn = (d: string) => data.tasks.filter((t) => isOpenTask(t) && t.due_at && toZoned(t.due_at, tz).date === d)
     .sort((a, b) => (a.due_at! < b.due_at! ? -1 : 1));
-  const comOn = (d: string) => data.commitments.filter((c) => ["open", "at_risk", "renegotiated"].includes(c.status) && c.due_at && toZoned(c.due_at, tz).date === d);
+  const comOn = (d: string) => data.commitments.filter((c) => c.source_type !== "task" && ["open", "at_risk", "renegotiated"].includes(c.status) && c.due_at && toZoned(c.due_at, tz).date === d);
   const delOn = (d: string) => data.deliverables.filter((x) => !["accepted", "dropped", "delivered"].includes(x.status) && x.due_at && toZoned(x.due_at, tz).date === d);
 
   useDndMonitor({
