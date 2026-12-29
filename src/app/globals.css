@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "../styles/tokens.css";
+@import "../styles/look.css";
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
@@ -41,6 +42,13 @@
   --text-2xl: var(--rj-t-2xl);
   --text-2xl--line-height: 1.12;
 
+  /* space follows the person's choice of spacing; widths and icons keep Tailwind's scale */
+  --padding-1: var(--rj-s1); --padding-2: var(--rj-s2); --padding-3: var(--rj-s3); --padding-4: var(--rj-s4); --padding-5: var(--rj-s5); --padding-6: var(--rj-s6); --padding-8: var(--rj-s8); --padding-10: var(--rj-s10); --padding-12: var(--rj-s12); --padding-14: var(--rj-s14); --padding-20: var(--rj-s20);
+  --margin-1: var(--rj-s1); --margin-2: var(--rj-s2); --margin-3: var(--rj-s3); --margin-4: var(--rj-s4); --margin-5: var(--rj-s5); --margin-6: var(--rj-s6); --margin-8: var(--rj-s8); --margin-10: var(--rj-s10); --margin-12: var(--rj-s12); --margin-14: var(--rj-s14); --margin-20: var(--rj-s20);
+  --gap-1: var(--rj-s1); --gap-2: var(--rj-s2); --gap-3: var(--rj-s3); --gap-4: var(--rj-s4); --gap-5: var(--rj-s5); --gap-6: var(--rj-s6); --gap-8: var(--rj-s8); --gap-10: var(--rj-s10); --gap-12: var(--rj-s12); --gap-14: var(--rj-s14); --gap-20: var(--rj-s20);
+  --space-1: var(--rj-s1); --space-2: var(--rj-s2); --space-3: var(--rj-s3); --space-4: var(--rj-s4); --space-5: var(--rj-s5); --space-6: var(--rj-s6); --space-8: var(--rj-s8); --space-10: var(--rj-s10); --space-12: var(--rj-s12); --space-14: var(--rj-s14); --space-20: var(--rj-s20);
+  --height-11: var(--rj-tap); --height-12: var(--rj-tap-l); --min-height-11: var(--rj-tap); --min-height-12: var(--rj-tap-l); --width-11: var(--rj-tap); --width-12: var(--rj-tap-l); --min-width-11: var(--rj-tap); --min-width-12: var(--rj-tap-l); --size-11: var(--rj-tap); --size-12: var(--rj-tap-l);
+
   --radius-sm: var(--rj-r-s);
   --radius-md: var(--rj-r-m);
   --radius-lg: var(--rj-r-l);
@@ -51,7 +59,8 @@
 html, body { background: var(--rj-bg); color: var(--rj-text); }
 body { font-family: var(--rj-font); font-size: var(--rj-t-m); line-height: 1.5; -webkit-font-smoothing: antialiased; }
 h1, h2, h3 { text-wrap: balance; }
-input, textarea, select { font-size: var(--rj-t-m); }
+/* never under 16px: a phone browser zooms the page in on a smaller field */
+input, textarea, select { font-size: max(16px, var(--rj-t-m)); }
 ::placeholder { color: var(--rj-faint); opacity: 1; }
 
 /* a surface for one subject: no border, no shadow */
@@ -64,24 +73,24 @@ input, textarea, select { font-size: var(--rj-t-m); }
 :focus-visible { outline: 3px solid var(--rj-accent); outline-offset: 2px; border-radius: var(--rj-r-s); }
 
 /* a part set into a card: the soft ground, with plain buttons lifted back to white so they still read as buttons */
-.inset { background: var(--rj-surface-2); border-radius: var(--rj-r-l); padding: 16px; }
+.inset { background: var(--rj-surface-2); border-radius: var(--rj-r-l); padding: var(--rj-s4); }
 .inset .btn-plain:not(:hover) { background: var(--rj-surface); }
 
-/* a link or a small word you can press: the hit area is 44px even where the word is small */
+/* a link or a small word you can press: the hit area is full size even where the word is small */
 .tap { position: relative; }
-.tap::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+.tap::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--rj-tap)); height: max(100%, var(--rj-tap)); transform: translate(-50%, -50%); }
 
 /* a grid column never grows wider than its share */
 @layer base { .grid > *, fieldset { min-width: 0; } }
 
-summary { cursor: pointer; padding-block: 12px; }
-input[type="range"] { height: 44px; accent-color: var(--rj-accent); }
+summary { cursor: pointer; padding-block: max(10px, var(--rj-s3)); }
+input[type="range"] { height: var(--rj-tap); accent-color: var(--rj-accent); }
 input:is([type="checkbox"], [type="radio"]) { flex: none; width: 20px; height: 20px; accent-color: var(--rj-accent); }
-label:has(> input:is([type="checkbox"], [type="radio"])) { min-height: 44px; }
+label:has(> input:is([type="checkbox"], [type="radio"])) { min-height: var(--rj-tap); }
 
 /* plain numbers and rows: used by every table */
 .sheet-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.sheet-table :is(th, td) { padding: 12px 8px; text-align: start; vertical-align: top; }
+.sheet-table :is(th, td) { padding: var(--rj-s3) var(--rj-s2); text-align: start; vertical-align: top; }
 .sheet-table thead th { font-size: var(--rj-t-s); font-weight: 600; color: var(--rj-muted); }
 .sheet-table tbody tr { border-top: 1px solid var(--rj-line); }
 

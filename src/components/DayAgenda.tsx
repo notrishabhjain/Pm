@@ -8,7 +8,7 @@ import { dayBlocks, freeSlots, hhmm, type FreeSlot } from "@/lib/agenda";
 import { minutesLabel } from "@/lib/plan";
 import { formatTime } from "@/lib/dates";
 import type { Task } from "@/lib/types";
-import { Button, Card, cx, Empty, Icon, IconButton, Select } from "@/components/ui";
+import { Button, Card, cx, Empty, IconButton, Select } from "@/components/ui";
 
 /**
  * FR-PLN-2: the day's time blocks, the free time between them,
@@ -44,7 +44,7 @@ export function DayAgenda({ day, focus }: { day: string; focus: Task[] }) {
       {!timed.length && !free.length ? <Empty>No time blocked today.</Empty> : null}
       <ul className="space-y-1 text-base">
         {timed.map((a) => (
-          <li key={a.id} className="rj-hue-rose flex items-center gap-2 rounded-md bg-hue-soft py-2 pl-4 pr-1">
+          <li key={a.id} className="flex items-center gap-2 rounded-md bg-brand-soft py-2 pl-4 pr-1">
             <span className="min-w-0 flex-1 break-words font-semibold leading-snug">{a.title}<span className="block text-sm font-normal muted">{t(a.start)} to {t(a.end)}</span></span>
             <IconButton icon="x" label={`Remove block for ${a.title}`}
               onClick={() => apply([{ op: "update", entity: "task", id: a.id, fields: { block_start: null, block_min: null } }], { label: "Block removed" })} />

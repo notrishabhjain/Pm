@@ -1,5 +1,6 @@
 "use client";
 
+import { setLook, watchLook } from "@/lib/look";
 import { useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -60,13 +61,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  // theme follows the profile; remembered for the next first paint
+  useEffect(() => watchLook(), []);
+  // a device that has never chosen starts with the profile's light or dark
   useEffect(() => {
     const t = data.profile?.theme;
-    if (!t) return;
-    localStorage.setItem("pm-theme", t);
-    const dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    if (t && !localStorage.getItem("rj-look")) setLook({ theme: t });
   }, [data.profile?.theme]);
 
   // keyboard: Ctrl/Cmd-K command bar, "q" quick add, "/" search
@@ -354,7 +353,7 @@ function TimeZoneNotice() {
   const keep = () => { localStorage.setItem(key, "1"); setHidden(true); };
   return (
 <div role="status" className="mx-4 mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-warn-soft px-4 py-3 text-base lg:mx-8">
-      <span className="min-w-0 flex-1 sm:hidden">This device: <strong>{dev}</strong> · PM: <strong>{zoneShort(tz)}</strong></span>
+      <span className="min-w-[8rem] flex-1 sm:hidden">This device: <strong>{dev}</strong> · PM: <strong>{zoneShort(tz)}</strong></span>
       <span className="hidden min-w-0 flex-1 sm:inline">This device is set to <strong>{dev}</strong>, but PM is using <strong>{zoneLabel(tz)}</strong>. Due times, reminders and briefs follow PM&apos;s zone.</span>
       <Button size="sm" tone="primary" onClick={keep}>Keep {zoneShort(tz)}</Button>
       <Button size="sm" aria-label="Use this device's zone" onClick={async () => {
@@ -383,7 +382,7 @@ function Bell() {
   const [open, setOpen] = useState(false);
   const unread = data.notifications.filter((n) => !n.read_at && new Date(n.fire_at) <= new Date());
   return (
-    <div className="relative">
+    <div className="relative lg:mr-2">
       <button type="button" aria-label={`Notifications, ${unread.length} unread`} aria-expanded={open} onClick={() => setOpen((v) => !v)}
         className="relative grid size-11 place-items-center rounded-full text-soft hover:bg-surface-2 hover:text-ink focus-visible:rounded-full">
         <Icon name="bell" />

@@ -41,7 +41,7 @@ export function NewProject({ onClose, kind = "project", domain: startDomain = "w
         <div role="radiogroup" aria-label="Belongs to" className="flex gap-2">
           {(["work", "personal"] as Domain[]).map((d) => (
             <button key={d} type="button" role="radio" aria-checked={domain === d} onClick={() => setDomain(d)}
-              className={"flex-1 rounded-md border px-3 py-2 text-base " + (domain === d ? "border-brand bg-brand-soft font-semibold text-brand" : "line")}>
+              className={"min-h-11 flex-1 rounded-md border px-3 py-2 text-base " + (domain === d ? "border-brand bg-brand-soft font-semibold text-brand" : "line")}>
               <Icon name={d === "work" ? "briefcase" : "house"} /> {d === "work" ? "Work" : "Personal"}
             </button>
           ))}

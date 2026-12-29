@@ -146,7 +146,7 @@ export function SpacePeople({ space }: { space: Space }) {
         <ul className="panel divide-y line">
           {rows.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-base">
-              <Link href={`/people/${r.person_id}`} className="min-w-0 flex-1 break-words font-semibold hover:underline inline-flex min-h-11 items-center underline-offset-4">{personName(data, r.person_id)}</Link>
+              <Link href={`/people/${r.person_id}`} className="min-w-[10rem] flex-1 break-words font-semibold hover:underline inline-flex min-h-11 items-center underline-offset-4">{personName(data, r.person_id)}</Link>
               <Select aria-label="Role" className="py-1 text-sm" value={r.role} onChange={(e) => apply([{ op: "update", entity: "project_person", id: r.id, fields: { role: e.target.value } }])}>
                 {["sponsor", "approver", "contributor", "informed"].map((x) => <option key={x}>{x}</option>)}
               </Select>

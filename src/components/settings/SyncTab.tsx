@@ -70,7 +70,7 @@ export function SyncTab() {
       </Card>
       <Card title="Where TaskMind tasks go" actions={<span className="text-sm muted">Matters and areas from the phone</span>}>
         {maps.length ? (
-          <table className="sheet-table text-base">
+          <div className="overflow-x-auto"><table className="sheet-table text-base">
             <thead><tr className="text-left text-sm muted"><th className="py-1">On the phone</th><th>Goes to</th><th>Ignore</th></tr></thead>
             <tbody>
               {maps.map((m) => (
@@ -86,14 +86,14 @@ export function SyncTab() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         ) : <Empty>No matters or areas seen yet. They appear when TaskMind tasks arrive.</Empty>}
       </Card>
       <Card title="Field mapping">
-        <table className="sheet-table text-base">
+        <div className="overflow-x-auto"><table className="sheet-table text-base">
           <thead><tr className="text-left text-sm muted"><th className="py-1">Here</th><th>To TaskMind</th><th>Back</th></tr></thead>
           <tbody>{MAPPING_TABLE.map((r) => <tr key={r.here} className="border-t line"><td className="py-1">{r.here}</td><td>{r.out}</td><td>{r.back}</td></tr>)}</tbody>
-        </table>
+        </table></div>
       </Card>
       <Card title="Sync log" actions={conflicts.length ? <Button size="sm" onClick={async () => { await supabase.from("pm_sync_log").update({ seen: true }).eq("seen", false); void load(); }}>Mark all seen</Button> : null}>
         {log.length ? (

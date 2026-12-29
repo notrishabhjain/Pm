@@ -3,7 +3,7 @@
 import { COMMON_ZONES, offsetLabel, zoneLabel } from "@/lib/dates";
 import { useStore } from "@/lib/data/store";
 import { WEIGHT_KEYS } from "@/lib/scoring";
-import { PRIORITIES, type Profile } from "@/lib/types";
+import { PRIORITIES } from "@/lib/types";
 import { Button, Card, Empty, Field, Input, Select } from "@/components/ui";
 import { useProfileSave } from "./useProfileSave";
 
@@ -46,9 +46,8 @@ export function ProfileTab() {
           <Field label="Close out the day at"><Input type="time" value={p.closeout_time} onChange={(e) => save({ closeout_time: e.target.value })} /></Field>
         </div>
       </Card>
-      <Card title="Look and words">
+      <Card title="Clock and words">
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Theme"><Select className="w-full" value={p.theme} onChange={(e) => save({ theme: e.target.value as Profile["theme"] })}><option value="system">Follow the device</option><option value="light">Light</option><option value="dark">Dark</option></Select></Field>
           <Field label="Clock"><Select className="w-full" value={p.clock24 ? "24" : "12"} onChange={(e) => save({ clock24: e.target.value === "24" })}><option value="12">12-hour</option><option value="24">24-hour</option></Select></Field>
           {PRIORITIES.map((k) => (
             <Field key={k} label={`${k} means`}><Input defaultValue={p.priority_labels[k]} onBlur={(e) => save({ priority_labels: { ...p.priority_labels, [k]: e.target.value } })} /></Field>
