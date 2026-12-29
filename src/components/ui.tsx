@@ -8,7 +8,7 @@ import { Icon, type IconName } from "./Icon";
 
 export { Icon, type IconName };
 
-/** Small, dependency-free UI kit in the RJ design system. Every control is 44px or more, has a visible focus ring (globals.css) and a label. */
+/** Small, dependency-free UI kit in the RJ design system. Every control is 44px or more under a finger, has a visible focus ring (globals.css) and a label. */
 
 export function cx(...c: (string | false | null | undefined)[]): string {
   return c.filter(Boolean).join(" ");
@@ -77,7 +77,7 @@ export function Check({ label, checked, onChange, disabled }: { label: ReactNode
   );
 }
 
-/** The tick at the front of a row: a 24px box in a 44px hit area. */
+/** The tick at the front of a row: a small box in a full-size hit area. */
 export function RowCheck({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {
   return (
     <label className="-my-2 -ml-2 grid size-11 shrink-0 cursor-pointer place-items-center">
@@ -120,7 +120,7 @@ export function PageHeader({ title, sub, actions }: { title: ReactNode; sub?: Re
         <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
         {sub ? <p className="mt-1 text-base muted">{sub}</p> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
   );
 }

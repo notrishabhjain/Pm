@@ -1,3 +1,4 @@
+import { LOOK_SCRIPT } from "@/lib/look";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
@@ -21,14 +22,11 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-// Applied before paint so a dark-theme user never sees a white flash.
-const themeScript = `try{var t=localStorage.getItem("pm-theme")||"system";if(t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.dataset.theme="dark"}catch(e){}`;
-
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: LOOK_SCRIPT }} />
       </head>
       <body>
         <Providers>{children}</Providers>

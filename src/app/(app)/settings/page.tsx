@@ -4,11 +4,13 @@ import { Suspense } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PageHeader, Spinner, Tabs } from "@/components/ui";
+import { LookTab } from "@/components/settings/LookTab";
 import { ProfileTab } from "@/components/settings/ProfileTab";
 
 // Each tab is its own file and is fetched when it is opened.
 const TABS = {
   profile: { label: "Profile", View: ProfileTab },
+  look: { label: "Look", View: LookTab },
   ai: { label: "AI", View: dynamic(() => import("@/components/settings/AiTab").then((m) => m.AiTab), { loading: () => <Spinner /> }) },
   sync: { label: "TaskMind sync", View: dynamic(() => import("@/components/settings/SyncTab").then((m) => m.SyncTab), { loading: () => <Spinner /> }) },
   notifications: { label: "Notifications", View: dynamic(() => import("@/components/settings/NotifyTab").then((m) => m.NotifyTab), { loading: () => <Spinner /> }) },

@@ -3,8 +3,8 @@
 import { Area, Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { ChartProps } from "./Chart";
 
-const TICK = { fontSize: 15, fill: "var(--rj-muted)" };
-const TIP = { background: "var(--rj-surface)", border: 0, borderRadius: 14, boxShadow: "var(--rj-shadow-float)", fontSize: 15 };
+const TICK = { fill: "var(--rj-muted)", style: { fontSize: "var(--rj-t-s)" } };
+const TIP = { background: "var(--rj-surface)", border: 0, borderRadius: 14, boxShadow: "var(--rj-shadow-float)", fontSize: "var(--rj-t-s)" };
 
 /** The only file that touches the chart library. Load it through Chart.tsx. */
 export default function ChartImpl({ data, x, series, legend, shortDates, unit, titleKey, onPick }: ChartProps) {
@@ -21,7 +21,7 @@ export default function ChartImpl({ data, x, series, legend, shortDates, unit, t
           formatter={unit === "days" ? (v) => `${Number(v).toFixed(1)} days` : undefined}
           labelFormatter={titleKey ? (_l, p) => String((p?.[0]?.payload as Record<string, unknown> | undefined)?.[titleKey] ?? "") : undefined}
         />
-        {legend ? <Legend wrapperStyle={{ fontSize: 15 }} formatter={(v) => <span className="text-ink">{v}</span>} /> : null}
+        {legend ? <Legend wrapperStyle={{ fontSize: "var(--rj-t-s)" }} formatter={(v) => <span className="text-ink">{v}</span>} /> : null}
         {series.map((s) => {
           const { key, name } = s;
           if (s.as === "bar") return <Bar key={key} dataKey={key} name={name} fill={s.colour} radius={[6, 6, 0, 0]} maxBarSize={40} />;

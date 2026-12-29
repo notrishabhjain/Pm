@@ -99,8 +99,20 @@ On a phone or tablet the layout changes to fit the narrower screen:
 - Tabs and the type filters scroll sideways.
 - Portfolio shows one card per project.
 
-PM and TaskMind share one look: the same plum accent, type, icons and buttons. PM follows your device's light or dark setting; change it in **Settings → Profile → Theme**. The six project colours are fixed so they stay readable in both.
 - Selecting many tasks at once, ranking projects by drag and importing CSV are on wider screens only.
+
+### Colour, text size and spacing
+
+Open **Settings → Look**. Every choice shows at once:
+
+| Choice | Options |
+| --- | --- |
+| Colour | Plum, Indigo, Blue, Teal, Green, Graphite |
+| Text size | Small, Medium, Large, Extra large |
+| Spacing | Compact (fits more on the screen) or Roomy |
+| Light or dark | Same as the device, Light or Dark |
+
+PM starts with Medium and Compact. **Large** with **Roomy** gives the earlier, bigger size back. The choice is kept on each device, so your phone and your laptop can differ. TaskMind has the same choices, and project colours and the red, amber and green signals stay the same in every theme.
 
 ### Updating later
 

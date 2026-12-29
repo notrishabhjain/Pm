@@ -59,7 +59,7 @@ export default function CalendarPage() {
         {days.map((d) => (
           <Day key={d} day={d} today={today} dim={mode === "month" && d.slice(5, 7) !== anchor.slice(5, 7)} compact={mode === "month"}>
             {mode === "week" ? blocksOn(d).map((t) => (
-              <button key={`b${t.id}`} type="button" onClick={() => openTask(t.id)} className="rj-hue-rose block w-full break-words rounded-sm bg-hue-soft p-2 min-h-11 max-lg:py-3 text-left text-sm font-semibold text-hue">
+              <button key={`b${t.id}`} type="button" onClick={() => openTask(t.id)} className="block w-full break-words rounded-sm bg-brand-soft p-2 min-h-11 max-lg:py-3 text-left text-sm font-semibold text-brand">
                 <Icon name="clock" className="size-4" /> {formatTime(toZoned(t.block_start!, tz).time, data.profile?.clock24)} {t.title}
               </button>
             )) : null}

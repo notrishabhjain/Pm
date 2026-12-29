@@ -177,15 +177,15 @@ function HillChart({ bets }: { bets: Bet[] }) {
       <svg viewBox={`0 0 ${w} ${h + 22}`} className="w-full" role="img" aria-label="Hill chart of this cycle's bets">
         <path d={path} fill="none" stroke="currentColor" strokeOpacity={0.35} strokeWidth={2} />
         <line x1={w / 2} x2={w / 2} y1={8} y2={h} stroke="currentColor" strokeOpacity={0.2} strokeDasharray="4 4" />
-        <text x={w * 0.25} y={h + 16} textAnchor="middle" fontSize={15} fill="var(--rj-muted)">Figuring it out</text>
-        <text x={w * 0.75} y={h + 16} textAnchor="middle" fontSize={15} fill="var(--rj-muted)">Making it happen</text>
+        <text x={w * 0.25} y={h + 16} textAnchor="middle" style={{ fontSize: "var(--rj-t-s)" }} fill="var(--rj-muted)">Figuring it out</text>
+        <text x={w * 0.75} y={h + 16} textAnchor="middle" style={{ fontSize: "var(--rj-t-s)" }} fill="var(--rj-muted)">Making it happen</text>
         {bets.map((b, i) => {
           const p = hillPoint(b.hill, w, h);
           const c = colours[i % colours.length];
           return (
             <g key={b.id}>
               <circle cx={p.x} cy={p.y} r={7} fill={c}><title>{`${b.title}: ${HILL_LABEL[hillPhase(b.hill)]}`}</title></circle>
-              <text x={p.x} y={p.y - 11 - (i % 2) * 18} textAnchor="middle" fontSize={15} fontWeight={600} fill="currentColor">{b.title.length > 24 ? b.title.slice(0, 23) + "…" : b.title}</text>
+              <text x={p.x} y={p.y - 11 - (i % 2) * 18} textAnchor="middle" style={{ fontSize: "var(--rj-t-s)" }} fontWeight={600} fill="currentColor">{b.title.length > 24 ? b.title.slice(0, 23) + "…" : b.title}</text>
             </g>
           );
         })}
