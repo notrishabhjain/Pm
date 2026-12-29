@@ -34,18 +34,18 @@ function Rows({ title, kind, ids, onClose }: { title: string; kind: "task" | "co
       {!ids.length ? <Empty>None.</Empty> : kind === "task"
         ? ids.map((id) => data.tasks.find((t) => t.id === id)).filter((t) => !!t).map((t) => <TaskLine key={t!.id} t={t!} />)
         : (
-          <ul className="divide-y line text-sm">
+          <ul className="divide-y line text-base">
             {ids.map((id) => data.commitments.find((c) => c.id === id)).filter((c) => !!c).map((c) => (
-              <li key={c!.id} className="flex gap-2 py-1.5">
-                <span className="text-xs muted">{c!.direction === "owe" ? "I owe" : "Owed"}</span>
-                <Link href={`/commitments?id=${c!.id}`} className="min-w-0 flex-1 truncate hover:underline">{c!.what}</Link>
-                <span className="text-xs muted">{personName(data, c!.person_id)}</span>
-                <span className="text-xs muted">{c!.status}{c!.slip_count ? ` · slipped ${c!.slip_count}×` : ""}</span>
+              <li key={c!.id} className="flex gap-2 py-2">
+                <span className="text-sm muted">{c!.direction === "owe" ? "I owe" : "Owed"}</span>
+                <Link href={`/commitments?id=${c!.id}`} className="min-w-0 flex-1 break-words hover:underline inline-flex min-h-11 items-center underline-offset-4">{c!.what}</Link>
+                <span className="text-sm muted">{personName(data, c!.person_id)}</span>
+                <span className="text-sm muted">{c!.status}{c!.slip_count ? ` · slipped ${c!.slip_count}×` : ""}</span>
               </li>
             ))}
           </ul>
         )}
-      {kind === "task" ? <p className="mt-2 text-xs muted">Times are in {tz}.</p> : null}
+      {kind === "task" ? <p className="mt-2 text-sm muted">Times are in {tz}.</p> : null}
     </Modal>
   );
 }
@@ -77,7 +77,7 @@ export function Compare() {
   return (
     <div className="space-y-4">
       <Card>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2 text-base">
           <Select aria-label="Compare" value={mode} onChange={(e) => setMode(e.target.value as "period" | "sprint")}>
             <option value="period">A period against the one before</option>
             <option value="sprint">A sprint against the one before</option>
@@ -101,12 +101,12 @@ export function Compare() {
             </Select>
           )}
         </div>
-        {periods ? <p className="mt-2 text-xs muted">{formatDate(periods.cur.from)} – {formatDate(periods.cur.to)} against {formatDate(periods.prev.from)} – {formatDate(periods.prev.to)}{periods.prev.label && mode === "sprint" ? ` (${periods.prev.label})` : ""}</p> : null}
+        {periods ? <p className="mt-2 text-sm muted">{formatDate(periods.cur.from)} – {formatDate(periods.cur.to)} against {formatDate(periods.prev.from)} – {formatDate(periods.prev.to)}{periods.prev.label && mode === "sprint" ? ` (${periods.prev.label})` : ""}</p> : null}
       </Card>
-      {!periods ? <Empty>Choose a sprint with dates.</Empty> : !changes ? <p className="text-sm muted">Loading…</p> : (
+      {!periods ? <Empty>Choose a sprint with dates.</Empty> : !changes ? <p className="text-base muted">Loading…</p> : (
         <div className="panel overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead><tr className="border-b line text-left text-xs muted"><th className="px-3 py-2">Measure</th><th>This</th><th>Before</th><th>Change</th></tr></thead>
+          <table className="sheet-table text-base">
+            <thead><tr className="border-b line text-left text-sm muted"><th className="px-3 py-2">Measure</th><th>This</th><th>Before</th><th>Change</th></tr></thead>
             <tbody>
               {measures.map((m) => {
                 const d = m.current.length - m.previous.length;
@@ -114,9 +114,9 @@ export function Compare() {
                 return (
                   <tr key={m.key} className="border-b line">
                     <td className="px-3 py-2">{m.label}</td>
-                    <td><button type="button" className="font-semibold text-brand-600 hover:underline" onClick={() => setOpen({ m, which: "current" })}>{m.current.length}</button></td>
-                    <td><button type="button" className="text-brand-600 hover:underline" onClick={() => setOpen({ m, which: "previous" })}>{m.previous.length}</button></td>
-                    <td className={cx("tabular-nums", good === true && "text-green-700", good === false && "text-red-600")}>{d > 0 ? `+${d}` : d}</td>
+                    <td><button type="button" className="font-semibold text-brand inline-flex min-h-11 items-center gap-2 underline-offset-4 hover:underline" onClick={() => setOpen({ m, which: "current" })}>{m.current.length}</button></td>
+                    <td><button type="button" className="text-brand inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline" onClick={() => setOpen({ m, which: "previous" })}>{m.previous.length}</button></td>
+                    <td className={cx("tabular-nums", good === true && "text-ok", good === false && "text-bad")}>{d > 0 ? `+${d}` : d}</td>
                   </tr>
                 );
               })}
@@ -139,28 +139,28 @@ export function MyMetrics() {
   const [open, setOpen] = useState<{ title: string; kind: "task" | "commitment"; ids: string[] } | null>(null);
   const m = useMemo(() => (changes ? personalMetrics({ tasks: data.tasks, commitments: data.commitments, changes, people: data.people, spaces: data.spaces }, weeks, today, tz, data.profile?.week_start ?? 1) : null),
     [changes, data.tasks, data.commitments, data.people, data.spaces, weeks, today, tz, data.profile?.week_start]);
-  if (!m) return <p className="text-sm muted">Loading…</p>;
+  if (!m) return <p className="text-base muted">Loading…</p>;
   const total = m.weekly.reduce((s, w) => s + w.done, 0);
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2 text-sm">
+      <div className="flex items-center gap-2 text-base">
         <span className="muted">Over the last</span>
         <Select aria-label="Weeks" value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>
           <option value={4}>4 weeks</option><option value={12}>12 weeks</option><option value={52}>52 weeks</option>
         </Select>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <button type="button" className="text-left" onClick={() => setOpen({ title: "Tasks done", kind: "task", ids: m.weekly.flatMap((w) => w.ids) })}><Stat label="Tasks done" value={total} /></button>
+        <button type="button" className="text-left rounded-xl" onClick={() => setOpen({ title: "Tasks done", kind: "task", ids: m.weekly.flatMap((w) => w.ids) })}><Stat label="Tasks done" value={total} /></button>
         <Stat label="Per week" value={(total / weeks).toFixed(1)} />
-        <button type="button" className="text-left" onClick={() => setOpen({ title: "My promises closed", kind: "commitment", ids: m.keptRate.ids })}>
+        <button type="button" className="text-left rounded-xl" onClick={() => setOpen({ title: "My promises closed", kind: "commitment", ids: m.keptRate.ids })}>
           <Stat label="My promises kept" value={m.keptRate.rate == null ? "—" : `${m.keptRate.rate}%`} tone={m.keptRate.rate == null ? undefined : m.keptRate.rate >= 85 ? "green" : m.keptRate.rate >= 70 ? "amber" : "red"} />
         </button>
-        <button type="button" className="text-left" onClick={() => setOpen({ title: "Overdue now", kind: "task", ids: m.ageing.flatMap((a) => a.ids) })}>
+        <button type="button" className="text-left rounded-xl" onClick={() => setOpen({ title: "Overdue now", kind: "task", ids: m.ageing.flatMap((a) => a.ids) })}>
           <Stat label="Overdue now" value={m.ageing.reduce((s, a) => s + a.ids.length, 0)} tone={m.ageing.some((a) => a.ids.length) ? "amber" : undefined} />
         </button>
       </div>
-      <Card title="Done each week" actions={<span className="text-xs muted">Click a bar to see the tasks</span>}>
-        <Chart className="h-52" data={m.weekly} x="week" shortDates unit="count" series={[{ key: "done", name: "Done", as: "bar", colour: "#4f46e5" }]}
+      <Card title="Done each week" actions={<span className="text-sm muted">Click a bar to see the tasks</span>}>
+        <Chart className="h-52" data={m.weekly} x="week" shortDates unit="count" series={[{ key: "done", name: "Done", as: "bar", colour: "var(--rj-c1)" }]}
           onPick={(week) => { const w = m.weekly.find((x) => x.week === week); if (w) setOpen({ title: `Done in the week of ${formatDate(w.week)}`, kind: "task", ids: w.ids }); }} />
       </Card>
       <div className="grid gap-4 md:grid-cols-3">
@@ -177,17 +177,17 @@ function ListCard({ title, rows, kind, onOpen }: { title: string; rows: { name: 
   return (
     <Card title={title}>
       {rows.length ? (
-        <ul className="space-y-1 text-sm">
+        <ul className="space-y-1 text-base">
           {rows.slice(0, 10).map((r) => (
             <li key={r.name}>
-              <button type="button" className="flex w-full items-center gap-2 rounded px-1 text-left hover:bg-black/5 disabled:opacity-60" disabled={!r.ids.length} onClick={() => onOpen({ title: `${title}: ${r.name}`, kind, ids: r.ids })}>
-                <span className="min-w-0 flex-1 truncate">{r.name}</span>
+              <button type="button" className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-surface-2 disabled:opacity-60" disabled={!r.ids.length} onClick={() => onOpen({ title: `${title}: ${r.name}`, kind, ids: r.ids })}>
+                <span className="min-w-0 flex-1 break-words">{r.name}</span>
                 <span className="tabular-nums muted">{r.count}</span>
               </button>
             </li>
           ))}
         </ul>
-      ) : <p className="text-sm muted">None.</p>}
+      ) : <p className="text-base muted">None.</p>}
     </Card>
   );
 }

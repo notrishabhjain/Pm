@@ -8,7 +8,7 @@ import { isOpenTask, spaceName, tzOf } from "@/lib/data/select";
 import { fmtDay, formatDate, formatDue, toZoned } from "@/lib/dates";
 import { personRecord } from "@/lib/metrics";
 import { useUi } from "@/components/shell/ui-state";
-import { Button, Empty, PageHeader, Select, Spinner } from "@/components/ui";
+import { btn, Button, Empty, Icon, PageHeader, Select, Spinner } from "@/components/ui";
 
 /**
  * FR-PPL-3, FR-MTG-4: a one-page prep sheet for a meeting or a person. Open
@@ -41,8 +41,8 @@ function Prep() {
     <div className="max-w-4xl">
       <PageHeader title={`Prep: ${title}`}
         actions={<div className="no-print flex gap-2">
-          {people.length === 1 ? <Button onClick={() => openAi({ action: "person_brief", focus: { entity: "person", id: people[0].id } })}>✨ Brief me</Button> : null}
-          {note ? <Link href={`/notes?id=${note.id}`} className="inline-flex items-center rounded-lg border line px-3 py-1.5 text-sm hover:bg-black/5">Meeting notes</Link> : null}
+          {people.length === 1 ? <Button onClick={() => openAi({ action: "person_brief", focus: { entity: "person", id: people[0].id } })}><Icon name="sparkles" /> Brief me</Button> : null}
+          {note ? <Link href={`/notes?id=${note.id}`} className={btn()}>Meeting notes</Link> : null}
           <Button tone="primary" onClick={() => window.print()}>Print</Button>
         </div>} />
 
@@ -58,8 +58,8 @@ function Prep() {
 
       {note?.agenda ? (
         <section className="mb-5">
-          <h2 className="mb-1 text-sm font-semibold">Agenda</h2>
-          <p className="whitespace-pre-wrap text-sm">{note.agenda}</p>
+          <h2 className="mb-1 text-base font-semibold">Agenda</h2>
+          <p className="whitespace-pre-wrap text-base">{note.agenda}</p>
         </section>
       ) : null}
 
@@ -74,9 +74,9 @@ function Prep() {
         const due = (iso: string | null) => (iso ? formatDue(iso, false, tz) : "no date");
         return (
           <section key={p.id} className="mb-6 break-inside-avoid border-t line pt-3">
-            <h2 className="text-base font-semibold"><Link href={`/people/${p.id}`} className="hover:underline">{p.name}</Link>
-              <span className="ml-2 text-sm font-normal muted">{[p.role, p.organisation].filter(Boolean).join(", ")}</span></h2>
-            {rec.enough ? <p className="text-xs muted">Last 90 days: {rec.onTime.length} kept on time, {rec.late.length} late, {rec.broken.length} broken.</p> : null}
+            <h2 className="text-lg font-semibold"><Link href={`/people/${p.id}`} className="hover:underline inline-flex min-h-11 items-center underline-offset-4">{p.name}</Link>
+              <span className="ml-2 text-base font-normal muted">{[p.role, p.organisation].filter(Boolean).join(", ")}</span></h2>
+            {rec.enough ? <p className="text-sm muted">Last 90 days: {rec.onTime.length} kept on time, {rec.late.length} late, {rec.broken.length} broken.</p> : null}
             <div className="mt-2 grid gap-4 sm:grid-cols-2">
               <Block title={`I owe ${p.name.split(" ")[0]}`} items={owe.map((c) => `${c.what} · ${due(c.due_at)}${c.slip_count ? ` · slipped ${c.slip_count}×` : ""}`)} />
               <Block title={`${p.name.split(" ")[0]} owes me`} items={owed.map((c) => `${c.what} · ${due(c.due_at)}${c.nudged_at ? ` · nudged ${fmtDay(c.nudged_at)}` : ""}`)} />
@@ -88,12 +88,12 @@ function Prep() {
             </div>
             {notes.length ? (
               <div className="mt-3">
-                <h3 className="text-xs font-semibold uppercase muted">Last time</h3>
+                <h3 className="text-base font-bold tracking-tight">Last time</h3>
                 {notes.map((n) => (
-                  <div key={n.id} className="mt-1 text-sm">
-                    <Link href={`/notes?id=${n.id}`} className="font-medium hover:underline">{n.title}</Link>
-                    <span className="ml-2 text-xs muted">{formatDate((n.held_at ?? n.created_at).slice(0, 10))}</span>
-                    <p className="line-clamp-3 whitespace-pre-wrap text-xs muted">{n.body.slice(0, 400)}</p>
+                  <div key={n.id} className="mt-1 text-base">
+                    <Link href={`/notes?id=${n.id}`} className="font-semibold hover:underline inline-flex min-h-11 items-center underline-offset-4">{n.title}</Link>
+                    <span className="ml-2 text-sm muted">{formatDate((n.held_at ?? n.created_at).slice(0, 10))}</span>
+                    <p className="whitespace-pre-wrap text-sm muted">{n.body.slice(0, 400)}</p>
                   </div>
                 ))}
               </div>
@@ -108,8 +108,8 @@ function Prep() {
 function Block({ title, items }: { title: string; items: string[] }) {
   return (
     <div>
-      <h3 className="text-xs font-semibold uppercase muted">{title} ({items.length})</h3>
-      {items.length ? <ul className="mt-1 list-disc space-y-0.5 pl-4 text-sm">{items.map((x, i) => <li key={i}>{x}</li>)}</ul> : <p className="mt-1 text-xs muted">Nothing open.</p>}
+      <h3 className="text-base font-bold tracking-tight">{title} ({items.length})</h3>
+      {items.length ? <ul className="mt-1 list-disc space-y-1 pl-4 text-base">{items.map((x, i) => <li key={i}>{x}</li>)}</ul> : <p className="mt-1 text-sm muted">Nothing open.</p>}
     </div>
   );
 }

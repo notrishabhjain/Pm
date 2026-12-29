@@ -76,27 +76,27 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
       <div className="panel w-full max-w-sm p-6">
-        <div className="mb-5 flex items-center gap-2">
-          <img src="/icons/icon-192.png" alt="" className="h-8 w-8 rounded-lg" />
-          <h1 className="text-lg font-semibold">PM Workspace</h1>
+        <div className="mb-6 flex items-center gap-3">
+          <img src="/icons/icon-192.png" alt="" className="size-10 rounded-sm" />
+          <h1 className="text-xl font-bold tracking-tight">PM Workspace</h1>
         </div>
         {!factorId ? (
           <form onSubmit={signIn} className="space-y-3">
             <Field label="Email"><Input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
             <Field label="Password"><Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
             <Button tone="primary" type="submit" className="w-full" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
-            <button type="button" className="w-full text-center text-xs text-brand-600 hover:underline" onClick={forgot} disabled={busy}>Forgot password?</button>
+            <button type="button" className="min-h-11 w-full text-center text-base font-semibold text-brand" onClick={forgot} disabled={busy}>Forgot password?</button>
           </form>
         ) : (
           <form onSubmit={verify} className="space-y-3">
-            <p className="text-sm muted">Enter the 6-digit code from your authenticator app.</p>
+            <p className="text-base muted">Enter the 6-digit code from your authenticator app.</p>
             <Field label="Code"><Input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required value={code} onChange={(e) => setCode(e.target.value)} /></Field>
             <Button tone="primary" type="submit" className="w-full" disabled={busy}>Verify</Button>
-            <button type="button" className="w-full text-center text-xs muted hover:underline" onClick={async () => { await supabase.auth.signOut({ scope: "local" }); setFactorId(null); }}>Use another account</button>
+            <button type="button" className="min-h-11 w-full text-center text-base font-semibold text-soft" onClick={async () => { await supabase.auth.signOut({ scope: "local" }); setFactorId(null); }}>Use another account</button>
           </form>
         )}
-        {msg ? <p role="alert" className={`mt-3 text-sm ${msg.tone === "error" ? "text-red-600" : "text-emerald-700"}`}>{msg.text}</p> : null}
-        <p className="mt-5 text-xs muted">Uses your TaskMind account. There is no sign-up here.</p>
+        {msg ? <p role="alert" className={`mt-3 text-base ${msg.tone === "error" ? "text-bad" : "text-ok"}`}>{msg.text}</p> : null}
+        <p className="mt-5 text-sm muted">Uses your TaskMind account. There is no sign-up here.</p>
       </div>
     </main>
   );

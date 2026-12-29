@@ -42,7 +42,7 @@ export function ProfileTab() {
           <Field label="Week starts on"><Select className="w-full" value={p.week_start} onChange={(e) => save({ week_start: Number(e.target.value) })}>{["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d, i) => <option key={d} value={i}>{d}</option>)}</Select></Field>
           <Field label="Working hours from"><Input type="time" value={p.working_hours.start} onChange={(e) => save({ working_hours: { ...p.working_hours, start: e.target.value } })} /></Field>
           <Field label="to"><Input type="time" value={p.working_hours.end} onChange={(e) => save({ working_hours: { ...p.working_hours, end: e.target.value } })} /></Field>
-          <Field label="Day size (most tasks ✨ Plan my day picks)"><Select className="w-full" value={p.focus_size} onChange={(e) => save({ focus_size: Number(e.target.value) })}>{[1, 2, 3, 4, 5, 7, 10, 12, 15, 20, 25, 30].map((n) => <option key={n}>{n}</option>)}</Select></Field>
+          <Field label="Day size (most tasks Plan my day picks)"><Select className="w-full" value={p.focus_size} onChange={(e) => save({ focus_size: Number(e.target.value) })}>{[1, 2, 3, 4, 5, 7, 10, 12, 15, 20, 25, 30].map((n) => <option key={n}>{n}</option>)}</Select></Field>
           <Field label="Close out the day at"><Input type="time" value={p.closeout_time} onChange={(e) => save({ closeout_time: e.target.value })} /></Field>
         </div>
       </Card>
@@ -56,16 +56,16 @@ export function ProfileTab() {
         </div>
       </Card>
       <Card title="What Today suggests" className="lg:col-span-2" actions={p.score_weights ? <Button size="sm" tone="ghost" onClick={() => save({ score_weights: null })}>Reset</Button> : null}>
-        <p className="mb-3 text-sm muted">How much each reason counts when Today picks suggestions. 0 turns a reason off; 2 counts it double.</p>
+        <p className="mb-3 text-base muted">How much each reason counts when Today picks suggestions. 0 turns a reason off; 2 counts it double.</p>
         <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
           {WEIGHT_KEYS.map(({ key, label }) => {
             const v = p.score_weights?.[key] ?? 1;
             return (
-              <label key={key} className="flex items-center gap-2 text-sm">
+              <label key={key} className="flex items-center gap-2 text-base">
                 <span className="w-40 shrink-0">{label}</span>
-                <input type="range" min={0} max={3} step={0.5} value={v} aria-label={`${label} weight`} className="min-w-0 flex-1 accent-brand-600"
+                <input type="range" min={0} max={3} step={0.5} value={v} aria-label={`${label} weight`} className="min-w-0 flex-1 accent-brand"
                   onChange={(e) => save({ score_weights: { ...(p.score_weights ?? {}), [key]: Number(e.target.value) } })} />
-                <span className="w-8 text-right tabular-nums text-xs muted">×{v}</span>
+                <span className="w-8 text-right tabular-nums text-sm muted">×{v}</span>
               </label>
             );
           })}

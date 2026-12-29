@@ -7,7 +7,7 @@ import { METHODOLOGY_HELP, METHODOLOGY_LABEL } from "@/lib/methodology";
 import { compareRank, rankBetween } from "@/lib/rank";
 import type { Domain, Methodology } from "@/lib/types";
 import { useUi } from "./shell/ui-state";
-import { Button, Check, Field, Input, Modal, Select, Textarea } from "./ui";
+import { Button, Check, Field, Icon, Input, Modal, Select, Textarea } from "./ui";
 
 /** Make a project or a personal area (FR-SPC-1, FR-MTH-1). */
 export function NewProject({ onClose, kind = "project", domain: startDomain = "work" }: { onClose: () => void; kind?: "project" | "personal"; domain?: Domain }) {
@@ -41,8 +41,8 @@ export function NewProject({ onClose, kind = "project", domain: startDomain = "w
         <div role="radiogroup" aria-label="Belongs to" className="flex gap-2">
           {(["work", "personal"] as Domain[]).map((d) => (
             <button key={d} type="button" role="radio" aria-checked={domain === d} onClick={() => setDomain(d)}
-              className={"flex-1 rounded-lg border px-3 py-2 text-sm " + (domain === d ? "border-brand-600 bg-brand-50 font-medium text-brand-700 dark:bg-white/10 dark:text-white" : "line")}>
-              {d === "work" ? "💼 Work" : "🏠 Personal"}
+              className={"flex-1 rounded-md border px-3 py-2 text-base " + (domain === d ? "border-brand bg-brand-soft font-semibold text-brand" : "line")}>
+              <Icon name={d === "work" ? "briefcase" : "house"} /> {d === "work" ? "Work" : "Personal"}
             </button>
           ))}
         </div>
@@ -56,7 +56,7 @@ export function NewProject({ onClose, kind = "project", domain: startDomain = "w
         <Field label="Goal or description"><Textarea rows={3} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="One or two sentences. AI can draft epics and deliverables from this." /></Field>
         {kind === "project" ? <Field label="Target date"><Input type="date" value={target} onChange={(e) => setTarget(e.target.value)} /></Field> : null}
         <Check label="Sync this space's tasks with TaskMind" checked={tm} onChange={setTm} />
-        {kind === "project" ? <Check label="✨ Then draft epics and deliverables with AI" checked={draft} onChange={setDraft} /> : null}
+        {kind === "project" ? <Check label={<><Icon name="sparkles" /> Then draft epics and deliverables with AI</>} checked={draft} onChange={setDraft} /> : null}
       </div>
     </Modal>
   );

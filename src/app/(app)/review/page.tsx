@@ -10,7 +10,7 @@ import { useTaskActions } from "@/lib/data/actions";
 import type { Task } from "@/lib/types";
 import { useUi } from "@/components/shell/ui-state";
 import { TaskLine } from "@/components/task/TaskRow";
-import { Button, Card, cx, Empty, HealthDot, PageHeader, Textarea } from "@/components/ui";
+import { Button, Card, cx, Empty, HealthDot, Icon, PageHeader, Textarea } from "@/components/ui";
 
 const STEPS = ["Empty the Inbox", "Overdue", "Gone quiet", "Waiting on others", "Promises ahead", "Project health", "Next week"] as const;
 
@@ -52,38 +52,38 @@ export default function ReviewPage() {
   return (
     <div>
       <PageHeader title="Weekly review" sub={done ? "Done for this week. You can go through it again any time." : "About 15 minutes. Go step by step."}
-        actions={<Button onClick={() => openAi({ action: "weekly_review_assist" })}>✨ Help me review</Button>} />
-      <ol className="mb-4 flex flex-wrap gap-1 text-xs">
+        actions={<Button onClick={() => openAi({ action: "weekly_review_assist" })}><Icon name="sparkles" /> Help me review</Button>} />
+      <ol className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
         {STEPS.map((s, i) => (
-          <li key={s}><button type="button" onClick={() => setStep(i)} className={cx("rounded-full px-3 py-1", i === step ? "bg-brand-600 text-white" : i < step ? "bg-brand-100 text-brand-800" : "bg-black/5")}>{i + 1}. {s}</button></li>
+          <li key={s}><button type="button" aria-current={i === step ? "step" : undefined} onClick={() => setStep(i)} className={cx("min-h-11 whitespace-nowrap rounded-full px-4 text-sm font-semibold", i === step ? "bg-brand text-brand-ink" : i < step ? "bg-brand-soft text-brand" : "bg-surface")}>{i + 1}. {s}</button></li>
         ))}
       </ol>
       <Card title={STEPS[step]}>
         {step === 0 ? (toDecide || homeless ? (
-          <p className="text-sm">
+          <p className="text-base">
             {toDecide ? <>{toDecide} to decide. </> : <>Nothing left to decide. </>}
             {homeless ? <>{homeless} task{homeless === 1 ? " has" : "s have"} no project or area; filing {homeless === 1 ? "it" : "them"} is optional. </> : null}
-            <Link href="/inbox" className="text-brand-600 underline">Open the Inbox</Link>
+            <Link href="/inbox" className="text-brand inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline">Open the Inbox</Link>
           </p>
         ) : <Empty>The Inbox is empty.</Empty>) : null}
         {step === 1 ? (overdue.length ? overdue.map((t) => <TaskLine key={t.id} t={t} extra={actions(t)} />) : <Empty>Nothing overdue.</Empty>) : null}
         {step === 2 ? (stale.length ? stale.map((t) => <TaskLine key={t.id} t={t} extra={actions(t)} />) : <Empty>Nothing has gone quiet for three weeks.</Empty>) : null}
         {step === 3 ? (waiting.length ? waiting.map((t) => <TaskLine key={t.id} t={t} extra={<Button size="sm" onClick={() => apply([{ op: "update", entity: "task", id: t.id, fields: { chase_on: addDays(today, 1) } }], { label: "Chase set for tomorrow" })}>Chase tomorrow</Button>} />) : <Empty>Nothing waiting on others.</Empty>) : null}
         {step === 4 ? (promises.length ? (
-          <ul className="space-y-1 text-sm">{promises.map((c) => <li key={c.id}><Link href={`/commitments?id=${c.id}`} className="hover:underline">{c.direction === "owe" ? "I owe" : "Owed"}: {c.what}</Link> <span className="text-xs muted">{toZoned(c.due_at!, tz).date}</span></li>)}</ul>
+          <ul className="space-y-1 text-base">{promises.map((c) => <li key={c.id}><Link href={`/commitments?id=${c.id}`} className="hover:underline inline-flex min-h-11 items-center underline-offset-4">{c.direction === "owe" ? "I owe" : "Owed"}: {c.what}</Link> <span className="text-sm muted">{toZoned(c.due_at!, tz).date}</span></li>)}</ul>
         ) : <Empty>No promises due in the next two weeks.</Empty>) : null}
         {step === 5 ? (
-          <ul className="space-y-1 text-sm">
+          <ul className="space-y-1 text-base">
             {projects.map((s) => {
               const has = data.updates.some((u) => u.space_id === s.id && u.week_of === week);
-              return <li key={s.id} className="flex items-center gap-2"><HealthDot h={s.health} /><Link className="hover:underline" href={`/s/${s.id}?tab=updates`}>{s.name}</Link>{has ? <span className="text-xs text-emerald-700">updated</span> : <span className="text-xs text-amber-700">no update this week</span>}</li>;
+              return <li key={s.id} className="flex items-center gap-2"><HealthDot h={s.health} /><Link className="hover:underline inline-flex min-h-11 items-center underline-offset-4" href={`/s/${s.id}?tab=updates`}>{s.name}</Link>{has ? <span className="text-sm text-ok">updated</span> : <span className="text-sm text-warn">no update this week</span>}</li>;
             })}
             {!projects.length ? <Empty>No active projects.</Empty> : null}
           </ul>
         ) : null}
         {step === 6 ? (
           <div className="space-y-2">
-            <p className="text-sm">What matters most next week? Write it down; mark P1 for the tasks that carry it.</p>
+            <p className="text-base">What matters most next week? Write it down; mark P1 for the tasks that carry it.</p>
             <Textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} />
             <Button tone="primary" onClick={finish}>Finish review</Button>
           </div>

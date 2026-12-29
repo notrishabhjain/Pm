@@ -16,7 +16,7 @@ import { useTaskActions } from "@/lib/data/actions";
 import type { Task } from "@/lib/types";
 import { describeRule } from "@/lib/recurrence";
 import { useUi } from "../shell/ui-state";
-import { Badge, Button, cx, KindBadge, PriorityBadge } from "../ui";
+import { Badge, Button, cx, Icon, KindBadge, PriorityBadge, RowCheck, SpaceDot } from "../ui";
 
 /**
  * One task as a row. The title is never cut: a long heading wraps onto a second
@@ -42,11 +42,11 @@ export function TaskLine({ t, showSpace = true, extra, handle, handleOnPhone = t
   if (compact) {
     // narrow columns (week plan): the title wraps; only priority and estimate show
     return (
-      <div className="group flex items-start gap-1 rounded-md px-1 py-1 hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
+      <div className="group flex items-start gap-1 rounded-md px-1 py-1 hover:bg-surface-2">
         {handle}
-        <button type="button" className="min-w-0 flex-1 text-left text-xs leading-snug" onClick={() => openTask(t.id)}>
-          <span className={cx("block break-words", done && "line-through muted", overdue && "text-red-600")}>{t.title}</span>
-          <span className="muted">{t.priority}{t.estimate_min ? ` · ${t.estimate_min}m` : ""}{blockers.length ? " · ⛔" : ""}</span>
+        <button type="button" className="min-h-11 min-w-0 flex-1 text-left text-sm font-semibold leading-snug" onClick={() => openTask(t.id)}>
+          <span className={cx("block break-words", done && "line-through muted", overdue && "text-bad")}>{t.title}</span>
+          <span className="font-normal muted">{t.priority}{t.estimate_min ? ` · ${t.estimate_min}m` : ""}{blockers.length ? " · blocked" : ""}</span>
         </button>
         {extra}
       </div>
@@ -58,65 +58,64 @@ export function TaskLine({ t, showSpace = true, extra, handle, handleOnPhone = t
   const list = listOf(t, tz);
   const planned = onDay(t, todayIn(tz));
   const status = list === "later" ? "Later" : list === "confirm" ? "New · to decide"
-    : [planned ? "☀ Today" : null, statusNote(t, data.statuses.find((x) => x.id === t.status_id)?.name)].filter(Boolean).join(" · ");
+    : [planned ? "Today" : null, statusNote(t, data.statuses.find((x) => x.id === t.status_id)?.name)].filter(Boolean).join(" · ");
   return (
-    <div className="group flex flex-wrap items-start gap-x-2.5 gap-y-1 rounded-lg px-2 py-2 hover:bg-black/[0.03] sm:flex-nowrap dark:hover:bg-white/[0.04]">
+    <div className="@container"><div className="group flex flex-wrap items-start gap-x-3 gap-y-1 rounded-md px-2 py-3 hover:bg-surface-2 @lg:flex-nowrap">
       {handle}
       {select ? (
-        <input type="checkbox" aria-label={`Select ${t.title}`} className="mt-0.5 h-4 w-4 shrink-0 accent-amber-600" checked={select.on} onChange={select.toggle} />
+        <RowCheck label={`Select ${t.title}`} checked={select.on} onChange={select.toggle} />
       ) : (
-        <input type="checkbox" aria-label={done ? `Reopen ${t.title}` : `Complete ${t.title}`} className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600"
-          checked={t.category === "done"} onChange={() => complete(t)} />
+        <RowCheck label={done ? `Reopen ${t.title}` : `Complete ${t.title}`} checked={t.category === "done"} onChange={() => complete(t)} />
       )}
       <button type="button" className="min-w-0 flex-1 text-left" onClick={() => (select ? select.toggle() : openTask(t.id))}>
-        <span className={cx("block whitespace-normal break-words text-sm", done && "line-through muted")}>
-          {t.item_type !== "task" && t.item_type !== "subtask" ? <span className="mr-1 text-[10px] uppercase muted">{t.item_type}</span> : null}
+        <span className={cx("block whitespace-normal break-words text-base font-semibold leading-snug", done && "line-through muted")}>
+          {t.item_type !== "task" && t.item_type !== "subtask" ? <span className="mr-1 text-sm font-semibold capitalize muted">{t.item_type}</span> : null}
           {t.title}
         </span>
-        <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs muted">
+        <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm muted">
           <KindBadge k={kindOf(t)} by={t.kind_source} plain />
           {showSpace ? (
             <span className="inline-flex items-center gap-1" title={area ? `${area.name} · ${domainOf(area) === "personal" ? "Personal" : "Work"}` : "Not filed in a project or area yet"}>
-              <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: area?.colour ?? "#9ca3af" }} />{area ? area.name : "Unfiled"}
+              <SpaceDot colour={area?.colour} square={area?.kind === "project"} />{area ? area.name : "Unfiled"}
             </span>
           ) : null}
-          {status ? <span className="font-medium text-[var(--ink)]/70">{status}</span> : null}
-          {detail && !full ? <span className="min-w-0 max-w-full truncate sm:max-w-[46ch]" title={detail}>{detail}</span> : null}
+          {status ? <span className="font-semibold">{status}</span> : null}
+          {detail && !full ? <span className="min-w-0 max-w-full break-words @lg:max-w-[46ch]" title={detail}>{detail}</span> : null}
         </span>
         {full && (t.notes || t.evidence) ? (
-          <span className="mt-1 block space-y-1 text-xs">
-            {t.notes ? <span className="block whitespace-pre-wrap break-words text-[var(--ink)]/80">{t.notes}</span> : null}
-            {t.evidence ? <span className="block whitespace-pre-wrap break-words border-l-2 border-brand-500 pl-2 italic muted">“{t.evidence}”</span> : null}
+          <span className="mt-1 block space-y-1 text-sm">
+            {t.notes ? <span className="block whitespace-pre-wrap break-words text-ink">{t.notes}</span> : null}
+            {t.evidence ? <span className="block whitespace-pre-wrap break-words border-l-2 border-brand pl-2 italic muted">“{t.evidence}”</span> : null}
           </span>
         ) : null}
       </button>
-      {/* on a phone the dates and badges drop under the title, so the title keeps the full width */}
-      <div className={cx("flex shrink-0 items-center gap-1.5 max-sm:basis-full max-sm:flex-wrap", handle && handleOnPhone ? "max-sm:pl-[3.25rem]" : "max-sm:pl-[1.625rem]")}>
+      {/* in a narrow column the dates and badges drop under the title, so the title keeps the full width */}
+      <div className={cx("flex shrink-0 items-center gap-2 @max-lg:basis-full @max-lg:flex-wrap", handle && handleOnPhone ? "@max-lg:pl-[5.25rem]" : cx("@max-lg:pl-12", !!handle && "sm:@max-lg:pl-[5.25rem]"))}>
         {extra}
         {chase && !select ? <Button size="sm" onClick={() => openFollowUp({ task: t.id })}>Follow up</Button> : null}
         {kids.length ? <Badge title="Sub-tasks done">{kids.filter((k) => k.category === "done").length}/{kids.length} sub-tasks</Badge> : null}
-        {t.recurrence_rule ? <span title={describeRule(t.recurrence_rule) ?? ""} aria-label="Repeats" className="text-xs muted">↻</span> : null}
-        {blockers.length ? <Badge title={`Blocked by ${blockers.map((id) => itemTitle(data, id)).join(", ")}`} className="bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-200">⛔ blocked</Badge> : null}
+        {t.recurrence_rule ? <span title={describeRule(t.recurrence_rule) ?? ""} aria-label="Repeats" className="inline-flex text-soft"><Icon name="repeat" className="size-[18px]" /></span> : null}
+        {blockers.length ? <Badge title={`Blocked by ${blockers.map((id) => itemTitle(data, id)).join(", ")}`} className="bg-bad-soft text-bad"><Icon name="lock" className="size-4" />Blocked</Badge> : null}
         {tm?.state === "unlinked"
-          ? <span title="No longer linked to TaskMind (removed there). Kept here." className="text-xs muted">⇄̸ Unlinked</span>
+          ? <span title="No longer linked to TaskMind (removed there). Kept here." className="text-sm muted">Unlinked</span>
           : t.source_type === "taskmind" || tm ? (
             <span title={t.source_type === "taskmind" ? `From TaskMind${t.source_label ? ` (${t.source_label})` : ""}; changes sync both ways` : "Synced with TaskMind"}
-              aria-label="Synced with TaskMind" className="whitespace-nowrap text-xs text-brand-600">⇄<span className="hidden sm:inline"> {t.source_type === "taskmind" ? "Phone" : "Synced"}</span></span>
+              aria-label="Synced with TaskMind" className="inline-flex text-soft"><Icon name="smartphone" className="size-[18px]" /></span>
           ) : null}
         {t.story_points != null ? <Badge title="Story points">{t.story_points} pts</Badge> : null}
         {t.due_at ? (
-          <span className={cx("whitespace-nowrap text-xs", overdue ? "font-medium text-red-600" : "muted")}>
+          <span className={cx("whitespace-nowrap text-sm", overdue ? "font-semibold text-bad" : "muted")}>
             {formatDue(t.due_at, t.due_has_time, tz, new Date(), data.profile?.clock24)}
           </span>
-        ) : <span className="whitespace-nowrap text-xs muted opacity-60">No date</span>}
+        ) : <span className="whitespace-nowrap text-sm muted">No date</span>}
         <PriorityBadge p={t.priority} labels={data.profile?.priority_labels} />
       </div>
-    </div>
+    </div></div>
   );
 }
 
-const Grip = ({ onPhone, ...p }: Record<string, unknown> & { onPhone?: boolean }) => (
-  <button type="button" aria-label="Drag to move" className={cx("cursor-grab touch-none px-0.5 text-xs muted opacity-40 group-hover:opacity-100", !onPhone && "max-sm:hidden")} {...p}>⋮⋮</button>
+const Grip = ({ onPhone, slim, ...p }: Record<string, unknown> & { onPhone?: boolean; slim?: boolean }) => (
+  <button type="button" aria-label="Drag to move" className={cx("grid h-11 shrink-0 cursor-grab touch-none place-items-center rounded-full text-faint group-hover:text-ink", slim ? "-ml-1 -mt-2 w-6 max-md:w-11" : "-my-2 -mr-2 w-9 max-sm:w-11", !onPhone && "max-sm:hidden")} {...p}><Icon name="grip-vertical" /></button>
 );
 
 /** A row that can be dragged onto a space, sprint, Focus or a board column. */
@@ -124,7 +123,7 @@ export function DraggableTaskRow({ t, showSpace, extra, compact, select }: { t: 
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `task:${t.id}`, data: { type: "task", task: t } });
   return (
     <div ref={setNodeRef} className={cx(isDragging && "opacity-40")}>
-      <TaskLine t={t} showSpace={showSpace} extra={extra} compact={compact} select={select} handleOnPhone={!!compact} handle={<Grip onPhone={!!compact} {...attributes} {...listeners} />} />
+      <TaskLine t={t} showSpace={showSpace} extra={extra} compact={compact} select={select} handleOnPhone={!!compact} handle={<Grip slim={!!compact} onPhone={!!compact} {...attributes} {...listeners} />} />
     </div>
   );
 }

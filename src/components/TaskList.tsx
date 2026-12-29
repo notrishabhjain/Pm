@@ -13,7 +13,7 @@ import { filterTasks } from "@/lib/taskFilter";
 import { DraggableTaskRow } from "./task/TaskRow";
 import { useAiReady, useEnrichNow } from "@/lib/data/enrich";
 import { isThin } from "@/lib/enrichRules";
-import { Button, Check, Chip, Empty, Input, KIND_ICON, Menu, Select, Tabs } from "./ui";
+import { Button, Check, Chip, Empty, Icon, Input, KIND_ICON, Menu, Select, Tabs } from "./ui";
 
 type Group = NonNullable<TaskFilters["group_by"]>;
 
@@ -106,23 +106,23 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
             { id: "all", label: "Everything" },
           ]} />
         </div>
-        <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="group" aria-label="Type">
+        <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="group" aria-label="Type">
           <Chip active={!filters.kinds?.length} onClick={() => set({ kinds: [] })}>All</Chip>
           {KINDS.map((k) => (
             <Chip key={k} active={filters.kinds?.length === 1 && filters.kinds[0] === k} count={kindCounts[k]}
               onClick={() => set({ kinds: filters.kinds?.length === 1 && filters.kinds[0] === k ? [] : [k] })}>
-              <span aria-hidden>{KIND_ICON[k]}</span>{KIND_PLURAL[k]}
+              <Icon name={KIND_ICON[k]} />{KIND_PLURAL[k]}
             </Chip>
           ))}
           {!hideSpaceFilter ? (
             <span className="ml-auto flex shrink-0 items-center gap-2" role="group" aria-label="Work or personal">
               {(["work", "personal"] as Domain[]).map((d) => (
-                <Chip key={d} active={filters.domain === d} onClick={() => set({ domain: filters.domain === d ? undefined : d })}>{d === "work" ? "💼 Work" : "🏠 Personal"}</Chip>
+                <Chip key={d} active={filters.domain === d} onClick={() => set({ domain: filters.domain === d ? undefined : d })}><Icon name={d === "work" ? "briefcase" : "house"} />{d === "work" ? "Work" : "Personal"}</Chip>
               ))}
             </span>
           ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2 text-base">
           <Input className="w-full sm:w-56" placeholder="Search tasks" value={filters.text ?? ""} onChange={(e) => set({ text: e.target.value })} aria-label="Filter text" />
           <Select aria-label="Group by" value={group} onChange={(e) => set({ group_by: e.target.value as Group })}>
             <option value="none">No grouping</option>
@@ -135,15 +135,15 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
           </Select>
           {aiReady.data?.hasKey && aiReady.data.actionOn && thin.length ? (
             <Button size="sm" disabled={filling} onClick={fillThin} title="Adds a description, type, priority and project to tasks that have none. Only blanks are filled; you can undo it.">
-              {filling ? "Filling in…" : `✨ Fill in details (${Math.min(thin.length, 8)}${thin.length > 8 ? " of " + thin.length : ""})`}
+              {filling ? "Filling in…" : <><Icon name="sparkles" />Fill in details ({Math.min(thin.length, 8)}{thin.length > 8 ? ` of ${thin.length}` : ""})</>}
             </Button>
           ) : null}
-          <button type="button" aria-expanded={more} onClick={() => setMore((v) => !v)} className="rounded-lg px-2 py-1.5 text-sm text-brand-600 hover:bg-black/5">
+          <button type="button" aria-expanded={more} onClick={() => setMore((v) => !v)} className="rounded-md px-2 py-2 text-base text-brand hover:bg-surface-2 inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline">
             {more ? "Fewer filters" : "More filters"}
           </button>
         </div>
         {more ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border line bg-[var(--panel)] p-3 text-sm">
+          <div className="panel flex flex-wrap items-end gap-3 p-4 text-base">
             {!hideSpaceFilter ? (
               <Select aria-label="Space" value={filters.space_ids?.[0] ?? ""} onChange={(e) => set({ space_ids: e.target.value ? [e.target.value] : [] })}>
                 <option value="">All projects and areas</option>
@@ -160,8 +160,8 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
               {data.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </Select>
             <Input className="w-28" placeholder="Tag" value={filters.tag ?? ""} onChange={(e) => set({ tag: e.target.value || undefined })} aria-label="Tag" />
-            <label className="flex items-center gap-1 text-xs muted">Due from <Input type="date" className="w-36" value={filters.due_from ?? ""} onChange={(e) => set({ due_from: e.target.value || undefined })} /></label>
-            <label className="flex items-center gap-1 text-xs muted">to <Input type="date" className="w-36" value={filters.due_to ?? ""} onChange={(e) => set({ due_to: e.target.value || undefined })} /></label>
+            <label className="flex items-center gap-1 text-sm muted">Due from <Input type="date" className="w-36" value={filters.due_from ?? ""} onChange={(e) => set({ due_from: e.target.value || undefined })} /></label>
+            <label className="flex items-center gap-1 text-sm muted">to <Input type="date" className="w-36" value={filters.due_to ?? ""} onChange={(e) => set({ due_to: e.target.value || undefined })} /></label>
             {fields.map((f) => f.kind === "select" ? (
               <Select key={f.id} aria-label={f.name} value={filters.custom?.[f.id] ?? ""} onChange={(e) => set({ custom: { ...filters.custom, [f.id]: e.target.value } })}>
                 <option value="">Any {f.name}</option>
@@ -177,45 +177,45 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
       </div>
 
       {chosen.length ? (
-        <div className="sticky top-12 z-10 mb-2 flex flex-wrap items-center gap-2 rounded-lg bg-brand-50 px-3 py-2 text-sm dark:bg-white/10">
-          <span className="font-medium">{chosen.length} selected</span>
+        <div className="sticky top-16 z-10 mb-2 flex flex-wrap items-center gap-2 rounded-md bg-brand-soft px-3 py-2 text-base">
+          <span className="font-semibold">{chosen.length} selected</span>
           <Button size="sm" onClick={() => bulk((t) => ({ op: "update", entity: "task", id: t.id, fields: { later_at: new Date().toISOString(), ...(t.category === "waiting" ? categoryFields(data, t, "todo") : {}) } }), "Kept for later")}>Later</Button>
           {filters.list === "later" || filters.list === "waiting" ? (
             <Button size="sm" onClick={() => bulk((t) => ({ op: "update", entity: "task", id: t.id, fields: { later_at: null, ...(t.category === "waiting" ? categoryFields(data, t, "todo") : {}) } }), "Back to active")}>Back to active</Button>
           ) : null}
           <Button size="sm" onClick={() => bulk((t) => ({ op: "update", entity: "task", id: t.id, fields: statusFor(data, t.space_id, "done") ? { status_id: statusFor(data, t.space_id, "done") } : { category: "done" } }), "Done")}>Done</Button>
-          <Menu label="Due ▾" buttonClass="border line" items={[
+          <Menu label="Due" tone="default" items={[
             { label: "Today", onClick: () => bulk((t) => ({ op: "update", entity: "task", id: t.id, fields: dueToIso(today, null, tz) }), "Due today") },
             { label: "Tomorrow", onClick: () => bulk((t) => ({ op: "update", entity: "task", id: t.id, fields: dueToIso(addDays(today, 1), null, tz) }), "Due tomorrow") },
             { label: "Next week", onClick: () => bulk((t) => ({ op: "update", entity: "task", id: t.id, fields: dueToIso(addDays(today, 7), null, tz) }), "Due next week") },
             { label: "No date", onClick: () => bulk((t) => ({ op: "update", entity: "task", id: t.id, fields: { due_at: null, due_has_time: false } }), "Dates cleared") },
           ]} />
-          <Menu label="Priority ▾" buttonClass="border line" items={PRIORITIES.map((p) => ({ label: p, onClick: () => bulk((t) => ({ op: "update", entity: "task", id: t.id, fields: { priority: p } }), `Priority ${p}`) }))} />
-          <Menu label="Move ▾" buttonClass="border line" items={data.spaces.filter((s) => !s.archived_at).map((s) => ({
+          <Menu label="Priority" tone="default" items={PRIORITIES.map((p) => ({ label: p, onClick: () => bulk((t) => ({ op: "update", entity: "task", id: t.id, fields: { priority: p } }), `Priority ${p}`) }))} />
+          <Menu label="Move" tone="default" items={data.spaces.filter((s) => !s.archived_at).map((s) => ({
             label: s.name, onClick: () => bulk((t) => ({ op: "update", entity: "task", id: t.id, fields: { space_id: s.id, status_id: statusFor(data, s.id, t.category), sprint_id: null } }), `Moved to ${s.name}`),
           }))} />
           <Button size="sm" tone="danger" onClick={() => bulk((t) => ({ op: "delete", entity: "task", id: t.id }), "Moved to Trash")}>Delete</Button>
-          <button type="button" className="ml-auto text-xs" onClick={stopChoosing}>Cancel</button>
+          <Button size="sm" tone="ghost" className="ml-auto" onClick={stopChoosing}>Cancel</Button>
         </div>
       ) : null}
 
       {list.length ? (
-        <div className="panel p-2">
-          <div className="mb-1 flex items-center justify-between gap-2 px-2 text-xs">
+        <div className="panel p-3">
+          <div className="mb-1 flex items-center justify-between gap-2 px-2 text-sm">
             {choosing ? (
               <Check label={<span className="muted">All {list.length}</span>} checked={sel.size > 0 && sel.size === list.length} onChange={(v) => setSel(v ? new Set(list.map((t) => t.id)) : new Set())} />
             ) : <span className="muted">{list.length} task{list.length === 1 ? "" : "s"}</span>}
-            <button type="button" aria-pressed={choosing} title="Choose several tasks to change together" className="rounded px-1.5 py-1 text-brand-600 hover:bg-black/5"
+            <button type="button" aria-pressed={choosing} title="Choose several tasks to change together" className="rounded-sm px-2 py-1 text-brand hover:bg-surface-2 inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline"
               onClick={() => (choosing ? stopChoosing() : setChoosing(true))}>{choosing ? "Cancel" : "Select"}</button>
           </div>
           {groups.map((g) => (
             <div key={g.key} className="mb-2">
-              {g.label ? <h3 className="px-2 pt-2 text-xs font-semibold uppercase muted">{g.label} <span className="font-normal">({g.items.length})</span></h3> : null}
+              {g.label ? <h3 className="px-2 pt-2 text-base font-bold tracking-tight">{g.label} <span className="font-normal muted">({g.items.length})</span></h3> : null}
               {g.items.slice(0, 500).map((t) => (
                 <DraggableTaskRow key={t.id} t={t} showSpace={showSpace} extra={fields.length ? <FieldChips t={t} fields={fields} /> : undefined}
                   select={choosing ? { on: sel.has(t.id), toggle: () => setSel((s) => { const n = new Set(s); if (!n.delete(t.id)) n.add(t.id); return n; }) } : undefined} />
               ))}
-              {g.items.length > 500 ? <p className="px-2 text-xs muted">Showing 500 of {g.items.length}. Narrow the filter.</p> : null}
+              {g.items.length > 500 ? <p className="px-2 text-sm muted">Showing 500 of {g.items.length}. Narrow the filter.</p> : null}
             </div>
           ))}
         </div>
@@ -227,7 +227,7 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
 function FieldChips({ t, fields }: { t: Task; fields: CustomField[] }) {
   const shown = fields.map((f) => ({ f, v: fieldLabel(t, f) })).filter((x) => x.v);
   if (!shown.length) return null;
-  return <span className="hidden gap-1 md:flex">{shown.slice(0, 3).map(({ f, v }) => <span key={f.id} title={f.name} className="max-w-28 truncate rounded bg-black/5 px-1.5 text-xs dark:bg-white/10">{v}</span>)}</span>;
+  return <span className="hidden gap-1 md:flex">{shown.slice(0, 3).map(({ f, v }) => <span key={f.id} title={f.name} className="max-w-28 break-words rounded-sm bg-surface-2 px-2 text-sm">{v}</span>)}</span>;
 }
 
 export const OPEN_FILTER: TaskFilters = { list: "active" };

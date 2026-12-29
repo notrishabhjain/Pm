@@ -34,16 +34,16 @@ export function TrashList() {
   };
   return (
     <div>
-      <p className="mb-3 text-sm muted">Deleted items are removed for good 30 days after deletion.</p>
+      <p className="mb-3 text-base muted">Deleted items are removed for good 30 days after deletion.</p>
       {!rows ? <Spinner /> : rows.length ? (
         <ul className="panel divide-y line">
           {rows.map((r) => {
             const left = Math.max(0, 30 - Math.floor((Date.now() - new Date(r.deleted_at).getTime()) / 86400000));
             return (
-              <li key={r.entity + r.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-                <span className="w-24 text-xs uppercase muted">{r.entity}</span>
-                <span className="min-w-0 flex-1 truncate">{r.label}</span>
-                <span className="text-xs muted">{left} days left</span>
+              <li key={r.entity + r.id} className="flex items-center gap-3 px-3 py-2 text-base">
+                <span className="w-24 text-sm capitalize muted">{r.entity}</span>
+                <span className="min-w-0 flex-1 break-words">{r.label}</span>
+                <span className="text-sm muted">{left} days left</span>
                 <Button size="sm" onClick={() => restore(r)}>Restore</Button>
               </li>
             );

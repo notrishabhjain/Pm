@@ -22,7 +22,7 @@ function Copy({ text, label = "Copy" }: { text: string; label?: string }) {
 }
 
 function Code({ children }: { children: string }) {
-  return <code className="block overflow-x-auto whitespace-pre rounded-lg bg-black/5 p-2 text-xs dark:bg-white/10">{children}</code>;
+  return <code className="block min-w-0 flex-1 overflow-x-auto whitespace-pre rounded-md bg-surface-2 p-2 text-sm">{children}</code>;
 }
 
 /** Settings, Automation: FR-INT-3. */
@@ -64,9 +64,9 @@ function ApiTokens() {
   const base = fnUrl("api/v1");
   return (
     <Card title="API and personal access tokens">
-      <p className="text-sm muted">For your own scripts and automations (Zapier, n8n, Shortcuts). Each token is shown once and stored only as a hash. Calls are limited to 120 a minute and logged.</p>
+      <p className="text-base muted">For your own scripts and automations (Zapier, n8n, Shortcuts). Each token is shown once and stored only as a hash. Calls are limited to 120 a minute and logged.</p>
       <div className="mt-2 flex items-center gap-2"><Code>{base}</Code><Copy text={base} /></div>
-      <details className="mt-2 text-sm">
+      <details className="mt-2 text-base">
         <summary className="cursor-pointer muted">Endpoints and an example</summary>
         <Code>{`GET    /v1/me
 GET    /v1/spaces
@@ -95,32 +95,32 @@ curl -H "Authorization: Bearer pmw_…" ${base}/tasks?category=todo`}</Code>
         <Button tone="primary" className="mb-1" onClick={create} disabled={!name.trim()}>Create token</Button>
       </div>
       {live.length ? (
-        <table className="mt-3 w-full text-sm">
-          <thead><tr className="text-left text-xs muted"><th>Name</th><th>Token</th><th>Scopes</th><th>Last used</th><th>Expires</th><th /></tr></thead>
+        <div className="overflow-x-auto"><table className="sheet-table text-base">
+          <thead><tr className="text-left text-sm muted"><th>Name</th><th>Token</th><th>Scopes</th><th>Last used</th><th>Expires</th><th /></tr></thead>
           <tbody>
             {live.map((t) => (
               <tr key={t.id} className="border-t line">
                 <td className="py-1">{t.name}</td>
-                <td className="font-mono text-xs">{t.prefix}…</td>
+                <td className="font-mono text-sm">{t.prefix}…</td>
                 <td>{t.scopes.join(", ")}</td>
-                <td className="text-xs">{t.last_used_at ? fmtStamp(t.last_used_at) : "Never"}</td>
-                <td className="text-xs">{t.expires_at ? fmtDay(t.expires_at) : "Never"}</td>
+                <td className="text-sm">{t.last_used_at ? fmtStamp(t.last_used_at) : "Never"}</td>
+                <td className="text-sm">{t.expires_at ? fmtDay(t.expires_at) : "Never"}</td>
                 <td className="text-right"><Button size="sm" tone="danger" onClick={async () => { await supabase.rpc("pm_revoke_api_token", { p_id: t.id }); await load(); }}>Revoke</Button></td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       ) : <div className="mt-3"><Empty>No live tokens.</Empty></div>}
       {calls.length ? (
-        <details className="mt-2 text-sm">
+        <details className="mt-2 text-base">
           <summary className="cursor-pointer muted">Recent calls</summary>
-          <ul className="mt-1 space-y-0.5 font-mono text-xs">
+          <ul className="mt-1 space-y-1 font-mono text-sm">
             {calls.map((c, i) => <li key={i}>{fmtClock(c.at)} {c.method} {c.path} → {c.status ?? "…"}</li>)}
           </ul>
         </details>
       ) : null}
       <Modal open={!!shown} onClose={() => setShown(null)} title="Your new token" footer={<Button tone="primary" onClick={() => setShown(null)}>I have copied it</Button>}>
-        <p className="text-sm">Copy it now. It will not be shown again; if you lose it, revoke it and make another.</p>
+        <p className="text-base">Copy it now. It will not be shown again; if you lose it, revoke it and make another.</p>
         <div className="mt-2 flex items-center gap-2"><Code>{shown ?? ""}</Code><Copy text={shown ?? ""} /></div>
       </Modal>
     </Card>
@@ -155,25 +155,25 @@ function Webhooks() {
   };
   return (
     <Card title="Webhooks" actions={<Button size="sm" onClick={() => setEdit("new")} disabled={hooks.length >= 10}>Add webhook</Button>}>
-      <p className="text-sm muted">
+      <p className="text-base muted">
         We POST JSON to your https address when something happens, signed with <code>X-PM-Signature-256: sha256=&lt;HMAC-SHA256 of the body&gt;</code>.
         Failed deliveries are retried 8 times over about 4 hours; 20 failures in a row switch a webhook off.
       </p>
       {hooks.length ? (
         <ul className="mt-2 divide-y line">
           {hooks.map((h) => (
-            <li key={h.id} className="py-2 text-sm">
+            <li key={h.id} className="py-2 text-base">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{h.name}</span>
-                <Badge className={h.active ? "" : "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300"}>{h.active ? "On" : "Off"}</Badge>
-                <span className="truncate text-xs muted">{h.url}</span>
+                <span className="font-semibold">{h.name}</span>
+                <Badge className={h.active ? "" : "bg-bad-soft text-bad"}>{h.active ? "On" : "Off"}</Badge>
+                <span className="break-words text-sm muted">{h.url}</span>
                 <span className="ml-auto flex gap-1">
                   <Button size="sm" onClick={async () => { await supabase.rpc("pm_webhook_test", { p_id: h.id }); toast({ text: "Ping queued; it goes out within a minute", tone: "ok" }); setTimeout(load, 1500); }}>Test</Button>
                   <Button size="sm" onClick={() => reveal(h.id)}>Secret</Button>
                   <Button size="sm" onClick={() => setEdit(h)}>Edit</Button>
                 </span>
               </div>
-              <div className="text-xs muted">
+              <div className="text-sm muted">
                 {h.events.join(", ")}
                 {h.last_sent_at ? ` · last delivered ${fmtStamp(h.last_sent_at)}` : ""}
                 {h.last_error ? ` · last error: ${h.last_error}` : ""}
@@ -184,9 +184,9 @@ function Webhooks() {
         </ul>
       ) : <div className="mt-2"><Empty>No webhooks.</Empty></div>}
       {deliveries.length ? (
-        <details className="mt-2 text-sm">
+        <details className="mt-2 text-base">
           <summary className="cursor-pointer muted">Recent deliveries</summary>
-          <ul className="mt-1 space-y-0.5 text-xs">
+          <ul className="mt-1 space-y-1 text-sm">
             {deliveries.map((d) => (
               <li key={d.id}>{fmtStamp(d.created_at)} · {d.event} · {d.state}{d.status_code ? ` (${d.status_code})` : ""}{d.error ? ` · ${d.error}` : ""}{d.attempts > 1 ? ` · try ${d.attempts}` : ""}</li>
             ))}
@@ -200,7 +200,7 @@ function Webhooks() {
           <Button tone="primary" onClick={() => setSecret(null)}>Done</Button>
         </>
       }>
-        <p className="text-sm">Check each delivery by computing HMAC-SHA256 of the raw body with this secret and comparing it with the X-PM-Signature-256 header.</p>
+        <p className="text-base">Check each delivery by computing HMAC-SHA256 of the raw body with this secret and comparing it with the X-PM-Signature-256 header.</p>
         <div className="mt-2 flex items-center gap-2"><Code>{secret?.value ?? ""}</Code><Copy text={secret?.value ?? ""} /></div>
       </Modal>
     </Card>
@@ -231,7 +231,7 @@ function WebhookEditor({ hook, onClose }: { hook: Webhook | null; onClose: () =>
       <Field label="Name"><Input value={name} onChange={(e) => setName(e.target.value)} autoFocus /></Field>
       <Field label="Address" hint="https only"><Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://hooks.example.com/pm" /></Field>
       <fieldset className="mt-2">
-        <legend className="text-sm font-medium">Events</legend>
+        <legend className="text-base font-semibold">Events</legend>
         <div className="mt-1 grid gap-1 sm:grid-cols-2">
           {EVENTS.map(([id, label]) => <Check key={id} label={label} checked={events.includes(id)} onChange={(v) => toggle(id, v)} />)}
         </div>

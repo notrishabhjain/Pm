@@ -21,9 +21,9 @@ function ReauthDialog({ onDone, onClose }: { onDone: () => void; onClose: () => 
   };
   return (
     <Modal open onClose={onClose} title="Confirm it's you" footer={<><Button onClick={onClose}>Cancel</Button><Button tone="primary" onClick={go}>Confirm</Button></>}>
-      <p className="mb-2 text-sm">Changing the AI key needs your password again.</p>
+      <p className="mb-2 text-base">Changing the AI key needs your password again.</p>
       <Input type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} aria-label="Password" />
-      {err ? <p role="alert" className="mt-2 text-sm text-red-600">{err}</p> : null}
+      {err ? <p role="alert" className="mt-2 text-base text-bad">{err}</p> : null}
     </Modal>
   );
 }
@@ -73,7 +73,7 @@ export function AiTab() {
         <KeyCard primary provider={providers.find((x) => !x.is_backup)} onSaved={load} onTest={() => test(false)} />
         <KeyCard primary={false} provider={providers.find((x) => x.is_backup)} onSaved={load} onTest={() => test(true)} />
       </div>
-      {msg ? <p role="status" className="text-sm">{msg}</p> : null}
+      {msg ? <p role="status" className="text-base">{msg}</p> : null}
       <Card title="Limits and privacy">
         {p ? (
           <div className="grid gap-3 sm:grid-cols-3">
@@ -83,38 +83,38 @@ export function AiTab() {
             <div className="space-y-2 sm:col-span-2">
               <Check label="Mask phone numbers and email addresses before sending" checked={p.ai_redact} onChange={(v) => save({ ai_redact: v })} />
               <Check label="Keep the text of the last 100 calls (for the log below)" checked={p.ai_log} onChange={(v) => save({ ai_log: v })} />
-              <p className="text-xs muted">Spaces marked “Never send to AI” in their settings are always left out. Your key is stored in Supabase Vault and only the server function can read it; the browser never sees it again.</p>
+              <p className="text-sm muted">Spaces marked “Never send to AI” in their settings are always left out. Your key is stored in Supabase Vault and only the server function can read it; the browser never sees it again.</p>
             </div>
           </div>
         ) : null}
       </Card>
       {p ? (
-        <Card title="In the background" actions={<span className="text-xs muted">Uses your key; every change can be undone</span>}>
+        <Card title="In the background" actions={<span className="text-sm muted">Uses your key; every change can be undone</span>}>
           <div className="space-y-2">
             <Check label="Fill in details on new tasks: a short description, the type, priority and due date" checked={p.ai_background?.autofill !== false} onChange={(v) => save({ ai_background: { ...p.ai_background, autofill: v } })} />
-            <p className="-mt-1 pb-1 pl-6 text-xs muted">Runs a moment after you add a task, or one arrives from the phone. It only fills what is blank. It never rewrites your title or anything you set, and each change shows an Undo.</p>
+            <p className="-mt-1 pb-1 pl-6 text-sm muted">Runs a moment after you add a task, or one arrives from the phone. It only fills what is blank. It never rewrites your title or anything you set, and each change shows an Undo.</p>
             <Check label="Sort new Inbox items into tasks, promises and decisions" checked={!!p.ai_background?.inbox_triage} onChange={(v) => save({ ai_background: { ...p.ai_background, inbox_triage: v } })} />
             <Check label="Each day, flag promises that look likely to slip" checked={!!p.ai_background?.commitment_scan} onChange={(v) => save({ ai_background: { ...p.ai_background, commitment_scan: v } })} />
-            <p className="text-xs muted">Suggestions wait in the Inbox for you to apply or dismiss. They count towards the daily cap, follow the switches below, and leave out never-send spaces.</p>
+            <p className="text-sm muted">Suggestions wait in the Inbox for you to apply or dismiss. They count towards the daily cap, follow the switches below, and leave out never-send spaces.</p>
           </div>
         </Card>
       ) : null}
       <Card title="AI actions" actions={<>
-        <span className="text-xs muted">Turn any off; edit its instruction</span>
+        <span className="text-sm muted">Turn any off; edit its instruction</span>
         {Object.values(settings).some((x) => x.prompt_override) ? <Button size="sm" tone="ghost" onClick={async () => {
           if (!confirm("Put every edited instruction back to the default?")) return;
           for (const [feature, x] of Object.entries(settings)) if (x.prompt_override) await supabase.rpc("pm_ai_set_feature", { p_feature: feature, p_enabled: x.enabled, p_prompt: null });
           void load();
         }}>Reset all instructions</Button> : null}
       </>}>
-        <p className="mb-3 text-xs muted">An edited instruction replaces the default one for that action. The reply format, the rule that every change must point at a real item, and the quote check for text the AI reads are added by the server and cannot be edited, so a bad instruction makes poorer suggestions but cannot change anything without your say-so. If an action starts giving odd answers, reset it.</p>
+        <p className="mb-3 text-sm muted">An edited instruction replaces the default one for that action. The reply format, the rule that every change must point at a real item, and the quote check for text the AI reads are added by the server and cannot be edited, so a bad instruction makes poorer suggestions but cannot change anything without your say-so. If an action starts giving odd answers, reset it.</p>
         <div className="space-y-3">
           {AI_MODULES.map((m) => {
             const acts = AI_ACTIONS.filter((a) => a.module === m);
             if (!acts.length) return null;
             return (
               <div key={m}>
-                <h4 className="mb-1 text-xs font-semibold uppercase muted">{m}</h4>
+                <h4 className="mb-1 text-base font-bold tracking-tight">{m}</h4>
                 {acts.map((a) => <ActionRow key={a.id} id={a.id} label={a.label} prompt={a.prompt} s={settings[a.id]} onSaved={load} />)}
               </div>
             );
@@ -123,19 +123,19 @@ export function AiTab() {
       </Card>
       <Card title="Recent AI calls" actions={log.length ? <Button size="sm" onClick={async () => { await supabase.from("pm_ai_call_log").delete().neq("feature", ""); void load(); }}>Clear log</Button> : null}>
         {log.length ? (
-          <ul className="divide-y line text-sm">
+          <ul className="divide-y line text-base">
             {log.map((l) => (
-              <li key={l.id} className="py-1.5">
+              <li key={l.id} className="py-2">
                 <details>
                   <summary className="flex cursor-pointer flex-wrap gap-2">
-                    <span className="w-36 text-xs muted">{fmtStamp(l.at)}</span>
-                    <span className="font-medium">{l.feature}</span>
-                    <span className="text-xs muted">{l.model}</span>
-                    <Badge className={l.ok ? "" : "bg-red-100 text-red-800"}>{l.ok ? `${l.tokens_in + l.tokens_out} tokens` : "failed"}</Badge>
-                    {l.error ? <span className="text-xs text-red-700">{l.error}</span> : null}
+                    <span className="w-36 text-sm muted">{fmtStamp(l.at)}</span>
+                    <span className="font-semibold">{l.feature}</span>
+                    <span className="text-sm muted">{l.model}</span>
+                    <Badge className={l.ok ? "" : "bg-bad-soft text-bad"}>{l.ok ? `${l.tokens_in + l.tokens_out} tokens` : "failed"}</Badge>
+                    {l.error ? <span className="text-sm text-bad">{l.error}</span> : null}
                   </summary>
-                  {l.text_sent ? <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded bg-black/5 p-2 text-[11px]">{l.text_sent}</pre> : <p className="text-xs muted">Text not kept.</p>}
-                  {l.raw_reply ? <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded bg-black/5 p-2 text-[11px]">{l.raw_reply}</pre> : null}
+                  {l.text_sent ? <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded-sm bg-surface-2 p-2 text-sm">{l.text_sent}</pre> : <p className="text-sm muted">Text not kept.</p>}
+                  {l.raw_reply ? <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded-sm bg-surface-2 p-2 text-sm">{l.raw_reply}</pre> : null}
                 </details>
               </li>
             ))}
@@ -174,7 +174,7 @@ function KeyCard({ primary, provider, onSaved, onTest }: { primary: boolean; pro
   };
 
   return (
-    <Card title={primary ? "Your AI key" : "Backup key (optional)"} actions={provider ? <Badge>•••• {provider.key_last4}</Badge> : <Badge className="bg-amber-100 text-amber-800">none</Badge>}>
+    <Card title={primary ? "Your AI key" : "Backup key (optional)"} actions={provider ? <Badge>•••• {provider.key_last4}</Badge> : <Badge className="bg-warn-soft text-warn">none</Badge>}>
       <div className="space-y-3">
         <Field label="Provider">
           <Select className="w-full" value={kind} onChange={(e) => {
@@ -212,16 +212,16 @@ function ActionRow({ id, label, prompt, s, onSaved }: { id: string; label: strin
     onSaved();
   };
   return (
-    <div className="py-0.5">
-      <div className="flex items-center gap-2 text-sm">
+    <div className="py-1">
+      <div className="flex items-center gap-2 text-base">
         <Check label={label} checked={enabled} onChange={(v) => set(v, s?.prompt_override ?? null)} />
         {s?.prompt_override ? <Badge>edited</Badge> : null}
-        <button type="button" className="ml-auto text-xs text-brand-600" onClick={() => setEdit((v) => !v)}>{edit ? "Close" : "Instruction"}</button>
+        <button type="button" className="ml-auto text-sm text-brand inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline" onClick={() => setEdit((v) => !v)}>{edit ? "Close" : "Instruction"}</button>
       </div>
       {edit ? (
         <div className="ml-6 mt-1 space-y-1">
           <Textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={prompt} />
-          {text ? <details className="text-xs muted"><summary className="cursor-pointer">Default instruction</summary><p className="mt-1 whitespace-pre-wrap">{prompt}</p></details> : null}
+          {text ? <details className="text-sm muted"><summary className="cursor-pointer">Default instruction</summary><p className="mt-1 whitespace-pre-wrap">{prompt}</p></details> : null}
           <div className="flex gap-2">
             <Button size="sm" onClick={() => set(enabled, text || null)}>Save instruction</Button>
             {s?.prompt_override ? <Button size="sm" tone="ghost" onClick={() => { setText(""); void set(enabled, null); }}>Use default</Button> : null}

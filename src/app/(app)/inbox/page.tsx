@@ -14,7 +14,7 @@ import { useUi } from "@/components/shell/ui-state";
 import { DraggableTaskRow } from "@/components/task/TaskRow";
 import { AiSuggestions, ToDecide } from "@/components/InboxExtras";
 import { useMaybes } from "@/lib/data/maybes";
-import { Button, Card, Empty, Menu, Modal, PageHeader, Select, Tabs, Textarea } from "@/components/ui";
+import { Button, Card, Empty, Icon, Menu, Modal, PageHeader, Select, Tabs, Textarea } from "@/components/ui";
 
 /**
  * To review (FR-CAP-2..7, FR-SYN-9): the things that need a yes or no, kept off
@@ -80,7 +80,7 @@ export default function InboxPage() {
     <div>
       <PageHeader title="Inbox" sub="The same Inbox as on your phone: what TaskMind added or was not sure about, and what you captured here. Decide here or there."
         actions={<>
-          <label className="hidden cursor-pointer items-center rounded-lg sm:inline-flex border line bg-[var(--panel)] px-3.5 py-2 text-sm font-medium hover:bg-black/5">
+          <label className="hidden min-h-12 cursor-pointer items-center gap-2 rounded-full bg-surface-2 px-5 text-base font-semibold hover:bg-edge sm:inline-flex">
             Import CSV / JSON
             <input type="file" accept=".csv,.json,text/csv,application/json" className="sr-only" onChange={async (e) => {
               const f = e.target.files?.[0];
@@ -89,7 +89,7 @@ export default function InboxPage() {
               e.target.value = "";
             }} />
           </label>
-          {unfiled.length ? <Button onClick={() => openAi({ action: "inbox_triage" })}>✨ Triage with AI</Button> : null}
+          {unfiled.length ? <Button onClick={() => openAi({ action: "inbox_triage" })}><Icon name="sparkles" /> Triage with AI</Button> : null}
         </>} />
 
       <Tabs label="Inbox" value={active} onChange={setTab} tabs={[
@@ -101,7 +101,7 @@ export default function InboxPage() {
       {active === "tm" ? (
         <div>
           <ToDecide />
-          <p className="text-xs muted">What you turn down goes to <Link className="underline" href="/discarded">Discarded</Link>, where you can bring it back.</p>
+          <p className="text-sm muted">What you turn down goes to <Link className="underline tap" href="/discarded">Discarded</Link>, where you can bring it back.</p>
         </div>
       ) : null}
 
@@ -113,7 +113,7 @@ export default function InboxPage() {
               placeholder={"One thing per line, any language.\nCall CA about advance tax\nAsha ne bola deck Friday tak bhej degi"} />
             <div className="mt-2 flex flex-wrap gap-2">
               <Button tone="primary" onClick={saveDump} disabled={!dump.trim()}>Save</Button>
-              <Button onClick={() => openAi({ action: "inbox_split", source: dump, title: "Split into tasks, promises and decisions" })} disabled={!dump.trim()}>✨ Split with AI</Button>
+              <Button onClick={() => openAi({ action: "inbox_split", source: dump, title: "Split into tasks, promises and decisions" })} disabled={!dump.trim()}><Icon name="sparkles" /> Split with AI</Button>
             </div>
           </Card>
           {items.length ? (
@@ -121,19 +121,19 @@ export default function InboxPage() {
               {items.map((i) => (
                 <li key={i.id} className="panel flex items-start gap-3 p-4">
                   <div className="min-w-0 flex-1">
-                    <p className="whitespace-pre-wrap break-words text-sm">{i.text}</p>
-                    <p className="mt-1 text-[11px] muted">
+                    <p className="whitespace-pre-wrap break-words text-base">{i.text}</p>
+                    <p className="mt-1 text-sm muted">
                       {i.source.replace("_", " ")} · {fmtStamp(i.captured_at)}
-                      {i.source_url ? <> · <a className="underline" href={i.source_url} target="_blank" rel="noopener noreferrer">{i.source === "slack" ? "Open in Slack" : "Open the source"}</a></> : null}
+                      {i.source_url ? <> · <a className="underline tap" href={i.source_url} target="_blank" rel="noopener noreferrer">{i.source === "slack" ? "Open in Slack" : "Open the source"}</a></> : null}
                     </p>
                   </div>
                   <Button tone="primary" size="sm" onClick={() => toTask(i, null)}>Make a task</Button>
-                  <Menu label="More ▾" buttonClass="border line px-2 py-1 text-xs" items={[
+                  <Menu label="More" tone="default" items={[
                     ...spaces.map((s) => ({ label: `Task in ${s.name}`, onClick: () => toTask(i, s.id) })),
                     "sep",
                     { label: "I owe this", onClick: () => toCommitment(i, "owe") },
                     { label: "Someone owes me this", onClick: () => toCommitment(i, "owed") },
-                    { label: "✨ Split with AI", onClick: () => openAi({ action: "inbox_split", source: i.text }) },
+                    { label: <><Icon name="sparkles" /> Split with AI</>, onClick: () => openAi({ action: "inbox_split", source: i.text }) },
                     "sep",
                     { label: "Discard", onClick: () => apply([triage(i, "dismissed")], { label: "Moved to Discarded" }) },
                   ]} />
@@ -145,10 +145,10 @@ export default function InboxPage() {
       ) : null}
 
       {active === "home" ? (
-        <Card title="Tasks with no project or area" actions={<span className="text-xs muted">Optional. They work fine here<span className="max-sm:hidden">; drag onto the sidebar to file</span>.</span>}>
+        <Card title="Tasks with no project or area" actions={<span className="text-sm muted">Optional. They work fine here<span className="max-sm:hidden">; drag onto the sidebar to file</span>.</span>}>
           {unfiled.length ? unfiled.map((t) => (
             <DraggableTaskRow key={t.id} t={t} showSpace={false} extra={
-              <Select aria-label="Move to" value="" onChange={(e) => e.target.value && moveToSpace(t, e.target.value)} className="py-0.5 text-xs">
+              <Select aria-label="Move to" value="" onChange={(e) => e.target.value && moveToSpace(t, e.target.value)} className="py-1 text-sm">
                 <option value="">Move to…</option>
                 {spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </Select>
@@ -179,8 +179,8 @@ function ImportDialog({ name, rows, onClose }: { name: string; rows: ImportRow[]
   return (
     <Modal open onClose={onClose} wide title={`Import ${name}`} footer={<><Button onClick={onClose}>Cancel</Button><Button tone="primary" onClick={go} disabled={!rows.length}>Import {rows.length} task{rows.length === 1 ? "" : "s"}</Button></>}>
       {!rows.length ? <Empty>No rows with a title were found. The first row must be a header with a “title” column.</Empty> : (
-        <table className="w-full text-sm">
-          <thead><tr className="text-left text-xs muted"><th className="py-1">Title</th><th>Due</th><th>Priority</th><th>Space</th><th>Notes</th></tr></thead>
+        <table className="sheet-table text-base">
+          <thead><tr className="text-left text-sm muted"><th className="py-1">Title</th><th>Due</th><th>Priority</th><th>Space</th><th>Notes</th></tr></thead>
           <tbody>
             {parsed.slice(0, 200).map(({ fields, problems }, i) => (
               <tr key={i} className="border-t line align-top">
@@ -188,13 +188,13 @@ function ImportDialog({ name, rows, onClose }: { name: string; rows: ImportRow[]
                 <td className="pr-2">{rows[i].due ?? ""}</td>
                 <td className="pr-2">{String(fields.priority ?? "P2")}</td>
                 <td className="pr-2">{data.spaces.find((s) => s.id === fields.space_id)?.name ?? "Inbox"}</td>
-                <td className="text-xs text-amber-700">{problems.join("; ")}</td>
+                <td className="text-sm text-warn">{problems.join("; ")}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      {rows.length > 200 ? <p className="mt-2 text-xs muted">Showing the first 200 of {rows.length}.</p> : null}
+      {rows.length > 200 ? <p className="mt-2 text-sm muted">Showing the first 200 of {rows.length}.</p> : null}
     </Modal>
   );
 }

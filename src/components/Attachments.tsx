@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useStore } from "@/lib/data/store";
 import { useSession } from "./AuthGate";
-import { Button } from "./ui";
+import { Button, Icon, IconButton } from "./ui";
 
 const ATTACH_BUCKET = "pm-attachments";
 const MAX_ATTACH = 25 * 1024 * 1024;
@@ -54,22 +54,22 @@ export function Attachments({ entityType, entityId }: { entityType: string; enti
   return (
     <section>
       <div className="mb-1 flex items-center justify-between">
-        <h3 className="text-xs font-semibold uppercase muted">Attachments</h3>
+        <h3 className="text-base font-bold tracking-tight">Attachments</h3>
         <Button size="sm" disabled={busy} onClick={() => input.current?.click()}>{busy ? "Uploading…" : "Attach file"}</Button>
         <input ref={input} type="file" multiple className="hidden" aria-label="Choose files to attach" onChange={(e) => upload(e.target.files)} />
       </div>
       {files.length ? (
-        <ul className="space-y-1 text-sm">
+        <ul className="space-y-1 text-base">
           {files.map((a) => (
             <li key={a.id} className="flex items-center gap-2">
-              <span aria-hidden>📎</span>
-              <button type="button" className="min-w-0 flex-1 truncate text-left hover:underline" onClick={() => open(a.path)}>{a.name}</button>
-              <span className="text-xs muted">{sizeLabel(a.size_bytes)}</span>
-              <button type="button" aria-label={`Remove ${a.name}`} className="text-xs muted" onClick={() => apply([{ op: "delete", entity: "attachment", id: a.id }], { label: `Removed ${a.name}` })}>✕</button>
+              <Icon name="paperclip" />
+              <button type="button" className="min-w-0 flex-1 break-words text-left hover:underline min-h-11 underline-offset-4" onClick={() => open(a.path)}>{a.name}</button>
+              <span className="text-sm muted">{sizeLabel(a.size_bytes)}</span>
+              <IconButton icon="x" label={`Remove ${a.name}`} onClick={() => apply([{ op: "delete", entity: "attachment", id: a.id }], { label: `Removed ${a.name}` })} />
             </li>
           ))}
         </ul>
-      ) : <p className="text-xs muted">Up to 25 MB a file. Stored privately.</p>}
+      ) : <p className="text-sm muted">Up to 25 MB a file. Stored privately.</p>}
     </section>
   );
 }

@@ -8,7 +8,7 @@ import { dayBlocks, freeSlots, hhmm, type FreeSlot } from "@/lib/agenda";
 import { minutesLabel } from "@/lib/plan";
 import { formatTime } from "@/lib/dates";
 import type { Task } from "@/lib/types";
-import { Button, Card, cx, Empty, Select } from "@/components/ui";
+import { Button, Card, cx, Empty, Icon, IconButton, Select } from "@/components/ui";
 
 /**
  * FR-PLN-2: the day's time blocks, the free time between them,
@@ -40,25 +40,24 @@ export function DayAgenda({ day, focus }: { day: string; focus: Task[] }) {
   };
 
   return (
-    <Card title="Agenda" actions={<Link href="/calendar" className="text-xs text-brand-600">Calendar</Link>}>
+    <Card title="Agenda" actions={<Link href="/calendar" className="text-sm text-brand inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline">Calendar</Link>}>
       {!timed.length && !free.length ? <Empty>No time blocked today.</Empty> : null}
-      <ul className="space-y-1 text-sm">
+      <ul className="space-y-1 text-base">
         {timed.map((a) => (
-          <li key={a.id} className="flex items-center gap-2 rounded-lg bg-brand-50 px-2 py-1 dark:bg-brand-900/30">
-            <span className="w-24 shrink-0 text-xs muted">{t(a.start)}–{t(a.end)}</span>
-            <span className="min-w-0 flex-1 truncate">⏱ {a.title}</span>
-            <button type="button" className="text-xs muted" aria-label={`Remove block for ${a.title}`}
-              onClick={() => apply([{ op: "update", entity: "task", id: a.id, fields: { block_start: null, block_min: null } }], { label: "Block removed" })}>✕</button>
+          <li key={a.id} className="rj-hue-rose flex items-center gap-2 rounded-md bg-hue-soft py-2 pl-4 pr-1">
+            <span className="min-w-0 flex-1 break-words font-semibold leading-snug">{a.title}<span className="block text-sm font-normal muted">{t(a.start)} to {t(a.end)}</span></span>
+            <IconButton icon="x" label={`Remove block for ${a.title}`}
+              onClick={() => apply([{ op: "update", entity: "task", id: a.id, fields: { block_start: null, block_min: null } }], { label: "Block removed" })} />
           </li>
         ))}
       </ul>
       {free.length ? (
         <div className="mt-3">
-          <div className="mb-1 text-xs font-medium muted">Free time</div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="mb-1 text-sm font-semibold muted">Free time</div>
+          <div className="flex flex-wrap gap-2">
             {free.map((f) => (
               <button key={f.start} type="button" onClick={() => setSlot(slot?.start === f.start ? null : f)}
-                className={cx("rounded-full border px-2 py-0.5 text-xs", slot?.start === f.start ? "border-brand-500 bg-brand-50 dark:bg-brand-900/30" : "border-black/10 dark:border-white/15")}>
+                className={cx("min-h-11 rounded-full px-4 text-sm font-semibold", slot?.start === f.start ? "bg-brand-soft text-brand" : "bg-surface-2")}>
                 {t(f.start)} · {minutesLabel(f.minutes)}
               </button>
             ))}

@@ -14,7 +14,7 @@ import { vocabulary } from "@/lib/methodology";
 import type { Space, Sprint, SprintSnapshot, Task } from "@/lib/types";
 import { useUi } from "../shell/ui-state";
 import { SortableTaskRow } from "../task/TaskRow";
-import { Badge, Button, Card, cx, Empty, Field, Input, Modal, Select, Tabs, Textarea } from "../ui";
+import { Badge, Button, Card, cx, Empty, Field, Icon, Input, Modal, Select, Tabs, Textarea } from "../ui";
 import { Burnup, Planning, Retro, Review, RowsModal, Standup } from "./Ceremonies";
 
 const pts = (ts: Task[]) => ts.reduce((s, t) => s + (t.story_points ?? 0), 0);
@@ -51,30 +51,30 @@ export function Backlog({ space }: { space: Space }) {
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <Card className="lg:col-span-2" title={`Backlog · ${backlog.length} ${voc.items} · ${pts(backlog)} pts`} actions={<>
-        <Button size="sm" onClick={() => openAi({ action: "backlog_refine", spaceId: space.id })}>✨ Refine</Button>
-        <Button size="sm" tone="primary" onClick={() => openQuickAdd({ space_id: space.id, item_type: space.methodology === "scrum" || space.methodology === "scrumban" ? "story" : "task" })}>＋ Add</Button>
+        <Button size="sm" onClick={() => openAi({ action: "backlog_refine", spaceId: space.id })}><Icon name="sparkles" /> Refine</Button>
+        <Button size="sm" tone="primary" onClick={() => openQuickAdd({ space_id: space.id, item_type: space.methodology === "scrum" || space.methodology === "scrumban" ? "story" : "task" })}><Icon name="plus" /> Add</Button>
       </>}>
         <SortableContext id={container} items={backlog.map((t) => `task:${t.id}`)} strategy={verticalListSortingStrategy}>
           {backlog.map((t) => <SortableTaskRow key={t.id} t={t} container={container} showSpace={false}
-            extra={t.parent_task_id ? <span className="max-w-32 truncate text-[11px] muted">{epics.find((e) => e.id === t.parent_task_id)?.title}</span> : null} />)}
+            extra={t.parent_task_id ? <span className="max-w-32 break-words text-sm muted">{epics.find((e) => e.id === t.parent_task_id)?.title}</span> : null} />)}
         </SortableContext>
         {!backlog.length ? <Empty>The backlog is empty.</Empty> : null}
       </Card>
       <div className="space-y-3">
-        <h3 className="text-xs font-semibold uppercase muted">Drop onto a sprint to plan</h3>
+        <h3 className="text-base font-bold tracking-tight">Drop onto a sprint to plan</h3>
         {sprints.map((s) => <SprintDrop key={s.id} s={s} />)}
         {!sprints.length ? <Empty>No open sprints. Make one in the Sprints tab.</Empty> : null}
         {epics.length ? (
           <Card title="Epics">
-            <ul className="space-y-1 text-sm">
+            <ul className="space-y-1 text-base">
               {epics.map((e) => {
                 const kids = data.tasks.filter((t) => t.parent_task_id === e.id && !t.deleted_at);
                 const done = kids.filter((k) => k.category === "done").length;
                 return (
                   <li key={e.id} className="flex items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate">{e.title}</span>
-                    <span className="text-xs muted">{done}/{kids.length}</span>
-                    <div className="h-1.5 w-16 rounded bg-black/10"><div className="h-1.5 rounded bg-brand-500" style={{ width: `${kids.length ? (100 * done) / kids.length : 0}%` }} /></div>
+                    <span className="min-w-0 flex-1 break-words">{e.title}</span>
+                    <span className="text-sm muted">{done}/{kids.length}</span>
+                    <div className="h-1.5 w-16 rounded-sm bg-surface-2"><div className="h-1.5 rounded-sm bg-brand" style={{ width: `${kids.length ? (100 * done) / kids.length : 0}%` }} /></div>
                   </li>
                 );
               })}
@@ -93,15 +93,15 @@ function SprintDrop({ s }: { s: Sprint }) {
   const p = pts(items);
   const over = s.capacity_points != null && p > s.capacity_points;
   return (
-    <div ref={setNodeRef} className={cx("panel p-3 text-sm", isOver && "ring-2 ring-brand-500")}>
+    <div ref={setNodeRef} className={cx("panel p-3 text-base", isOver && "ring-2 ring-brand")}>
       <div className="flex items-center justify-between">
-        <span className="font-medium">{s.name}</span>
-        <Badge className={s.status === "active" ? "bg-emerald-100 text-emerald-800" : ""}>{s.status}</Badge>
+        <span className="font-semibold">{s.name}</span>
+        <Badge className={s.status === "active" ? "bg-ok-soft text-ok" : ""}>{s.status}</Badge>
       </div>
-      <div className={cx("mt-1 text-xs", over ? "text-red-600" : "muted")}>
+      <div className={cx("mt-1 text-sm", over ? "text-bad" : "muted")}>
         {items.length} items · {p}{s.capacity_points != null ? ` / ${s.capacity_points}` : ""} pts{over ? " — over capacity" : ""}
       </div>
-      {s.start_on ? <div className="text-xs muted">{formatDate(s.start_on)} – {formatDate(s.end_on)}</div> : null}
+      {s.start_on ? <div className="text-sm muted">{formatDate(s.start_on)} – {formatDate(s.end_on)}</div> : null}
     </div>
   );
 }
@@ -153,13 +153,13 @@ export function Sprints({ space }: { space: Space }) {
             {planned.map((s) => {
               const items = data.tasks.filter((t) => t.sprint_id === s.id && !t.deleted_at);
               return (
-                <li key={s.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
-                  <span className="font-medium">{s.name}</span>
+                <li key={s.id} className="flex flex-wrap items-center gap-3 py-2 text-base">
+                  <span className="font-semibold">{s.name}</span>
                   <span className="muted">{formatDate(s.start_on)} – {formatDate(s.end_on)}</span>
                   <span className="muted">{items.length} items · {pts(items)}{s.capacity_points != null ? `/${s.capacity_points}` : ""} pts</span>
-                  {s.goal ? <span className="min-w-0 flex-1 truncate muted">{s.goal}</span> : <span className="flex-1" />}
+                  {s.goal ? <span className="min-w-0 flex-1 break-words muted">{s.goal}</span> : <span className="flex-1" />}
                   <Button size="sm" onClick={() => setPlanning(planning === s.id ? null : s.id)}>{planning === s.id ? "Hide plan" : "Plan"}</Button>
-                  <Button size="sm" onClick={() => openAi({ action: "sprint_propose", focus: { entity: "sprint", id: s.id } })}>✨ Fill to capacity</Button>
+                  <Button size="sm" onClick={() => openAi({ action: "sprint_propose", focus: { entity: "sprint", id: s.id } })}><Icon name="sparkles" /> Fill to capacity</Button>
                   <Button size="sm" tone="primary" disabled={!!activeSprint} title={activeSprint ? "Close the running sprint first" : undefined} onClick={() => start(s)}>Start</Button>
                 </li>
               );
@@ -169,28 +169,28 @@ export function Sprints({ space }: { space: Space }) {
       ) : null}
       {planning && planned.some((p) => p.id === planning) ? <Planning s={planned.find((p) => p.id === planning)!} /> : null}
       {vel.length ? (
-        <Card title="Velocity · committed against completed" actions={<span className="text-xs muted">Click a sprint to see its items</span>}>
+        <Card title="Velocity · committed against completed" actions={<span className="text-sm muted">Click a sprint to see its items</span>}>
           <Chart data={vel} x="name" legend onPick={(n) => { const sp = closed.find((x) => x.name === n); if (sp) setVelRows(sp); }} series={[
-            { key: "committed", name: "Committed", as: "bar", colour: "#a5b4fc" },
-            { key: "completed", name: "Completed", as: "bar", colour: "#4f46e5" },
+            { key: "committed", name: "Committed", as: "bar", colour: "var(--rj-line-strong)" },
+            { key: "completed", name: "Completed", as: "bar", colour: "var(--rj-c1)" },
           ]} />
         </Card>
       ) : null}
       {closed.length ? (
         <Card title="Closed">
-          <ul className="divide-y line text-sm">
+          <ul className="divide-y line text-base">
             {closed.map((s) => (
               <li key={s.id} className="py-2">
                 <div className="flex flex-wrap gap-3">
-                  <span className="font-medium">{s.name}</span>
+                  <span className="font-semibold">{s.name}</span>
                   <span className="muted">{formatDate(s.start_on)} – {formatDate(s.end_on)}</span>
                   <span>{s.completed_points ?? 0} of {s.committed_points ?? 0} pts</span>
-                  <button type="button" className="text-xs text-brand-600" onClick={() => setOpened(opened === s.id ? null : s.id)}>{opened === s.id ? "Hide review and retro" : "Review and retro"}</button>
-                  <button type="button" className="text-xs text-brand-600" onClick={() => openAi({ action: "retro_summary", focus: { entity: "sprint", id: s.id } })}>✨ Retro summary</button>
+                  <button type="button" className="text-sm text-brand inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline" onClick={() => setOpened(opened === s.id ? null : s.id)}>{opened === s.id ? "Hide review and retro" : "Review and retro"}</button>
+                  <button type="button" className="text-sm text-brand inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline" onClick={() => openAi({ action: "retro_summary", focus: { entity: "sprint", id: s.id } })}><Icon name="sparkles" /> Retro summary</button>
                 </div>
                 {opened === s.id ? <div className="mt-2 space-y-3"><Review s={s} /><Retro s={s} /></div> : null}
-                {s.goal ? <p className="text-xs muted">Goal: {s.goal}</p> : null}
-                {s.retro ? <p className="mt-1 whitespace-pre-wrap text-xs">{s.retro}</p> : null}
+                {s.goal ? <p className="text-sm muted">Goal: {s.goal}</p> : null}
+                {s.retro ? <p className="mt-1 whitespace-pre-wrap text-sm">{s.retro}</p> : null}
               </li>
             ))}
           </ul>
@@ -217,19 +217,19 @@ function ActiveSprint({ s, onClose }: { s: Sprint; onClose: () => void }) {
   const done = items.filter((t) => t.category === "done");
   const daysLeft = s.end_on ? Math.max(0, Math.round((new Date(s.end_on).getTime() - new Date(today).getTime()) / 86400000)) : null;
   return (
-    <Card title={<span>{s.name} <Badge className="ml-1 bg-emerald-100 text-emerald-800">active</Badge></span>} actions={<Button tone="primary" size="sm" onClick={onClose}>Close sprint…</Button>}>
-      <div className="mb-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-        <div><div className="text-xs muted">Goal</div>{s.goal || "—"}</div>
-        <div><div className="text-xs muted">Dates</div>{formatDate(s.start_on)} – {formatDate(s.end_on)}{daysLeft != null ? ` · ${daysLeft}d left` : ""}</div>
-        <div><div className="text-xs muted">Points</div>{pts(done)} done of {s.committed_points ?? pts(items)}</div>
-        <div><div className="text-xs muted">Items</div>{done.length}/{items.length} done</div>
+    <Card title={<span>{s.name} <Badge className="ml-1 bg-ok-soft text-ok">active</Badge></span>} actions={<Button tone="primary" size="sm" onClick={onClose}>Close sprint…</Button>}>
+      <div className="mb-3 grid grid-cols-2 gap-2 text-base sm:grid-cols-4">
+        <div><div className="text-sm muted">Goal</div>{s.goal || "—"}</div>
+        <div><div className="text-sm muted">Dates</div>{formatDate(s.start_on)} – {formatDate(s.end_on)}{daysLeft != null ? ` · ${daysLeft}d left` : ""}</div>
+        <div><div className="text-sm muted">Points</div>{pts(done)} done of {s.committed_points ?? pts(items)}</div>
+        <div><div className="text-sm muted">Items</div>{done.length}/{items.length} done</div>
       </div>
       {burn.length ? (
         <Chart data={burn} x="day" shortDates legend series={[
-          { key: "ideal", name: "Ideal", as: "line", colour: "#94a3b8", quiet: true, dashed: true },
-          { key: "remaining", name: "Remaining", as: "line", colour: "#4f46e5" },
+          { key: "ideal", name: "Ideal", as: "line", colour: "var(--rj-line-strong)", quiet: true, dashed: true },
+          { key: "remaining", name: "Remaining", as: "line", colour: "var(--rj-c1)" },
         ]} />
-      ) : <p className="text-sm muted">The burndown starts once the sprint has dates.</p>}
+      ) : <p className="text-base muted">The burndown starts once the sprint has dates.</p>}
     </Card>
   );
 }
@@ -283,7 +283,7 @@ function CloseSprint({ s, onClose }: { s: Sprint; onClose: () => void }) {
   };
   return (
     <Modal open onClose={onClose} title={`Close ${s.name}`} footer={<><Button onClick={onClose}>Cancel</Button><Button tone="primary" onClick={save}>Close sprint</Button></>}>
-      <div className="space-y-3 text-sm">
+      <div className="space-y-3 text-base">
         <p>{items.length - open.length} of {items.length} items done; {open.length} not finished.</p>
         {open.length ? (
           <Field label="Move unfinished items to">
@@ -293,7 +293,7 @@ function CloseSprint({ s, onClose }: { s: Sprint; onClose: () => void }) {
             </Select>
           </Field>
         ) : null}
-        <Field label="Retrospective notes" hint={<button type="button" className="text-brand-600" onClick={() => openAi({ action: "retro_summary", focus: { entity: "sprint", id: s.id }, onText: (t) => setRetro(t) })}>✨ Draft with AI</button>}>
+        <Field label="Retrospective notes" hint={<button type="button" className="text-brand inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline" onClick={() => openAi({ action: "retro_summary", focus: { entity: "sprint", id: s.id }, onText: (t) => setRetro(t) })}><Icon name="sparkles" /> Draft with AI</button>}>
           <Textarea rows={6} value={retro} onChange={(e) => setRetro(e.target.value)} placeholder="What went well, what didn't, what to change" />
         </Field>
       </div>

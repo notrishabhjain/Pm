@@ -8,7 +8,7 @@ import { dueToIso, fmtDay, formatDate, todayIn, toZoned } from "@/lib/dates";
 import { PRIORITIES, type Commitment, type CommitmentChange, type CommitmentStatus } from "@/lib/types";
 import { useUi } from "./shell/ui-state";
 import { Attachments } from "./Attachments";
-import { Badge, Button, cx, Empty, Field, Input, Menu, Modal, PriorityBadge, Select, Tabs } from "./ui";
+import { Badge, Button, cx, Empty, Field, Icon, Input, Menu, Modal, PriorityBadge, Select, Tabs } from "./ui";
 
 const COMMITMENT_STATUS: Record<CommitmentStatus, string> = {
   open: "Open", at_risk: "At risk", kept: "Kept", broken: "Broken", renegotiated: "Renegotiated", cancelled: "Cancelled",
@@ -47,9 +47,9 @@ export function Commitments({ spaceId, personId, focusId }: { spaceId?: string; 
           { id: "owed", label: `Owed to me (${all.filter((c) => c.direction === "owed" && OPEN.includes(c.status)).length})` },
         ]} />
         <div className="mb-4 flex flex-wrap gap-2">
-          <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> Show closed</label>
-          <Button size="sm" onClick={() => openAi({ action: "commitments_slip_risk" })}>✨ Spot slips</Button>
-          <Button size="sm" onClick={() => openAi({ action: "commitments_extract", title: "Find promises in text" })}>✨ Find promises in text</Button>
+          <label className="flex items-center gap-2 text-base"><input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> Show closed</label>
+          <Button size="sm" onClick={() => openAi({ action: "commitments_slip_risk" })}><Icon name="sparkles" /> Spot slips</Button>
+          <Button size="sm" onClick={() => openAi({ action: "commitments_extract", title: "Find promises in text" })}><Icon name="sparkles" /> Find promises in text</Button>
           <Button size="sm" tone="primary" onClick={() => setAdding(true)}>New</Button>
         </div>
       </div>
@@ -59,23 +59,23 @@ export function Commitments({ spaceId, personId, focusId }: { spaceId?: string; 
             const late = c.due_at && toZoned(c.due_at, tz).date < today && OPEN.includes(c.status);
             return (
               <li key={c.id} className="px-3 py-2">
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setOpen(open === c.id ? null : c.id)}>
-                    <span className="block font-medium"><span aria-hidden className="mr-1.5">🤝</span>{c.what}</span>
-                    <span className="mt-0.5 block text-xs muted">{dir === "owe" ? "I owe" : "Owed to me"} {dir === "owe" ? "to" : "from"} {personName(data, c.person_id) || "—"}{!spaceId ? ` · ${spaceName(data, c.space_id) || "Unfiled"}` : ""}</span>
+                <div className="flex flex-wrap items-center gap-2 text-base">
+                  <button type="button" className="min-h-11 min-w-[14rem] flex-1 text-left" onClick={() => setOpen(open === c.id ? null : c.id)}>
+                    <span className="block font-semibold">{c.what}</span>
+                    <span className="mt-1 block text-sm muted">{dir === "owe" ? "I owe" : "Owed to me"} {dir === "owe" ? "to" : "from"} {personName(data, c.person_id) || "—"}{!spaceId ? ` · ${spaceName(data, c.space_id) || "Unfiled"}` : ""}</span>
                   </button>
-                  {c.slip_count ? <Badge className={c.slip_count >= 2 ? "bg-red-100 text-red-800" : ""} title="Times the date moved">slipped {c.slip_count}×</Badge> : null}
-                  <Badge className={c.status === "at_risk" ? "bg-amber-100 text-amber-800" : ""}>{COMMITMENT_STATUS[c.status]}</Badge>
-                  <span className={cx("text-xs", late ? "font-medium text-red-600" : "muted")}>{c.due_at ? formatDate(toZoned(c.due_at, tz).date) : "no date"}</span>
+                  {c.slip_count ? <Badge className={c.slip_count >= 2 ? "bg-bad-soft text-bad" : ""} title="Times the date moved">slipped {c.slip_count}×</Badge> : null}
+                  <Badge className={c.status === "at_risk" ? "bg-warn-soft text-warn" : ""}>{COMMITMENT_STATUS[c.status]}</Badge>
+                  <span className={cx("text-sm", late ? "font-semibold text-bad" : "muted")}>{c.due_at ? formatDate(toZoned(c.due_at, tz).date) : "no date"}</span>
                   <PriorityBadge p={c.priority} />
-                  <Menu label="⋯" items={[
+                  <Menu label={<Icon name="ellipsis" />} ariaLabel="More actions" items={[
                     { label: "Kept", onClick: () => setStatus(c, "kept") },
                     { label: "Broken", onClick: () => setStatus(c, "broken") },
                     { label: "At risk", onClick: () => setStatus(c, "at_risk") },
                     { label: "Renegotiate date…", onClick: () => setReneg(c) },
                     { label: "Cancel", onClick: () => setStatus(c, "cancelled") },
                     ...(OPEN.includes(c.status) ? [{ label: c.direction === "owed" ? "Follow up…" : "Let them know…", onClick: () => openFollowUp({ commitment: c.id }) }] : []),
-                    ...(c.direction === "owed" ? [{ label: "✨ Draft with AI", onClick: () => openAi({ action: "commitment_nudge", focus: { entity: "commitment", id: c.id } }) }] : []),
+                    ...(c.direction === "owed" ? [{ label: <><Icon name="sparkles" /> Draft with AI</>, onClick: () => openAi({ action: "commitment_nudge", focus: { entity: "commitment", id: c.id } }) }] : []),
                     ...(!OPEN.includes(c.status) ? [{ label: "Reopen", onClick: () => setStatus(c, "open") }] : []),
                     "sep",
                     { label: "Delete", danger: true, onClick: () => apply([{ op: "delete", entity: "commitment", id: c.id }], { label: "Moved to Trash" }) },
@@ -106,7 +106,7 @@ function CommitmentDetail({ c }: { c: Commitment }) {
   }, [c.id, c.due_at]);
   const save = (fields: Record<string, unknown>) => apply([{ op: "update", entity: "commitment", id: c.id, fields }], { quiet: true });
   return (
-    <div className="mt-2 grid gap-3 rounded-lg bg-black/[0.03] p-3 text-sm sm:grid-cols-2 dark:bg-white/[0.03]">
+    <div className="mt-2 grid gap-3 rounded-md bg-surface-2 p-3 text-base sm:grid-cols-2">
       <Field label="What"><Input defaultValue={c.what} onBlur={(e) => e.target.value.trim() && e.target.value !== c.what && save({ what: e.target.value.trim() })} /></Field>
       <Field label="Person">
         <Select className="w-full" value={c.person_id ?? ""} onChange={(e) => save({ person_id: e.target.value || null })}>
@@ -121,20 +121,20 @@ function CommitmentDetail({ c }: { c: Commitment }) {
       <Field label="Chase on"><Input type="date" value={c.chase_on ?? ""} onChange={(e) => save({ chase_on: e.target.value || null })} /></Field>
       <Field label="Priority"><Select className="w-full" value={c.priority} onChange={(e) => save({ priority: e.target.value })}>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</Select></Field>
       <Field label="Notes"><Input defaultValue={c.notes ?? ""} onBlur={(e) => e.target.value !== (c.notes ?? "") && save({ notes: e.target.value || null })} /></Field>
-      {c.source_quote ? <p className="border-l-2 border-brand-500 pl-2 text-xs italic sm:col-span-2">“{c.source_quote}”</p> : null}
+      {c.source_quote ? <p className="border-l-2 border-brand pl-2 text-sm italic sm:col-span-2">“{c.source_quote}”</p> : null}
       {OPEN.includes(c.status) ? (
         <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
           <Button size="sm" tone="primary" onClick={() => openFollowUp({ commitment: c.id })}>{c.direction === "owed" ? "Follow up" : "Let them know"}</Button>
           {task ? <Button size="sm" onClick={() => openTask(task.id)}>Open the task</Button> : null}
-          {c.nudged_at ? <span className="text-xs muted">Last followed up {fmtDay(c.nudged_at)}</span> : null}
+          {c.nudged_at ? <span className="text-sm muted">Last followed up {fmtDay(c.nudged_at)}</span> : null}
         </div>
       ) : null}
-      {task ? <p className="text-xs muted sm:col-span-2">This is also a task. Finishing, dropping or moving either one does the same to the other.</p> : null}
+      {task ? <p className="text-sm muted sm:col-span-2">This is also a task. Finishing, dropping or moving either one does the same to the other.</p> : null}
       <div className="sm:col-span-2"><Attachments entityType="commitment" entityId={c.id} /></div>
       {changes.length ? (
         <div className="sm:col-span-2">
-          <h4 className="mb-1 text-xs font-semibold uppercase muted">Date changes</h4>
-          <ul className="space-y-1 text-xs">
+          <h4 className="mb-1 text-base font-bold tracking-tight">Date changes</h4>
+          <ul className="space-y-1 text-sm">
             {changes.map((x) => (
               <li key={x.id}>
                 {fmtDay(x.at)}: {x.old_due ? formatDate(toZoned(x.old_due, tz).date) : "none"} → {x.new_due ? formatDate(toZoned(x.new_due, tz).date) : "none"}
@@ -207,7 +207,7 @@ function Renegotiate({ c, onClose }: { c: Commitment; onClose: () => void }) {
   return (
     <Modal open onClose={onClose} title="Renegotiate the date" footer={<><Button onClick={onClose}>Cancel</Button><Button tone="primary" onClick={save} disabled={!reason.trim()}>Save</Button></>}>
       <div className="space-y-3">
-        <p className="text-sm">{c.what}</p>
+        <p className="text-base">{c.what}</p>
         <Field label="New date"><Input type="date" value={due} onChange={(e) => setDue(e.target.value)} /></Field>
         <Field label="Why" hint="Kept in the commitment's history"><Input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
         <Field label="Asked for by"><Input value={by} onChange={(e) => setBy(e.target.value)} /></Field>

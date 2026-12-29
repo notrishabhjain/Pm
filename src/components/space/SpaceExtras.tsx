@@ -6,7 +6,7 @@ import { statusFor, tzOf } from "@/lib/data/select";
 import { todayIn } from "@/lib/dates";
 import { SPACE_TEMPLATES, templateOps } from "@/lib/templates";
 import type { CustomField, Space } from "@/lib/types";
-import { Button, Card, Field, Input, Select } from "@/components/ui";
+import { Button, Card, Field, IconButton, Input, Select } from "@/components/ui";
 
 const KIND_LABEL: Record<CustomField["kind"], string> = { text: "Text", select: "Choice", date: "Date", number: "Number" };
 
@@ -27,19 +27,19 @@ export function CustomFieldsEditor({ space }: { space: Space }) {
     if (res) { setName(""); setOptions(""); }
   };
   return (
-    <Card title="Custom fields" actions={<span className="text-xs muted">Shown on this space&apos;s tasks</span>}>
-      <ul className="space-y-1.5">
+    <Card title="Custom fields" actions={<span className="text-sm muted">Shown on this space&apos;s tasks</span>}>
+      <ul className="space-y-2">
         {fields.map((f) => (
-          <li key={f.id} className="flex items-center gap-2 text-sm">
+          <li key={f.id} className="flex items-center gap-2 text-base">
             <Input aria-label="Field name" className="min-w-0 flex-1 py-1" defaultValue={f.name}
               onBlur={(e) => e.target.value.trim() && e.target.value !== f.name && apply([{ op: "update", entity: "custom_field", id: f.id, fields: { name: e.target.value.trim() } }], { quiet: true })} />
-            <span className="w-16 text-xs muted">{KIND_LABEL[f.kind]}</span>
+            <span className="w-16 text-sm muted">{KIND_LABEL[f.kind]}</span>
             {f.kind === "select" ? (
-              <Input aria-label="Choices" className="w-40 py-1 text-xs" defaultValue={f.options.join(", ")}
+              <Input aria-label="Choices" className="w-40 py-1 text-sm" defaultValue={f.options.join(", ")}
                 onBlur={(e) => { const o = parseOptions(e.target.value); if (o.length && o.join() !== f.options.join()) void apply([{ op: "update", entity: "custom_field", id: f.id, fields: { options: o } }], { quiet: true }); }} />
             ) : null}
-            <button type="button" aria-label={`Delete ${f.name}`} className="text-xs muted"
-              onClick={() => { if (confirm(`Delete the field ${f.name}? Values on tasks are kept but hidden.`)) void apply([{ op: "delete", entity: "custom_field", id: f.id }], { label: "Field deleted" }); }}>✕</button>
+            <IconButton icon="x" label={`Delete ${f.name}`}
+              onClick={() => { if (confirm(`Delete the field ${f.name}? Values on tasks are kept but hidden.`)) void apply([{ op: "delete", entity: "custom_field", id: f.id }], { label: "Field deleted" }); }} />
           </li>
         ))}
       </ul>
@@ -77,7 +77,7 @@ export function ApplyTemplate({ space }: { space: Space }) {
         </Field>
         <Field label="Dates count from"><Input type="date" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
       </div>
-      <p className="mt-2 text-xs muted">
+      <p className="mt-2 text-sm muted">
         {[tpl.deliverables.length && `${tpl.deliverables.length} deliverables`, tpl.tasks.length && `${tpl.tasks.length} tasks`, tpl.routines.length && `${tpl.routines.length} routines`].filter(Boolean).join(", ")}.
         Everything is added to what is already here and can be changed or undone.
       </p>

@@ -7,7 +7,7 @@ import { suggestHealth } from "@/lib/health";
 import { formatDate, startOfWeek, todayIn } from "@/lib/dates";
 import type { Decision, Health, RaidItem, Space, StatusUpdate } from "@/lib/types";
 import { useUi } from "../shell/ui-state";
-import { Badge, Button, Card, cx, Empty, Field, HealthDot, Input, Menu, Modal, Select, Tabs, Textarea } from "../ui";
+import { Badge, Button, Card, cx, Empty, Field, HealthDot, Icon, Input, Menu, Modal, Select, Tabs, Textarea, HEALTH_WORD } from "../ui";
 import { Attachments } from "../Attachments";
 
 const RAID_STATUS: Record<RaidItem["kind"], RaidItem["status"][]> = {
@@ -33,12 +33,12 @@ export function Raid({ space }: { space: Space }) {
           { id: "assumption", label: `Assumptions (${data.raid.filter((r) => r.space_id === space.id && r.kind === "assumption").length})` },
         ]} />
         <div className="mb-4 flex gap-2">
-          {kind === "risk" ? <Button size="sm" onClick={() => openAi({ action: "risks_propose", spaceId: space.id, focus: { entity: "space", id: space.id } })}>✨ Propose risks</Button> : null}
+          {kind === "risk" ? <Button size="sm" onClick={() => openAi({ action: "risks_propose", spaceId: space.id, focus: { entity: "space", id: space.id } })}><Icon name="sparkles" /> Propose risks</Button> : null}
           <Button size="sm" tone="primary" onClick={() => setEdit("new")}>New {kind}</Button>
         </div>
       </div>
       {kind === "risk" && risks.length ? (
-        <div className="mb-4 inline-grid grid-cols-[auto_repeat(3,3rem)] gap-1 text-center text-xs" aria-label="Risk heat map">
+        <div className="mb-4 inline-grid grid-cols-[auto_repeat(3,3rem)] gap-1 text-center text-sm" aria-label="Risk heat map">
           <span />{[1, 2, 3].map((i) => <span key={i} className="muted">impact {i}</span>)}
           {[3, 2, 1].map((l) => (
             <div key={l} className="contents">
@@ -46,7 +46,7 @@ export function Raid({ space }: { space: Space }) {
               {[1, 2, 3].map((i) => {
                 const n = risks.filter((r) => r.likelihood === l && r.impact === i).length;
                 const s = l * i;
-                return <span key={i} className={cx("flex h-10 items-center justify-center rounded font-semibold", s >= 6 ? "bg-red-200 dark:bg-red-900/50" : s >= 3 ? "bg-amber-100 dark:bg-amber-900/40" : "bg-emerald-100 dark:bg-emerald-900/40")}>{n || ""}</span>;
+                return <span key={i} className={cx("flex h-10 items-center justify-center rounded-sm font-semibold", s >= 6 ? "bg-bad-soft" : s >= 3 ? "bg-warn-soft" : "bg-ok-soft")}>{n || ""}</span>;
               })}
             </div>
           ))}
@@ -55,12 +55,12 @@ export function Raid({ space }: { space: Space }) {
       {items.length ? (
         <ul className="panel divide-y line">
           {items.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
-              {r.kind === "risk" ? <Badge className={r.score >= 6 ? "bg-red-100 text-red-800" : r.score >= 3 ? "bg-amber-100 text-amber-800" : ""} title="likelihood × impact">{r.score || "—"}</Badge> : null}
+            <li key={r.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-base">
+              {r.kind === "risk" ? <Badge className={r.score >= 6 ? "bg-bad-soft text-bad" : r.score >= 3 ? "bg-warn-soft text-warn" : ""} title="likelihood × impact">{r.score || "—"}</Badge> : null}
               {r.kind === "issue" && r.severity ? <Badge>{r.severity}</Badge> : null}
-              <button type="button" className="min-w-0 flex-1 truncate text-left hover:underline" onClick={() => setEdit(r)}>{r.title}</button>
-              <span className="text-xs muted">{personName(data, r.owner_person_id)}</span>
-              <Select aria-label="Status" className="py-0.5 text-xs" value={r.status} onChange={(e) => apply([{ op: "update", entity: "raid", id: r.id, fields: { status: e.target.value } }])}>
+              <button type="button" className="min-w-0 flex-1 break-words text-left hover:underline min-h-11 underline-offset-4" onClick={() => setEdit(r)}>{r.title}</button>
+              <span className="text-sm muted">{personName(data, r.owner_person_id)}</span>
+              <Select aria-label="Status" className="py-1 text-sm" value={r.status} onChange={(e) => apply([{ op: "update", entity: "raid", id: r.id, fields: { status: e.target.value } }])}>
                 {RAID_STATUS[r.kind].map((s) => <option key={s}>{s}</option>)}
               </Select>
             </li>
@@ -119,17 +119,17 @@ export function Decisions({ spaceId }: { spaceId?: string }) {
   return (
     <div>
       <div className="mb-3 flex justify-end gap-2">
-        <Button size="sm" onClick={() => openAi({ action: "decision_draft", title: "Draft decision records from text" })}>✨ From text</Button>
+        <Button size="sm" onClick={() => openAi({ action: "decision_draft", title: "Draft decision records from text" })}><Icon name="sparkles" /> From text</Button>
         <Button size="sm" tone="primary" onClick={() => setEdit("new")}>New decision</Button>
       </div>
       {rows.length ? (
         <ul className="panel divide-y line">
           {rows.map((d) => (
-            <li key={d.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
-              <Badge className={d.status === "decided" ? "bg-emerald-100 text-emerald-800" : d.status === "reversed" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}>{d.status}</Badge>
-              <button type="button" className="min-w-0 flex-1 truncate text-left hover:underline" onClick={() => setEdit(d)}>{d.title}</button>
-              <span className="text-xs muted">{d.decider ?? ""} {d.decided_on ? formatDate(d.decided_on) : d.needed_by ? `needed by ${formatDate(d.needed_by)}` : ""}</span>
-              <Menu label="⋯" items={[
+            <li key={d.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-base">
+              <Badge className={d.status === "decided" ? "bg-ok-soft text-ok" : d.status === "reversed" ? "bg-bad-soft text-bad" : "bg-warn-soft text-warn"}>{d.status}</Badge>
+              <button type="button" className="min-w-0 flex-1 break-words text-left hover:underline min-h-11 underline-offset-4" onClick={() => setEdit(d)}>{d.title}</button>
+              <span className="text-sm muted">{d.decider ?? ""} {d.decided_on ? formatDate(d.decided_on) : d.needed_by ? `needed by ${formatDate(d.needed_by)}` : ""}</span>
+              <Menu label={<Icon name="ellipsis" />} ariaLabel="More actions" items={[
                 { label: "Mark decided", onClick: () => apply([{ op: "update", entity: "decision", id: d.id, fields: { status: "decided", decided_on: d.decided_on ?? new Date().toISOString().slice(0, 10) } }]) },
                 { label: "Reverse", onClick: () => apply([{ op: "update", entity: "decision", id: d.id, fields: { status: "reversed" } }]) },
                 { label: "Delete", danger: true, onClick: () => apply([{ op: "delete", entity: "decision", id: d.id }], { label: "Moved to Trash" }) },
@@ -163,7 +163,7 @@ function DecisionEditor({ d, spaceId, onClose }: { d: Decision | null; spaceId?:
         <Field label="Needed by"><Input type="date" value={f.needed_by ?? ""} onChange={(e) => set({ needed_by: e.target.value || null })} /></Field>
         <Field label="Decided on"><Input type="date" value={f.decided_on ?? ""} onChange={(e) => set({ decided_on: e.target.value || null })} /></Field>
         <Field label="Space" className="col-span-2"><Select className="w-full" value={f.space_id ?? ""} onChange={(e) => set({ space_id: e.target.value || null })}><option value="">None</option>{data.spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
-        {d?.source_quote ? <p className="col-span-2 border-l-2 border-brand-500 pl-2 text-xs italic">“{d.source_quote}”</p> : null}
+        {d?.source_quote ? <p className="col-span-2 border-l-2 border-brand pl-2 text-sm italic">“{d.source_quote}”</p> : null}
         {d ? <div className="col-span-2"><Attachments entityType="decision" entityId={d.id} /></div> : null}
       </div>
     </Modal>
@@ -190,9 +190,9 @@ export function Updates({ space }: { space: Space }) {
     <div className="grid gap-4 lg:grid-cols-2">
       <Card title={`This week (from ${formatDate(week)})`}>
         <div className="space-y-3">
-          <Field label="Health" hint={sug.health !== f.health ? `Suggested: ${sug.health} — ${sug.reasons.slice(0, 2).join("; ")}` : undefined}>
+          <Field label="Health" hint={sug.health !== f.health ? `Suggested: ${HEALTH_WORD[sug.health].toLowerCase()}, because ${sug.reasons.slice(0, 2).join("; ")}` : undefined}>
             <Select className="w-full" value={f.health} onChange={(e) => setF((x) => ({ ...x, health: e.target.value as Health }))}>
-              <option value="green">Green: on track</option><option value="amber">Amber: at risk</option><option value="red">Red: off track</option>
+              <option value="green">On track</option><option value="amber">At risk</option><option value="red">Off track</option>
             </Select>
           </Field>
           <Field label="Summary"><Textarea rows={3} value={f.summary ?? ""} onChange={(e) => setF((x) => ({ ...x, summary: e.target.value }))} /></Field>
@@ -204,12 +204,12 @@ export function Updates({ space }: { space: Space }) {
       </Card>
       <Card title="Earlier updates">
         {list.filter((u) => u.week_of !== week).length ? (
-          <ul className="space-y-3 text-sm">
+          <ul className="space-y-3 text-base">
             {list.filter((u) => u.week_of !== week).map((u) => (
               <li key={u.id}>
-                <div className="flex items-center gap-2 font-medium"><HealthDot h={u.health} /> Week of {formatDate(u.week_of)}</div>
+                <div className="flex items-center gap-2 font-semibold"><HealthDot h={u.health} /> Week of {formatDate(u.week_of)}</div>
                 {u.summary ? <p className="whitespace-pre-wrap">{u.summary}</p> : null}
-                {u.blockers ? <p className="text-xs text-red-700">Blockers: {u.blockers}</p> : null}
+                {u.blockers ? <p className="text-sm text-bad">Blockers: {u.blockers}</p> : null}
               </li>
             ))}
           </ul>

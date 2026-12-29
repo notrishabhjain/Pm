@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useStore } from "@/lib/data/store";
 import { OPEN_FILTER, TaskList } from "@/components/TaskList";
-import { Button, Input, Menu, Modal, PageHeader, Field, Check } from "@/components/ui";
+import { Button, Check, Field, Icon, Input, Menu, Modal, PageHeader } from "@/components/ui";
 import type { TaskFilters } from "@/lib/types";
 
 /** All tasks, with filters that can be saved as views (FR-TSK-8, FR-SRC-3). */
@@ -28,10 +28,10 @@ function Tasks() {
 
   return (
     <div>
-      <PageHeader title={view ? view.name : "Tasks"} sub={view ? "Saved view" : "Every task, from here and from your phone. ⇄ marks the ones synced with TaskMind."} actions={<>
-        {views.length ? <Menu label="Views ▾" buttonClass="border line px-3 py-1.5" items={[
+      <PageHeader title={view ? view.name : "Tasks"} sub={view ? "Saved view" : "Every task, from here and from your phone."} actions={<>
+        {views.length ? <Menu label="Views" tone="default" items={[
           { label: "All open tasks", onClick: () => { router.push("/tasks"); setFilters(OPEN_FILTER); } },
-          ...views.map((v) => ({ label: `${v.pinned ? "📌 " : ""}${v.name}`, onClick: () => router.push(`/tasks?view=${v.id}`) })),
+          ...views.map((v) => ({ label: v.pinned ? <><Icon name="pin" /> {v.name}</> : v.name, onClick: () => router.push(`/tasks?view=${v.id}`) })),
         ]} /> : null}
         {view ? <>
           <Button onClick={() => apply([{ op: "update", entity: "saved_view", id: view.id, fields: { filters } }], { label: "View updated" })}>Update view</Button>

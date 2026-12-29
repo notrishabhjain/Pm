@@ -10,7 +10,7 @@ import { PRIORITIES, type Deliverable, type DeliverableReview, type DeliverableS
 import { useUi } from "./shell/ui-state";
 import { TaskLine } from "./task/TaskRow";
 import { Attachments } from "./Attachments";
-import { Badge, Button, cx, Empty, Field, Input, Modal, PriorityBadge, Select, Textarea } from "./ui";
+import { Badge, Button, cx, Empty, Field, Icon, IconButton, Input, Modal, PriorityBadge, Select, Textarea } from "./ui";
 
 const DELIVERABLE_STATUS: Record<DeliverableStatus, string> = {
   not_started: "Not started", in_progress: "In progress", in_review: "In review", delivered: "Delivered", accepted: "Accepted", rework: "Rework", dropped: "Dropped",
@@ -43,8 +43,8 @@ export function Deliverables({ spaceId, list }: { spaceId?: string; list?: Deliv
       ) : null}
       {rows.length ? (
         <div className="panel overflow-x-auto">
-          <table className="w-full min-w-[720px] text-sm">
-            <thead><tr className="border-b line text-left text-xs muted"><th className="px-3 py-2">Deliverable</th>{!spaceId ? <th>Project</th> : null}<th>Status</th><th>Due</th><th>Owner</th><th>Progress</th><th /></tr></thead>
+          <table className="sheet-table min-w-[720px] text-base">
+            <thead><tr className="border-b line text-left text-sm muted"><th className="px-3 py-2">Deliverable</th>{!spaceId ? <th>Project</th> : null}<th>Status</th><th>Due</th><th>Owner</th><th>Progress</th><th /></tr></thead>
             <tbody>
               {rows.map((d) => {
                 const tasks = data.tasks.filter((t) => t.deliverable_id === d.id);
@@ -53,21 +53,21 @@ export function Deliverables({ spaceId, list }: { spaceId?: string; list?: Deliv
                 return (
                   <tr key={d.id} className="border-b line">
                     <td className="px-3 py-2">
-                      <button type="button" className="text-left font-medium hover:underline" onClick={() => setEditing(d.id)}>{d.name}</button>
-                      <div className="text-xs muted">{d.type}{d.version > 1 ? ` · v${d.version}` : ""}</div>
+                      <button type="button" className="text-left font-semibold hover:underline min-h-11 underline-offset-4" onClick={() => setEditing(d.id)}>{d.name}</button>
+                      <div className="text-sm muted">{d.type}{d.version > 1 ? ` · v${d.version}` : ""}</div>
                     </td>
-                    {!spaceId ? <td className="text-xs">{spaceName(data, d.space_id)}</td> : null}
+                    {!spaceId ? <td className="text-sm">{spaceName(data, d.space_id)}</td> : null}
                     <td>
-                      <Select aria-label="Status" className="py-0.5 text-xs" value={d.status} onChange={(e) => apply([{ op: "update", entity: "deliverable", id: d.id, fields: { status: e.target.value } }], { label: `${d.name}: ${DELIVERABLE_STATUS[e.target.value as DeliverableStatus]}` })}>
+                      <Select aria-label="Status" className="py-1 text-sm" value={d.status} onChange={(e) => apply([{ op: "update", entity: "deliverable", id: d.id, fields: { status: e.target.value } }], { label: `${d.name}: ${DELIVERABLE_STATUS[e.target.value as DeliverableStatus]}` })}>
                         {Object.entries(DELIVERABLE_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                       </Select>
                     </td>
-                    <td className={cx("text-xs", late && "font-medium text-red-600")}>{d.due_at ? formatDate(toZoned(d.due_at, tz).date) : "—"}</td>
-                    <td className="text-xs">{personName(data, d.owner_person_id) || "Me"}</td>
+                    <td className={cx("text-sm", late && "font-semibold text-bad")}>{d.due_at ? formatDate(toZoned(d.due_at, tz).date) : "—"}</td>
+                    <td className="text-sm">{personName(data, d.owner_person_id) || "Me"}</td>
                     <td>
                       <div className="flex items-center gap-2">
-                        <div className="h-1.5 w-20 rounded bg-black/10"><div className="h-1.5 rounded bg-brand-500" style={{ width: `${pct}%` }} /></div>
-                        <span className="text-xs muted">{pct}%</span>
+                        <div className="h-1.5 w-20 rounded-sm bg-surface-2"><div className="h-1.5 rounded-sm bg-brand" style={{ width: `${pct}%` }} /></div>
+                        <span className="text-sm muted">{pct}%</span>
                       </div>
                     </td>
                     <td className="pr-2"><PriorityBadge p={d.priority} /></td>
@@ -94,8 +94,8 @@ function DeliverableEditor({ id, onClose }: { id: string; onClose: () => void })
   const phases = data.phases.filter((p) => p.space_id === d.space_id);
   return (
     <Modal open wide onClose={onClose} title={d.name} footer={<>
-      <Button size="sm" onClick={() => openAi({ action: "deliverable_criteria", focus: { entity: "deliverable", id: d.id } })}>✨ Draft acceptance criteria</Button>
-      <Button size="sm" onClick={() => openAi({ action: "deliverable_coverage", focus: { entity: "deliverable", id: d.id } })}>✨ Do the tasks cover it?</Button>
+      <Button size="sm" onClick={() => openAi({ action: "deliverable_criteria", focus: { entity: "deliverable", id: d.id } })}><Icon name="sparkles" /> Draft acceptance criteria</Button>
+      <Button size="sm" onClick={() => openAi({ action: "deliverable_coverage", focus: { entity: "deliverable", id: d.id } })}><Icon name="sparkles" /> Do the tasks cover it?</Button>
       <span className="flex-1" />
       <Button tone="danger" size="sm" onClick={async () => { await apply([{ op: "delete", entity: "deliverable", id: d.id }], { label: "Deliverable moved to Trash" }); onClose(); }}>Delete</Button>
       <Button onClick={onClose}>Done</Button>
@@ -114,13 +114,13 @@ function DeliverableEditor({ id, onClose }: { id: string; onClose: () => void })
         <Field label="Acceptance criteria" className="col-span-2"><Textarea rows={5} defaultValue={d.acceptance ?? ""} key={`a${d.acceptance}`} onBlur={(e) => e.target.value !== (d.acceptance ?? "") && save({ acceptance: e.target.value || null })} /></Field>
         <Field label="Notes" className="col-span-2"><Textarea rows={3} defaultValue={d.notes ?? ""} onBlur={(e) => e.target.value !== (d.notes ?? "") && save({ notes: e.target.value || null })} /></Field>
       </div>
-      <h3 className="mb-1 mt-4 text-xs font-semibold uppercase muted">Linked tasks ({tasks.length})</h3>
-      {tasks.length ? tasks.map((t) => <TaskLine key={t.id} t={t} showSpace={false} />) : <p className="text-xs muted">Set a task&apos;s Deliverable field to link it here.</p>}
+      <h3 className="mb-1 mt-4 text-base font-bold tracking-tight">Linked tasks ({tasks.length})</h3>
+      {tasks.length ? tasks.map((t) => <TaskLine key={t.id} t={t} showSpace={false} />) : <p className="text-sm muted">Set a task&apos;s Deliverable field to link it here.</p>}
       <SignOff d={d} />
       <Versions d={d} />
       <div className="mt-4"><Attachments entityType="deliverable" entityId={d.id} /></div>
       {d.delivered_at || d.accepted_at ? (
-        <p className="mt-3 text-xs muted">{d.delivered_at ? `Delivered ${formatDate(toZoned(d.delivered_at, tz).date)}. ` : ""}{d.accepted_at ? `Accepted ${formatDate(toZoned(d.accepted_at, tz).date)}.` : ""}</p>
+        <p className="mt-3 text-sm muted">{d.delivered_at ? `Delivered ${formatDate(toZoned(d.delivered_at, tz).date)}. ` : ""}{d.accepted_at ? `Accepted ${formatDate(toZoned(d.accepted_at, tz).date)}.` : ""}</p>
       ) : null}
     </Modal>
   );
@@ -146,27 +146,27 @@ function SignOff({ d }: { d: Deliverable }) {
   const taken = new Set(reviews.map((r) => r.person_id));
   return (
     <div className="mt-4">
-      <h3 className="mb-1 text-xs font-semibold uppercase muted">Sign-off ({reviews.filter((r) => r.status === "approved").length}/{reviews.length})</h3>
+      <h3 className="mb-1 text-base font-bold tracking-tight">Sign-off ({reviews.filter((r) => r.status === "approved").length}/{reviews.length})</h3>
       {reviews.length ? (
-        <table className="w-full text-sm">
+        <table className="sheet-table text-base">
           <tbody>
             {reviews.map((r) => (
               <tr key={r.id} className="border-b line">
                 <td className="py-1 pr-2">{personName(data, r.person_id)}</td>
                 <td className="pr-2">
-                  <Select aria-label="Decision" className="py-0.5 text-xs" value={r.status} onChange={(e) => save(r, { status: e.target.value }, `${personName(data, r.person_id)}: ${REVIEW_LABEL[e.target.value as DeliverableReview["status"]]}`)}>
+                  <Select aria-label="Decision" className="py-1 text-sm" value={r.status} onChange={(e) => save(r, { status: e.target.value }, `${personName(data, r.person_id)}: ${REVIEW_LABEL[e.target.value as DeliverableReview["status"]]}`)}>
                     {Object.entries(REVIEW_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </Select>
                 </td>
-                <td className="pr-2"><Input type="date" aria-label="Review by" className="py-0.5 text-xs" value={r.review_by ?? ""} onChange={(e) => save(r, { review_by: e.target.value || null })} /></td>
-                <td className="w-full pr-2"><Input aria-label="Note" className="py-0.5 text-xs" placeholder="Note" defaultValue={r.note ?? ""} onBlur={(e) => e.target.value !== (r.note ?? "") && save(r, { note: e.target.value || null })} /></td>
-                <td className="whitespace-nowrap text-xs muted">{r.decided_on ? `on ${formatDate(r.decided_on)}` : ""}</td>
-                <td><button type="button" aria-label="Remove reviewer" className="px-1 text-xs muted" onClick={() => apply([{ op: "delete", entity: "deliverable_review", id: r.id }], { label: "Reviewer removed" })}>✕</button></td>
+                <td className="pr-2"><Input type="date" aria-label="Review by" className="py-1 text-sm" value={r.review_by ?? ""} onChange={(e) => save(r, { review_by: e.target.value || null })} /></td>
+                <td className="w-full pr-2"><Input aria-label="Note" className="py-1 text-sm" placeholder="Note" defaultValue={r.note ?? ""} onBlur={(e) => e.target.value !== (r.note ?? "") && save(r, { note: e.target.value || null })} /></td>
+                <td className="whitespace-nowrap text-sm muted">{r.decided_on ? `on ${formatDate(r.decided_on)}` : ""}</td>
+                <td><IconButton icon="x" label="Remove reviewer" onClick={() => apply([{ op: "delete", entity: "deliverable_review", id: r.id }], { label: "Reviewer removed" })} /></td>
               </tr>
             ))}
           </tbody>
         </table>
-      ) : <p className="text-xs muted">Add the people who must approve this. Giving a date adds a promise they owe you.</p>}
+      ) : <p className="text-sm muted">Add the people who must approve this. Giving a date adds a promise they owe you.</p>}
       <div className="mt-2 flex flex-wrap gap-2">
         <Select aria-label="Reviewer" value={person} onChange={(e) => setPerson(e.target.value)}>
           <option value="">Add reviewer…</option>
@@ -176,13 +176,13 @@ function SignOff({ d }: { d: Deliverable }) {
         <Button size="sm" onClick={add} disabled={!person}>Add</Button>
       </div>
       {allApproved && d.status !== "accepted" ? (
-        <div className="mt-2 flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm dark:bg-emerald-950/30">
+        <div className="mt-2 flex items-center gap-2 rounded-md bg-ok-soft px-3 py-2 text-base">
           <span>Everyone has approved.</span>
           <Button size="sm" tone="primary" onClick={() => apply([{ op: "update", entity: "deliverable", id: d.id, fields: { status: "accepted" } }], { label: `${d.name}: Accepted` })}>Mark accepted</Button>
         </div>
       ) : null}
       {reviews.some((r) => r.status === "changes") && d.status !== "rework" ? (
-        <div className="mt-2 flex items-center gap-2 text-sm text-amber-700">
+        <div className="mt-2 flex items-center gap-2 text-base text-warn">
           <span>Changes were asked for.</span>
           <Button size="sm" onClick={() => apply([{ op: "update", entity: "deliverable", id: d.id, fields: { status: "rework" } }], { label: `${d.name}: Rework` })}>Mark rework</Button>
         </div>
@@ -203,15 +203,15 @@ function Versions({ d }: { d: Deliverable }) {
   };
   return (
     <div className="mt-4">
-      <h3 className="mb-1 text-xs font-semibold uppercase muted">Versions</h3>
+      <h3 className="mb-1 text-base font-bold tracking-tight">Versions</h3>
       {versions.length ? (
-        <ul className="space-y-1 text-sm">
+        <ul className="space-y-1 text-base">
           {versions.map((v) => (
             <li key={v.id} className="flex items-baseline gap-2">
               <Badge>v{v.version}</Badge>
-              <span className="min-w-0 flex-1 truncate">{v.note ?? ""}</span>
-              {v.link ? <a href={v.link} target="_blank" rel="noreferrer noopener" className="text-xs text-brand-600">Open</a> : null}
-              <span className="text-xs muted">{fmtDay(v.created_at)}</span>
+              <span className="min-w-0 flex-1 break-words">{v.note ?? ""}</span>
+              {v.link ? <a href={v.link} target="_blank" rel="noreferrer noopener" className="text-sm text-brand inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline">Open</a> : null}
+              <span className="text-sm muted">{fmtDay(v.created_at)}</span>
             </li>
           ))}
         </ul>

@@ -16,7 +16,7 @@ import { rankBetween } from "@/lib/rank";
 import { ITEM_TYPES, ITEM_TYPE_LABEL } from "@/lib/methodology";
 import { CATEGORIES, CATEGORY_LABEL, KIND_LABEL, KINDS, PRIORITIES, type Task, type WorkKind } from "@/lib/types";
 import { useUi } from "../shell/ui-state";
-import { Badge, Button, Drawer, Field, Input, Menu, Select, Textarea, InlineText } from "../ui";
+import { Badge, Button, Drawer, Field, Icon, InlineText, Input, Menu, Select, Textarea } from "../ui";
 import { TaskLine } from "./TaskRow";
 import { CustomFields, History, Links, TimeBlock } from "./TaskDrawerParts";
 
@@ -28,13 +28,13 @@ export function TaskDrawer() {
   const close = () => openTask(null);
   if (!taskId) return null;
   if (!t) {
-    return <Drawer open onClose={close} title="Task"><p className="text-sm muted">This task is not here any more (deleted, or still loading).</p></Drawer>;
+    return <Drawer open onClose={close} title="Task"><p className="text-base muted">This task is not here any more (deleted, or still loading).</p></Drawer>;
   }
   return (
     <Drawer open onClose={close} title={
       <div className="flex items-center gap-2">
-        <span className="truncate">{t.title}</span>
-        <Menu label="✨ AI" items={[
+        <span className="break-words">{t.title}</span>
+        <Menu tone="ghost" label={<><Icon name="sparkles" />AI</>} items={[
           { label: "Fill in details and classify", onClick: () => openAi({ action: "task_enrich", focus: { entity: "task", id: t.id } }) },
           { label: "Break into sub-tasks", onClick: () => openAi({ action: "task_breakdown", focus: { entity: "task", id: t.id } }) },
           { label: "Sharpen title, estimate and priority", onClick: () => openAi({ action: "task_improve", focus: { entity: "task", id: t.id } }) },
@@ -114,14 +114,14 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
     <div className="space-y-4">
       <InlineText value={t.title} ariaLabel="Title" className="text-lg font-semibold" onSave={(v) => v && save({ title: v })} />
       {needsTidy(t.title, ownNames) ? (
-        <div className="flex flex-wrap items-center gap-2 text-xs muted">
+        <div className="flex flex-wrap items-center gap-2 text-sm muted">
           <span>Tidier heading:</span>
-          <strong className="min-w-0 font-medium text-[var(--ink)]">{tidyTitle(t.title, 80, ownNames).title}</strong>
+          <strong className="min-w-0 font-semibold text-ink">{tidyTitle(t.title, 80, ownNames).title}</strong>
           <Button size="sm" onClick={() => save({ title: tidyTitle(t.title, 80, ownNames).title, ...(!(t.notes ?? "").trim() ? { notes: t.title } : {}) }, "Heading tidied")}>Use it</Button>
         </div>
       ) : null}
       {t.tm_inbox ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-white/5">
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-brand bg-brand-soft px-3 py-2 text-base">
           <span className="min-w-0 flex-1">New from TaskMind, waiting for your decision.</span>
           <Button size="sm" tone="primary" onClick={() => save({ tm_inbox: false, planned_for: today, focus_on: today }, "On today's list")}>Today</Button>
           <Button size="sm" onClick={() => setList("later")}>Later</Button>
@@ -129,8 +129,8 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
         </div>
       ) : null}
       {looksDone([t]).length ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm dark:border-emerald-800 dark:bg-emerald-950/30">
-          <span className="min-w-0 flex-1">Is this done? {looksDoneQuote(t.notes) ? <span className="block text-xs italic muted">{looksDoneQuote(t.notes)}</span> : null}</span>
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-ok bg-ok-soft px-3 py-2 text-base">
+          <span className="min-w-0 flex-1">Is this done? {looksDoneQuote(t.notes) ? <span className="block text-sm italic muted">{looksDoneQuote(t.notes)}</span> : null}</span>
           <Button size="sm" tone="primary" onClick={() => complete(t)}>Yes, done</Button>
           <Button size="sm" onClick={() => save({ tags: t.tags.filter((x) => x !== LOOKS_DONE) }, "Still open")}>Not yet</Button>
         </div>
@@ -139,35 +139,35 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
         <Button size="sm" onClick={() => openFollowUp({ task: t.id })}>{t.category === "waiting" ? "Follow up" : "Let them know"}</Button>
       ) : null}
       {t.evidence ? (
-        <p className="border-l-2 border-brand-500 pl-2 text-xs italic muted">
+        <p className="border-l-2 border-brand pl-2 text-sm italic muted">
           “{t.evidence}”{t.source_label ? <span className="not-italic"> · {t.source_label}</span> : null}
         </p>
       ) : null}
 
-      <section aria-label="Description" className="space-y-1.5">
+      <section aria-label="Description" className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold uppercase muted">Description</h3>
+          <h3 className="text-base font-bold tracking-tight">Description</h3>
           {aiReady.data?.hasKey ? (
-            <Button size="sm" tone="ghost" disabled={filling} onClick={fill}>{filling ? "Filling in…" : "✨ Fill in details"}</Button>
+            <Button size="sm" tone="ghost" disabled={filling} onClick={fill}>{filling ? "Filling in…" : <><Icon name="sparkles" />Fill in details</>}</Button>
           ) : null}
         </div>
         <Textarea rows={4} value={notes} placeholder="What is this, why does it matter, and what is the next step?"
           onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (t.notes ?? "") && save({ notes: notes || null })} />
-        {t.ai_enriched_at ? <p className="text-[11px] muted">✨ Details filled in by AI on {fmtStamp(t.ai_enriched_at)}. Edit anything; it is yours now.</p> : null}
+        {t.ai_enriched_at ? <p className="text-sm muted"><Icon name="sparkles" /> Details filled in by AI on {fmtStamp(t.ai_enriched_at)}. Edit anything; it is yours now.</p> : null}
       </section>
 
-      <section aria-label="Classification" className="rounded-lg border line p-3">
-        <h3 className="mb-2 text-xs font-semibold uppercase muted">Where it stands</h3>
+      <section aria-label="Classification" className="inset">
+        <h3 className="mb-2 text-base font-bold tracking-tight">Where it stands</h3>
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2" role="group" aria-label="List">
-            <div className="mb-1 text-xs font-medium muted">List</div>
-            <div className="inline-flex overflow-hidden rounded-lg border line text-sm">
+            <div className="mb-1 text-sm font-semibold muted">List</div>
+            <div className="flex w-max max-w-full gap-1 rounded-xl bg-surface p-1">
               {(["active", "waiting", "later"] as TaskListId[]).map((l) => (
                 <button key={l} type="button" aria-pressed={listNow === l} onClick={() => listNow !== l && setList(l)}
-                  className={`px-3 py-1.5 ${listNow === l ? "bg-brand-600 font-medium text-white" : "hover:bg-black/5 dark:hover:bg-white/5"}`}>{LIST_LABEL[l]}</button>
+                  className={`min-h-11 rounded-full px-4 text-base font-semibold ${listNow === l ? "bg-brand-soft text-brand" : "text-soft hover:text-ink"}`}>{LIST_LABEL[l]}</button>
               ))}
             </div>
-            <p className="mt-1 text-[11px] muted">
+            <p className="mt-1 text-sm muted">
               {listNow === "confirm" ? "Decide it with the buttons above." : listNow === "done" ? "Finished. Pick a list to reopen it." : listNow === "later" ? "Out of Today until you plan it or it falls due." : listNow === "waiting" ? "With somebody else. It comes back to you when you move it." : "Yours to do."}
             </p>
           </div>
@@ -207,8 +207,8 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
               </Select>
             )}
           </Field>
-          <Field label="Due date" className="col-span-2 sm:col-span-1">
-            <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-1">
+          <Field label="Due date" className="col-span-2">
+            <div className="grid grid-cols-2 gap-2">
               <Input type="date" className="min-w-0" value={due?.date ?? ""} onChange={(e) => {
                 if (!e.target.value) save({ due_at: null, due_has_time: false });
                 else save(dueToIso(e.target.value, t.due_has_time ? due?.time ?? null : null, tz));
@@ -227,8 +227,8 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
         </div>
       </section>
 
-      <details className="rounded-lg border line p-3">
-        <summary className="cursor-pointer text-xs font-semibold uppercase muted">Planning, repeats, tags and more</summary>
+      <details className="inset">
+        <summary className="cursor-pointer text-base font-bold tracking-tight">Planning, repeats, tags and more</summary>
         <div className="mt-3 space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <Field label="Reminder">
@@ -294,8 +294,8 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
             ) : null}
           </div>
 
-          <fieldset className="rounded-lg border line p-3">
-            <legend className="px-1 text-xs font-medium muted">Waiting on someone</legend>
+          <fieldset className="inset">
+            <legend className="px-1 text-sm font-semibold muted">Waiting on someone</legend>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Person">
                 <Select className="w-full" value={t.waiting_person_id ?? ""} onChange={(e) => {
@@ -348,7 +348,7 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
 
 
       <section>
-        <h3 className="mb-1 text-xs font-semibold uppercase muted">Sub-tasks</h3>
+        <h3 className="mb-1 text-base font-bold tracking-tight">Sub-tasks</h3>
         {kids.map((k) => <TaskLine key={k.id} t={k} showSpace={false} />)}
         {t.parent_task_id === null || t.item_type !== "subtask" ? (
           <div className="mt-1 flex gap-2">
@@ -362,17 +362,17 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
 
       <Attachments entityType="task" entityId={t.id} />
 
-      <section className="rounded-lg border line p-3 text-sm">
-        <h3 className="mb-1 text-xs font-semibold uppercase muted">TaskMind</h3>
+      <section className="inset text-base">
+        <h3 className="mb-1 text-base font-bold tracking-tight">TaskMind</h3>
         {link && link.state !== "unlinked" ? (
           <div className="flex flex-wrap items-center gap-2">
             <Badge>{link.state === "pending" ? "Waiting for the phone" : link.state === "paused" ? "Paused" : "Linked"}</Badge>
-            <span className="text-xs muted">Changes here reach the phone at its next sync, and back.</span>
+            <span className="text-sm muted">Changes here reach the phone at its next sync, and back.</span>
             <Button size="sm" onClick={async () => { const { error } = await supabase.rpc("pm_tm_resync", { p_task: t.id }); if (!error) void 0; }}>Send again</Button>
             <Button size="sm" tone="ghost" onClick={() => supabase.rpc("pm_tm_unlink", { p_task: t.id })}>Unlink</Button>
           </div>
         ) : (
-          <p className="text-xs muted">
+          <p className="text-sm muted">
             {t.space_id && data.spaces.find((s) => s.id === t.space_id)?.tm_sync === false
               ? "This space does not sync with TaskMind."
               : "Not linked. New tasks in syncing spaces are offered to TaskMind automatically."}
@@ -382,7 +382,7 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
 
       <History id={t.id} />
 
-      <div className="flex justify-between border-t line pt-3 text-xs muted">
+      <div className="flex justify-between border-t line pt-3 text-sm muted">
         <span>Made {formatDate(t.created_at.slice(0, 10))} · {t.source_type === "pm" ? "here" : `from ${t.source_type}`}{t.reschedule_count ? ` · rescheduled ${t.reschedule_count}×` : ""}</span>
         <Button tone="danger" size="sm" onClick={async () => { await remove(t); openTask(null); }}>Delete</Button>
       </div>

@@ -25,13 +25,17 @@ export default function PeoplePage() {
           {list.map((p) => {
             const o = openWith(p.id);
             return (
-              <li key={p.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
-                <Link href={`/people/${p.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">{p.name}</Link>
-                {p.importance === "key" ? <Badge className="bg-amber-100 text-amber-800">key</Badge> : null}
-                <span className="text-xs muted">{[p.role, p.organisation].filter(Boolean).join(", ")}</span>
-                {o.owe ? <Badge title="I owe them">I owe {o.owe}</Badge> : null}
-                {o.owed ? <Badge title="They owe me">owes me {o.owed}</Badge> : null}
-                {o.waiting ? <Badge title="Tasks waiting on them">waiting {o.waiting}</Badge> : null}
+              <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-base">
+                <Link href={`/people/${p.id}`} className="block min-w-[10rem] flex-1 break-words font-semibold underline-offset-4 hover:underline">
+                  {p.name}
+                  <span className="block text-sm font-normal muted">{[p.role, p.organisation].filter(Boolean).join(", ") || "No role yet"}</span>
+                </Link>
+                <span className="flex flex-wrap gap-2">
+                  {p.importance === "key" ? <Badge className="bg-warn-soft text-warn">Key person</Badge> : null}
+                  {o.owe ? <Badge title="I owe them">I owe {o.owe}</Badge> : null}
+                  {o.owed ? <Badge title="They owe me">Owes me {o.owed}</Badge> : null}
+                  {o.waiting ? <Badge title="Tasks waiting on them">Waiting {o.waiting}</Badge> : null}
+                </span>
               </li>
             );
           })}

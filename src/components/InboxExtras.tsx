@@ -16,7 +16,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTaskActions } from "@/lib/data/actions";
 import { newFromPhone, useMaybes } from "@/lib/data/maybes";
 import { LOOKS_DONE, looksDone, looksDoneQuote } from "@/lib/followUp";
-import { Badge, Button, Card, Check, Empty } from "./ui";
+import { Badge, Button, Card, Check, Empty, Icon } from "./ui";
 
 /**
  * FR-SYN-9: TaskMind's "maybes" (things it found but was not sure were tasks).
@@ -64,17 +64,17 @@ function MaybeItem({ m }: { m: TmMaybe }) {
   };
   return (
     <li className="px-2 py-3">
-      <p className="text-xs font-medium text-amber-700 dark:text-amber-300">Is this a task?</p>
-      <div className="mt-0.5 whitespace-normal break-words text-sm font-medium">{m.title}</div>
-      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs muted">
+      <p className="text-sm font-semibold text-warn">Is this a task?</p>
+      <div className="mt-1 whitespace-normal break-words text-base font-semibold">{m.title}</div>
+      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm muted">
         <span>{m.source_label ?? m.source_type}</span>
         {m.occurred_at ? <span>· {fmtStamp(m.occurred_at)}</span> : null}
         {m.due_at ? <span>· due {formatDue(m.due_at, false, tz)}</span> : null}
         {m.confidence != null ? <Badge>{Math.round(m.confidence * 100)}% sure</Badge> : null}
       </div>
-      {m.notes ? <p className="mt-1.5 whitespace-pre-wrap break-words text-xs">{m.notes}</p> : null}
-      {m.evidence ? <p className="mt-1.5 whitespace-pre-wrap break-words border-l-2 border-brand-500 pl-2 text-xs italic muted">“{m.evidence}”</p> : null}
-      <div className="mt-2 flex flex-wrap gap-1.5">
+      {m.notes ? <p className="mt-2 whitespace-pre-wrap break-words text-sm">{m.notes}</p> : null}
+      {m.evidence ? <p className="mt-2 whitespace-pre-wrap break-words border-l-2 border-brand pl-2 text-sm italic muted">“{m.evidence}”</p> : null}
+      <div className="mt-2 flex flex-wrap gap-2">
         <Button size="sm" tone="primary" disabled={busy} onClick={() => decide("APPROVED")}>Add to my tasks</Button>
         <Button size="sm" tone="ghost" disabled={busy} onClick={() => decide("REJECTED")}>Not a task</Button>
       </div>
@@ -88,10 +88,10 @@ function LooksDoneItem({ t }: { t: Task }) {
   const quote = looksDoneQuote(t.notes);
   return (
     <li>
-      <p className="px-2 pt-3 text-xs font-medium text-emerald-700 dark:text-emerald-300">Is this done?</p>
+      <p className="px-2 pt-3 text-sm font-semibold text-ok">Is this done?</p>
       <TaskLine t={t} />
-      {quote ? <p className="ml-9 mr-2 whitespace-pre-wrap break-words border-l-2 border-emerald-500 pl-2 text-xs italic muted">{quote}</p> : null}
-      <div className="mt-2 flex flex-wrap gap-1.5 px-2 pb-2.5 pl-9">
+      {quote ? <p className="ml-9 mr-2 whitespace-pre-wrap break-words border-l-2 border-ok pl-2 text-sm italic muted">{quote}</p> : null}
+      <div className="mt-2 flex flex-wrap gap-2 px-2 pb-3 sm:pl-9">
         <Button size="sm" tone="primary" onClick={() => complete(t)}>Yes, done</Button>
         <Button size="sm" tone="ghost" onClick={() => update(t, { tags: t.tags.filter((x) => x !== LOOKS_DONE) }, `Still open: ${t.title}`)}>Not yet</Button>
       </div>
@@ -139,23 +139,23 @@ function Suggestion({ s }: { s: AiSuggestion }) {
     if (res) await mark("applied");
   };
   return (
-    <Card title={<span>✨ {s.title} <Badge className="ml-1">{fmtStamp(s.created_at)}</Badge></span>}
+    <Card title={<span><Icon name="sparkles" /> {s.title} <Badge className="ml-1">{fmtStamp(s.created_at)}</Badge></span>}
       actions={<>
         <Button size="sm" onClick={() => mark("dismissed")}>Dismiss</Button>
         <Button size="sm" tone="primary" disabled={!picked.size} onClick={accept}>Apply {picked.size}</Button>
       </>}>
       {s.proposals.length ? (
-        <ul className="space-y-1.5">
+        <ul className="space-y-2">
           {s.proposals.map((p, i) => (
-            <li key={i} className="text-sm">
+            <li key={i} className="text-base">
               <Check checked={picked.has(i)} onChange={(v) => setPicked((x) => { const n = new Set(x); if (v) n.add(i); else n.delete(i); return n; })}
-                label={<span>{describeProposal(p, refs, data)}{p.reason ? <span className="block text-xs muted">{p.reason}</span> : null}</span>} />
+                label={<span>{describeProposal(p, refs, data)}{p.reason ? <span className="block text-sm muted">{p.reason}</span> : null}</span>} />
             </li>
           ))}
         </ul>
-      ) : <p className="text-sm muted">Nothing to suggest this time.</p>}
-      {s.dropped.length ? <p className="mt-2 text-xs muted">{s.dropped.length} suggestion{s.dropped.length === 1 ? " was" : "s were"} left out because they did not check out.</p> : null}
-      <p className="mt-2 text-xs muted">Made in the background with your key. Nothing changed until you apply.</p>
+      ) : <p className="text-base muted">Nothing to suggest this time.</p>}
+      {s.dropped.length ? <p className="mt-2 text-sm muted">{s.dropped.length} suggestion{s.dropped.length === 1 ? " was" : "s were"} left out because they did not check out.</p> : null}
+      <p className="mt-2 text-sm muted">Made in the background with your key. Nothing changed until you apply.</p>
     </Card>
   );
 }
@@ -179,7 +179,7 @@ export function ToDecide({ limit }: { limit?: number } = {}) {
   const sure = tasks.length, unsure = maybes?.length ?? 0;
   const captured = limit ? data.inbox.filter((i) => !i.triaged_at).length : 0;
   const total = finished.length + sure + unsure + captured;
-  if (!total) return limit ? null : isLoading ? <p className="text-sm muted">Loading…</p>
+  if (!total) return limit ? null : isLoading ? <p className="text-base muted">Loading…</p>
     : <Empty>Nothing to decide. New tasks from your phone, and the ones it is not sure about, show up here.</Empty>;
   const last = data.tasks.filter((t) => onDay(t, today)).sort(dayOrder).at(-1)?.focus_rank ?? null;
 
@@ -198,24 +198,24 @@ export function ToDecide({ limit }: { limit?: number } = {}) {
 
   return (
     <section aria-label="To decide" className={limit ? undefined : "mb-6"}>
-      <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-semibold">To decide<span className="ml-1.5 text-sm font-normal muted">{total}</span></h2>
-        <span className="flex items-center gap-1.5">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-semibold">To decide<span className="ml-2 text-base font-normal muted">{total}</span></h2>
+        <span className="flex items-center gap-2">
           {sure > 1 ? <>
             <Button size="sm" title="Keep every new task on your list, with no day" onClick={() => apply(keep(all), { label: `Kept ${all.length} on your list` })}>Keep all new</Button>
             <Button size="sm" onClick={() => apply(later(all), { label: `${all.length} kept for later` })}>All for later</Button>
           </> : null}
-          {limit && total > ended.length + shown.length + asked.length ? <Link href="/inbox" className="text-sm text-brand-600 hover:underline">See all →</Link> : null}
+          {limit && total > ended.length + shown.length + asked.length ? <Link href="/inbox" className="text-base text-brand inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline">See all</Link> : null}
         </span>
       </div>
-      <p className="mb-2 text-xs muted">From TaskMind on your phone. Decide here or there; it counts in both.</p>
-      {ended.length || shown.length || asked.length ? <ul className="panel divide-y line">
+      <p className="mb-2 text-sm muted">From TaskMind on your phone. Decide here or there; it counts in both.</p>
+      {ended.length || shown.length || asked.length ? <ul className="panel divide-y line px-3">
         {ended.map((t) => <LooksDoneItem key={t.id} t={t} />)}
         {shown.map((t) => (
           <li key={t.id}>
             <TaskLine t={t} full />
             {/* the choices on their own row, so the title keeps the full width on a phone */}
-            <div className="flex flex-wrap gap-1.5 px-2 pb-2.5 pl-9">
+            <div className="flex flex-wrap gap-2 px-2 pb-3 sm:pl-9">
               <Button size="sm" tone="primary" onClick={() => apply(todayOps([t.id]), { label: `Today: ${t.title}` })}>Today</Button>
               <Button size="sm" onClick={() => apply(later([t.id]), { label: `Later: ${t.title}` })}>Later</Button>
               <Button size="sm" onClick={() => apply(keep([t.id]), { label: `Kept: ${t.title}` })} title="Keep it on your list with no day">Keep</Button>
@@ -225,7 +225,7 @@ export function ToDecide({ limit }: { limit?: number } = {}) {
         ))}
         {asked.map((m) => <MaybeItem key={m.id} m={m} />)}
       </ul> : null}
-      {captured ? <p className="mt-2 text-sm"><Link className="text-brand-600 hover:underline" href="/inbox?tab=captured">{captured} captured note{captured === 1 ? "" : "s"} to sort →</Link></p> : null}
+      {captured ? <p className="mt-2 text-base"><Link className="text-brand inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline" href="/inbox?tab=captured">{captured} captured note{captured === 1 ? "" : "s"} to sort</Link></p> : null}
     </section>
   );
 }

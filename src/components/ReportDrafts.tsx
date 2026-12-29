@@ -22,17 +22,17 @@ export function ReportSections({ report }: { report: Report }) {
     <>
       {report.sections.map((s) => (
         <section key={s.id} className="mb-5">
-          <h3 className="mb-2 border-b line pb-1 text-sm font-semibold">{s.title}</h3>
+          <h3 className="mb-2 border-b line pb-1 text-base font-semibold">{s.title}</h3>
           {s.kind === "stats" && s.stats ? (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{s.stats.map((x) => <div key={x.label} className="rounded-lg bg-black/[0.03] px-3 py-2 dark:bg-white/5"><div className="text-xs muted">{x.label}</div><div className="text-lg font-semibold">{x.value}</div></div>)}</div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{s.stats.map((x) => <div key={x.label} className="rounded-md bg-surface-2 px-3 py-2"><div className="text-sm muted">{x.label}</div><div className="text-lg font-semibold">{x.value}</div></div>)}</div>
           ) : s.kind === "table" && s.rows?.length ? (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead><tr className="text-left text-xs muted">{s.columns?.map((c) => <th key={c} className="py-1 pr-3">{c}</th>)}</tr></thead>
+              <table className="sheet-table text-base">
+                <thead><tr className="text-left text-sm muted">{s.columns?.map((c) => <th key={c} className="py-1 pr-3">{c}</th>)}</tr></thead>
                 <tbody>{s.rows.map((r, i) => <tr key={i} className="border-t line">{r.map((c, j) => <td key={j} className="py-1 pr-3 align-top">{c}</td>)}</tr>)}</tbody>
               </table>
             </div>
-          ) : s.kind === "text" && s.text ? <p className="whitespace-pre-wrap text-sm">{s.text}</p> : <p className="text-sm muted">{s.empty ?? "Nothing in this period."}</p>}
+          ) : s.kind === "text" && s.text ? <p className="whitespace-pre-wrap text-base">{s.text}</p> : <p className="text-base muted">{s.empty ?? "Nothing in this period."}</p>}
         </section>
       ))}
     </>
@@ -61,13 +61,13 @@ export function ReportDrafts({ openId }: { openId: string | null }) {
             <ul className="space-y-1">
               {drafts.map((d) => (
                 <li key={d.id}>
-                  <button className={`w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-black/5 dark:hover:bg-white/10 ${d.id === sel ? "bg-black/5 dark:bg-white/10" : ""}`}
+                  <button className={`w-full rounded-md px-2 py-2 text-left text-base hover:bg-surface-2 ${d.id === sel ? "bg-surface-2" : ""}`}
                     onClick={() => { setSel(d.id); router.replace(`/reports?draft=${d.id}`); }}>
                     <div className="flex items-center gap-2">
-                      <span className="truncate font-medium">{d.name}</span>
-                      {!d.reviewed_at ? <Badge className="ml-auto bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">New</Badge> : null}
+                      <span className="break-words font-semibold">{d.name}</span>
+                      {!d.reviewed_at ? <Badge className="ml-auto bg-blue-soft text-blue">New</Badge> : null}
                     </div>
-                    <div className="text-xs muted">{d.as_of_day} · {PERIOD_LABEL[d.preset as PeriodPreset] ?? d.preset}</div>
+                    <div className="text-sm muted">{d.as_of_day} · {PERIOD_LABEL[d.preset as PeriodPreset] ?? d.preset}</div>
                   </button>
                 </li>
               ))}
@@ -107,8 +107,8 @@ function DraftView({ draft }: { draft: ReportDraft }) {
   if (!report) {
     return (
       <Card title={draft.name}>
-        <p className="text-sm muted">The template behind this draft was deleted. What it said when it was first opened:</p>
-        {draft.content_md ? <pre className="mt-2 whitespace-pre-wrap text-sm">{draft.content_md}</pre> : <Empty>Nothing was saved.</Empty>}
+        <p className="text-base muted">The template behind this draft was deleted. What it said when it was first opened:</p>
+        {draft.content_md ? <pre className="mt-2 whitespace-pre-wrap text-base">{draft.content_md}</pre> : <Empty>Nothing was saved.</Empty>}
       </Card>
     );
   }
@@ -126,14 +126,14 @@ function DraftView({ draft }: { draft: ReportDraft }) {
         <Button onClick={() => navigator.clipboard.writeText(toMarkdown(report))}>Copy</Button>
         <Button tone="ghost" onClick={() => save({ content_md: toMarkdown(report), built_at: new Date().toISOString() })} title="Keep what it says now as the snapshot">Rebuild</Button>
       </div>
-      <p className="no-print mb-2 text-xs muted">
+      <p className="no-print mb-2 text-sm muted">
         Prepared {draft.as_of_day} for {period.from} to {period.to}. It shows your data as it is now; nothing has been sent.
         {draft.built_at ? ` Snapshot kept ${fmtStamp(draft.built_at)}.` : ""}
         {tpl?.sections.includes("narrative") ? " Add a narrative in Build a report with this template." : ""}
       </p>
       <article className="panel p-6">
         <h2 className="text-xl font-semibold">{report.title}</h2>
-        <p className="mb-4 text-sm muted">{report.subtitle}</p>
+        <p className="mb-4 text-base muted">{report.subtitle}</p>
         <ReportSections report={report} />
       </article>
     </div>
@@ -147,7 +147,7 @@ function Schedules() {
   }
   return (
     <Card title="Schedules">
-      <p className="mb-2 text-xs muted">A draft is prepared in your time zone when it is due. You review it and send it yourself.</p>
+      <p className="mb-2 text-sm muted">A draft is prepared in your time zone when it is due. You review it and send it yourself.</p>
       <ul className="space-y-3">{data.reportTemplates.map((t) => <ScheduleRow key={t.id} tpl={t} />)}</ul>
     </Card>
   );
@@ -162,14 +162,14 @@ function ScheduleRow({ tpl }: { tpl: ReportTemplate }) {
     setOpen(false);
   };
   return (
-    <li className="text-sm">
+    <li className="text-base">
       <div className="flex items-center gap-2">
-        <span className="truncate font-medium">{tpl.name}</span>
+        <span className="break-words font-semibold">{tpl.name}</span>
         <Button size="sm" className="ml-auto" onClick={() => setOpen(!open)}>{open ? "Close" : "Edit"}</Button>
       </div>
-      <div className="text-xs muted">{describeSchedule(tpl.schedule)}</div>
+      <div className="text-sm muted">{describeSchedule(tpl.schedule)}</div>
       {open ? (
-        <div className="mt-2 space-y-2 rounded-lg border line p-2">
+        <div className="mt-2 space-y-2 inset">
           <Field label="How often">
             <Select className="w-full" value={s.freq} onChange={(e) => setS({ ...s, freq: e.target.value as ReportSchedule["freq"] })}>
               <option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="daily">Every weekday</option>

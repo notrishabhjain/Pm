@@ -10,7 +10,7 @@ import { compareRank, rankBetween } from "@/lib/rank";
 import { formatDue } from "@/lib/dates";
 import { PRIORITIES, type Priority, type Space, type Task, type WorkflowStatus } from "@/lib/types";
 import { useUi } from "../shell/ui-state";
-import { Badge, Check, cx, Menu, PriorityBadge, Select } from "../ui";
+import { Badge, Check, cx, Icon, IconButton, Menu, PriorityBadge, Select } from "../ui";
 
 type Lane = "none" | "priority" | "assignee" | "epic";
 
@@ -74,7 +74,7 @@ export function Board({ space }: { space: Space }) {
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-base">
         {usesSprints || data.sprints.some((s) => s.space_id === space.id) ? (
           <Select aria-label="Sprint" value={sprintFilter} onChange={(e) => setSprintFilter(e.target.value)}>
             <option value="all">All items</option>
@@ -93,7 +93,7 @@ export function Board({ space }: { space: Space }) {
       <div className="space-y-4">
         {lanes.map((ln) => (
           <div key={ln.key}>
-            {ln.label ? <h3 className="mb-1 text-xs font-semibold uppercase muted">{ln.label}</h3> : null}
+            {ln.label ? <h3 className="mb-1 text-base font-bold tracking-tight">{ln.label}</h3> : null}
             <div className="flex gap-3 overflow-x-auto pb-2">
               {cols.map((s) => (
                 <Column key={s.id} status={s} lane={ln.key} space={space} sprintId={sprintFilter !== "all" && sprintFilter !== "none" ? sprintFilter : null}
@@ -116,16 +116,16 @@ function Column({ status, lane, tasks, total, statuses, space, sprintId, laneFie
   const over = status.wip_limit != null && total > status.wip_limit;
   const pts = tasks.reduce((s, t) => s + (t.story_points ?? 0), 0);
   return (
-    <section aria-label={status.name} className={cx("flex w-72 shrink-0 flex-col rounded-xl bg-black/[0.03] p-2 dark:bg-white/[0.03]", isOver && "ring-2 ring-brand-500")}>
-      <header className="mb-2 flex items-center justify-between px-1">
-        <h3 className={cx("text-sm font-semibold", over && "text-red-600")}>
+    <section aria-label={status.name} className={cx("flex w-[19rem] shrink-0 flex-col rounded-xl bg-surface-2 p-3", isOver && "ring-2 ring-brand")}>
+      <header className="mb-2 flex items-center justify-between pl-2">
+        <h3 className={cx("text-base font-semibold", over && "text-bad")}>
           {status.name} <span className="font-normal muted">{total}{status.wip_limit != null ? `/${status.wip_limit}` : ""}</span>
-          {over ? <span className="ml-1 text-xs" role="img" aria-label="Over WIP limit">⚠</span> : null}
+          {over ? <span className="ml-1 text-sm" role="img" aria-label="Over WIP limit"><Icon name="triangle-alert" className="size-4" /></span> : null}
         </h3>
         <div className="flex items-center gap-1">
-          {pts ? <span className="text-xs muted">{pts} pts</span> : null}
-          <button type="button" aria-label={`Add to ${status.name}`} className="rounded px-1 text-sm muted hover:bg-black/5"
-            onClick={() => openQuickAdd({ space_id: space.id, status_id: status.id, sprint_id: sprintId, ...laneFields })}>＋</button>
+          {pts ? <span className="text-sm muted">{pts} pts</span> : null}
+          <IconButton icon="plus" label={`Add to ${status.name}`}
+            onClick={() => openQuickAdd({ space_id: space.id, status_id: status.id, sprint_id: sprintId, ...laneFields })} />
         </div>
       </header>
       <div ref={setNodeRef} className="flex min-h-24 flex-1 flex-col gap-2">
@@ -148,12 +148,12 @@ function Card({ t, container, statuses }: { t: Task; container: string; statuses
   return (
     <article ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} {...attributes} {...listeners}
       aria-label={t.title}
-      className={cx("panel cursor-grab touch-none p-2 text-sm shadow-sm hover:shadow", isDragging && "opacity-40", t.category === "done" && "opacity-70")}>
+      className={cx("cursor-grab touch-none rounded-lg bg-surface p-3 text-base", isDragging && "opacity-40", t.category === "done" && "opacity-70")}>
       <div className="flex items-start gap-1">
-        <button type="button" className={cx("min-w-0 flex-1 text-left hover:underline", t.category === "done" && "line-through")}
+        <button type="button" className={cx("min-h-11 min-w-0 flex-1 break-words text-left font-semibold leading-snug hover:underline", t.category === "done" && "line-through")}
           onClick={() => openTask(t.id)} onPointerDown={(e) => e.stopPropagation()}>{t.title}</button>
         <div onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-          <Menu label="⋯" items={[
+          <Menu label={<Icon name="ellipsis" />} ariaLabel="More actions" items={[
             ...statuses.filter((s) => s.id !== t.status_id).map((s) => ({ label: `Move to ${s.name}`, onClick: () => apply([{ op: "update", entity: "task", id: t.id, fields: { status_id: s.id } }], { label: `${t.title} → ${s.name}` }) })),
             "sep" as const,
             ...sprints.filter((s) => s.id !== t.sprint_id).map((s) => ({ label: `To ${s.name}`, onClick: () => apply([{ op: "update", entity: "task", id: t.id, fields: { sprint_id: s.id } }], { label: `Into ${s.name}` }) })),
@@ -162,14 +162,14 @@ function Card({ t, container, statuses }: { t: Task; container: string; statuses
           ]} />
         </div>
       </div>
-      <div className="mt-1.5 flex flex-wrap items-center gap-1">
+      <div className="mt-2 flex flex-wrap items-center gap-1">
         <PriorityBadge p={t.priority} />
         {t.item_type !== "task" ? <Badge>{t.item_type}</Badge> : null}
         {t.story_points != null ? <Badge title="Story points">{t.story_points} pts</Badge> : null}
         {kids.length ? <Badge title="Sub-tasks">{kids.filter((k) => k.category === "done").length}/{kids.length}</Badge> : null}
-        {t.due_at ? <span className={cx("text-[11px]", isTaskOverdue(t, tz) ? "font-medium text-red-600" : "muted")}>{formatDue(t.due_at, t.due_has_time, tz)}</span> : null}
-        {assignee ? <span className="ml-auto rounded-full bg-brand-100 px-1.5 text-[10px] font-semibold text-brand-700" title={assignee}>{assignee.split(" ").map((w) => w[0]).join("").slice(0, 2)}</span> : null}
-        {t.category === "waiting" && t.waiting_person_id ? <span className="text-[11px] text-amber-700">⏳ {personName(data, t.waiting_person_id)}</span> : null}
+        {t.due_at ? <span className={cx("text-sm", isTaskOverdue(t, tz) ? "font-semibold text-bad" : "muted")}>{formatDue(t.due_at, t.due_has_time, tz)}</span> : null}
+        {assignee ? <span className="ml-auto grid size-8 place-items-center rounded-full bg-brand-soft text-sm font-semibold text-brand" title={assignee}>{assignee.split(" ").map((w) => w[0]).join("").slice(0, 2)}</span> : null}
+        {t.category === "waiting" && t.waiting_person_id ? <span className="text-sm text-warn"><Icon name="hourglass" className="size-4" /> {personName(data, t.waiting_person_id)}</span> : null}
       </div>
     </article>
   );

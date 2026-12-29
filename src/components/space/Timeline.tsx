@@ -5,7 +5,7 @@ import { useStore } from "@/lib/data/store";
 import { tzOf } from "@/lib/data/select";
 import { addDays, todayIn } from "@/lib/dates";
 import type { Phase, Space } from "@/lib/types";
-import { Badge, Button, Card, Check, Field, Input, Modal, Textarea } from "../ui";
+import { Badge, Button, Card, Check, Field, IconButton, Input, Modal, Textarea } from "../ui";
 import { Gantt } from "./Gantt";
 
 type Crit = Phase["entry_criteria"][number];
@@ -36,12 +36,12 @@ export function Timeline({ space }: { space: Space }) {
           {phases.map((p) => {
             const exitDone = p.exit_criteria.filter((c) => c.done).length;
             return (
-              <li key={p.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
-                <span className="font-medium">{p.name}</span>
-                <Input type="date" className="w-36" aria-label="Start" value={p.start_on ?? ""} onChange={(e) => apply([{ op: "update", entity: "phase", id: p.id, fields: { start_on: e.target.value || null } }], { quiet: true })} />
-                <Input type="date" className="w-36" aria-label="End" value={p.end_on ?? ""} onChange={(e) => apply([{ op: "update", entity: "phase", id: p.id, fields: { end_on: e.target.value || null } }], { quiet: true })} />
-                <Badge className={p.gate_state === "passed" ? "bg-emerald-100 text-emerald-800" : p.gate_state === "failed" ? "bg-red-100 text-red-800" : ""}>gate {p.gate_state}</Badge>
-                <span className="text-xs muted">exit {exitDone}/{p.exit_criteria.length}</span>
+              <li key={p.id} className="flex flex-wrap items-center gap-2 py-2 text-base">
+                <span className="font-semibold">{p.name}</span>
+                <Input type="date" className="w-40" aria-label="Start" value={p.start_on ?? ""} onChange={(e) => apply([{ op: "update", entity: "phase", id: p.id, fields: { start_on: e.target.value || null } }], { quiet: true })} />
+                <Input type="date" className="w-40" aria-label="End" value={p.end_on ?? ""} onChange={(e) => apply([{ op: "update", entity: "phase", id: p.id, fields: { end_on: e.target.value || null } }], { quiet: true })} />
+                <Badge className={p.gate_state === "passed" ? "bg-ok-soft text-ok" : p.gate_state === "failed" ? "bg-bad-soft text-bad" : ""}>gate {p.gate_state}</Badge>
+                <span className="text-sm muted">exit {exitDone}/{p.exit_criteria.length}</span>
                 <span className="flex-1" />
                 <Button size="sm" onClick={() => setGate(p)}>Gate…</Button>
               </li>
@@ -73,12 +73,12 @@ function GateEditor({ p, onClose }: { p: Phase; onClose: () => void }) {
     const [t, setT] = useState("");
     return (
       <div>
-        <h4 className="mb-1 text-xs font-semibold uppercase muted">{label}</h4>
+        <h4 className="mb-1 text-base font-bold tracking-tight">{label}</h4>
         {items.map((c, i) => (
-          <div key={i} className="flex items-center gap-2 py-0.5">
+          <div key={i} className="flex items-center gap-2 py-1">
             <Check label={c.text} checked={c.done} onChange={(v) => set(items.map((x, j) => (j === i ? { ...x, done: v } : x)))} />
-            <label className="ml-auto flex items-center gap-1 text-[11px] muted"><input type="checkbox" checked={!!c.mandatory} onChange={(e) => set(items.map((x, j) => (j === i ? { ...x, mandatory: e.target.checked } : x)))} />must</label>
-            <button type="button" aria-label="Remove" className="text-xs muted" onClick={() => set(items.filter((_, j) => j !== i))}>✕</button>
+            <label className="ml-auto flex items-center gap-2 text-sm muted"><input type="checkbox" checked={!!c.mandatory} onChange={(e) => set(items.map((x, j) => (j === i ? { ...x, mandatory: e.target.checked } : x)))} />must</label>
+            <IconButton icon="x" label="Remove" onClick={() => set(items.filter((_, j) => j !== i))} />
           </div>
         ))}
         <Input className="mt-1" placeholder="Add a criterion and press Enter" value={t} onChange={(e) => setT(e.target.value)}

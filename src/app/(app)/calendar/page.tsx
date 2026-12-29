@@ -9,7 +9,7 @@ import { addDays, addMonths, dueToIso, endOfMonth, formatTime, startOfMonth, sta
 import type { Task } from "@/lib/types";
 import { useUi } from "@/components/shell/ui-state";
 import { DraggableTaskRow } from "@/components/task/TaskRow";
-import { Button, cx, PageHeader, Tabs } from "@/components/ui";
+import { Button, cx, Icon, PageHeader, Tabs } from "@/components/ui";
 
 /** Calendar (FR-CAL-1..3, FR-PLN-2): time blocks, tasks, promises and deliverables by date; drag to reschedule. */
 export default function CalendarPage() {
@@ -50,28 +50,28 @@ export default function CalendarPage() {
   return (
     <div>
       <PageHeader title="Calendar" sub={title} actions={<>
-        <Button onClick={() => step(-1)} aria-label="Previous">←</Button>
+        <Button onClick={() => step(-1)} aria-label="Previous"><Icon name="chevron-left" /></Button>
         <Button onClick={() => setAnchor(today)}>Today</Button>
-        <Button onClick={() => step(1)} aria-label="Next">→</Button>
+        <Button onClick={() => step(1)} aria-label="Next"><Icon name="chevron-right" /></Button>
       </>} />
       <Tabs label="View" value={mode} onChange={setMode} tabs={[{ id: "week", label: "Week" }, { id: "month", label: "Month" }]} />
-      <div className={cx("grid gap-2", mode === "week" ? "grid-cols-1 md:grid-cols-7" : "grid-cols-7")}>
+      <div className={cx("grid gap-2", mode === "week" ? "grid-cols-1 lg:grid-cols-7" : "grid-cols-7")}>
         {days.map((d) => (
           <Day key={d} day={d} today={today} dim={mode === "month" && d.slice(5, 7) !== anchor.slice(5, 7)} compact={mode === "month"}>
             {mode === "week" ? blocksOn(d).map((t) => (
-              <button key={`b${t.id}`} type="button" onClick={() => openTask(t.id)} className="block w-full truncate rounded bg-brand-50 px-1 text-left text-[11px] text-brand-800 dark:bg-brand-900/30 dark:text-brand-100">
-                ⏱ {formatTime(toZoned(t.block_start!, tz).time, data.profile?.clock24)} {t.title}
+              <button key={`b${t.id}`} type="button" onClick={() => openTask(t.id)} className="rj-hue-rose block w-full break-words rounded-sm bg-hue-soft p-2 min-h-11 max-lg:py-3 text-left text-sm font-semibold text-hue">
+                <Icon name="clock" className="size-4" /> {formatTime(toZoned(t.block_start!, tz).time, data.profile?.clock24)} {t.title}
               </button>
             )) : null}
-            {delOn(d).map((x) => <Link key={x.id} href={`/s/${x.space_id}?tab=deliverables`} className="block truncate rounded bg-brand-100 px-1 text-[11px] text-brand-800">◆ {x.name}</Link>)}
-            {comOn(d).map((c) => <Link key={c.id} href={`/commitments?id=${c.id}`} className="block truncate rounded bg-amber-100 px-1 text-[11px] text-amber-900">{c.direction === "owe" ? "I owe" : "Owed"}: {c.what}</Link>)}
+            {delOn(d).map((x) => <Link key={x.id} href={`/s/${x.space_id}?tab=deliverables`} className="rj-hue-blue block break-words rounded-sm bg-hue-soft p-2 min-h-11 max-lg:py-3 text-sm font-semibold text-hue"><Icon name="package" className="size-4" /> {x.name}</Link>)}
+            {comOn(d).map((c) => <Link key={c.id} href={`/commitments?id=${c.id}`} className="rj-hue-indigo block break-words rounded-sm bg-hue-soft p-2 min-h-11 max-lg:py-3 text-sm font-semibold text-hue">{c.direction === "owe" ? "I owe" : "Owed"}: {c.what}</Link>)}
             {mode === "week"
-              ? tasksOn(d).map((t) => <DraggableTaskRow key={t.id} t={t} showSpace={false} compact extra={t.due_has_time ? <span className="text-[10px] muted">{formatTime(toZoned(t.due_at!, tz).time, data.profile?.clock24)}</span> : null} />)
+              ? tasksOn(d).map((t) => <DraggableTaskRow key={t.id} t={t} showSpace={false} compact extra={t.due_has_time ? <span className="text-sm muted">{formatTime(toZoned(t.due_at!, tz).time, data.profile?.clock24)}</span> : null} />)
               : (() => {
                 const ts = tasksOn(d);
                 return <>
-                  {ts.slice(0, 3).map((t) => <button key={t.id} type="button" onClick={() => openTask(t.id)} className="block w-full truncate text-left text-[11px] hover:underline">{t.title}</button>)}
-                  {ts.length > 3 ? <span className="text-[11px] muted">+{ts.length - 3} more</span> : null}
+                  {ts.slice(0, 3).map((t) => <button key={t.id} type="button" onClick={() => openTask(t.id)} className="block w-full truncate text-left text-sm hover:underline min-h-11 underline-offset-4">{t.title}</button>)}
+                  {ts.length > 3 ? <span className="text-sm muted">+{ts.length - 3} more</span> : null}
                 </>;
               })()}
           </Day>
@@ -86,9 +86,9 @@ function Day({ day, today, dim, compact, children }: { day: string; today: strin
   const d = new Date(`${day}T12:00:00`);
   return (
     <section ref={setNodeRef} aria-label={d.toDateString()}
-      className={cx("panel p-1.5", compact ? "min-h-20" : "min-h-12 md:min-h-64", day === today && "ring-2 ring-brand-500", dim && "opacity-50", isOver && "bg-brand-50 dark:bg-white/10")}>
-      <div className="mb-1 text-xs font-medium">{compact ? d.getDate() : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric" })}</div>
-      <div className="space-y-0.5">{children}</div>
+      className={cx("rounded-md bg-surface p-2", compact ? "min-h-20" : "min-h-12 lg:min-h-64", day === today && "ring-2 ring-brand", dim && "bg-transparent", isOver && "bg-brand-soft")}>
+      <div className="mb-1 text-sm font-semibold">{compact ? d.getDate() : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric" })}</div>
+      <div className="space-y-1">{children}</div>
     </section>
   );
 }

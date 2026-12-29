@@ -7,7 +7,7 @@ import { describeRule, isValidRule } from "@/lib/recurrence";
 import { todayIn } from "@/lib/dates";
 import { supabase } from "@/lib/supabase";
 import { PRIORITIES, type Priority, type Routine, type RoutineItem } from "@/lib/types";
-import { Badge, Button, Card, Check, Empty, Field, Input, Modal, Select } from "@/components/ui";
+import { Badge, Button, Card, Check, Empty, Field, Icon, IconButton, Input, Modal, Select } from "@/components/ui";
 
 const RULES = [
   { id: "DAILY", label: "Every day" }, { id: "WEEKLY", label: "Every week" }, { id: "CUSTOM:2W", label: "Every 2 weeks" },
@@ -30,15 +30,15 @@ export function Routines({ spaceId }: { spaceId?: string | null }) {
   return (
     <Card title="Routines" actions={<>
       <Button size="sm" onClick={runNow} title="Make any checklists that are due now">Run due</Button>
-      <Button size="sm" tone="primary" onClick={() => setEdit("new")}>＋ Routine</Button>
+      <Button size="sm" tone="primary" onClick={() => setEdit("new")}><Icon name="plus" /> Routine</Button>
     </>}>
       {list.length ? (
         <ul className="space-y-1">
           {list.map((r) => (
-            <li key={r.id} className="flex items-center gap-2 rounded-lg px-1 py-1 text-sm hover:bg-black/5 dark:hover:bg-white/5">
+            <li key={r.id} className="flex items-center gap-2 rounded-md px-1 py-1 text-base hover:bg-surface-2">
               <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setEdit(r)}>
-                <span className="block truncate">{r.name}</span>
-                <span className="block text-xs muted">{describeRule(r.rule)} · next {r.next_on} · {r.items.length} item{r.items.length === 1 ? "" : "s"}
+                <span className="block break-words">{r.name}</span>
+                <span className="block text-sm muted">{describeRule(r.rule)} · next {r.next_on} · {r.items.length} item{r.items.length === 1 ? "" : "s"}
                   {spaceId === undefined && r.space_id ? ` · ${data.spaces.find((s) => s.id === r.space_id)?.name ?? ""}` : ""}</span>
               </button>
               {!r.active ? <Badge>paused</Badge> : null}
@@ -96,8 +96,8 @@ function RoutineEditor({ routine, spaceId, onClose, save, tz }: {
         <div className="flex items-end pb-2"><Check label="Active" checked={active} onChange={setActive} /></div>
       </div>
       <div className="mt-4">
-        <div className="mb-1 text-sm font-medium">Checklist</div>
-        <ul className="space-y-1.5">
+        <div className="mb-1 text-base font-semibold">Checklist</div>
+        <ul className="space-y-2">
           {items.map((it, i) => (
             <li key={i} className="flex items-center gap-2">
               <Input aria-label="Item" className="min-w-0 flex-1" value={it.title} onChange={(e) => setItem(i, { title: e.target.value })} placeholder="Item" />
@@ -105,12 +105,12 @@ function RoutineEditor({ routine, spaceId, onClose, save, tz }: {
               <Select aria-label="Priority" value={it.priority ?? "P2"} onChange={(e) => setItem(i, { priority: e.target.value as Priority })}>
                 {PRIORITIES.map((p) => <option key={p}>{p}</option>)}
               </Select>
-              <button type="button" aria-label="Remove item" className="text-xs muted" onClick={() => setItems(items.filter((_, j) => j !== i))}>✕</button>
+              <IconButton icon="x" label="Remove item" onClick={() => setItems(items.filter((_, j) => j !== i))} />
             </li>
           ))}
         </ul>
-        <Button size="sm" className="mt-2" onClick={() => setItems([...items, { title: "" }])}>＋ Item</Button>
-        <p className="mt-2 text-xs muted">The number is how many days after the routine&apos;s date the item is due. If the app was not opened for a while, only the latest missed checklist is made.</p>
+        <Button size="sm" className="mt-2" onClick={() => setItems([...items, { title: "" }])}><Icon name="plus" /> Item</Button>
+        <p className="mt-2 text-sm muted">The number is how many days after the routine&apos;s date the item is due. If the app was not opened for a while, only the latest missed checklist is made.</p>
       </div>
     </Modal>
   );
