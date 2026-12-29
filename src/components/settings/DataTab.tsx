@@ -52,12 +52,12 @@ export function DataTab() {
   };
   return (
     <Card title="Export everything">
-      <p className="mb-3 text-sm muted">Every table of yours, including deleted items still in Trash, and the files attached to items. Your AI key is not included.</p>
+      <p className="mb-3 text-base muted">Every table of yours, including deleted items still in Trash, and the files attached to items. Your AI key is not included.</p>
       <div className="flex flex-wrap gap-2">
         <Button tone="primary" onClick={() => exportAll(true)} disabled={!!busy}>Download zip (data and files)</Button>
         <Button onClick={() => exportAll(false)} disabled={!!busy}>Data only (JSON)</Button>
       </div>
-      {busy ? <p role="status" className="mt-2 text-sm muted">{busy}</p> : null}
+      {busy ? <p role="status" className="mt-2 text-base muted">{busy}</p> : null}
     </Card>
   );
 }

@@ -14,11 +14,11 @@ export function ConfigMissing() {
     <main className="mx-auto max-w-lg p-8">
       <div className="panel p-6">
         <h1 className="mb-2 text-lg font-semibold">Settings needed</h1>
-        <p className="mb-3 text-sm muted">This deployment is missing its Supabase settings, so it cannot sign you in yet. Add these environment variables in Vercel (or <code>.env.local</code>) and redeploy:</p>
-        <ul className="mb-3 list-disc pl-5 font-mono text-sm">
+        <p className="mb-3 text-base muted">This deployment is missing its Supabase settings, so it cannot sign you in yet. Add these environment variables in Vercel (or <code>.env.local</code>) and redeploy:</p>
+        <ul className="mb-3 list-disc pl-5 font-mono text-base">
           {missingConfig.map((m) => <li key={m}>{m}</li>)}
         </ul>
-        <p className="text-sm muted">Use the same Supabase project as TaskMind. See SETUP.md for the full steps.</p>
+        <p className="text-base muted">Use the same Supabase project as TaskMind. See SETUP.md for the full steps.</p>
       </div>
     </main>
   );
@@ -60,7 +60,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   return (
     <SessionCtx.Provider value={session}>
       {bootError ? (
-        <div role="alert" className="bg-red-50 px-4 py-2 text-sm text-red-800">
+        <div role="alert" className="bg-bad-soft px-4 py-2 text-base text-bad">
           The database is not ready: {bootError}. Run the migrations (see SETUP.md).
         </div>
       ) : null}

@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { useStore } from "@/lib/data/store";
 import { buildRequest, describeProposal, proposalsToOps, type Refs } from "@/lib/ai/context";
 import { useUi } from "../shell/ui-state";
-import { Button, Check, Modal, Spinner, Textarea } from "../ui";
+import { Button, Check, Icon, Modal, Spinner, Textarea } from "../ui";
 
 interface Reply extends AiResult { call_id: string | null; model?: string; tokens?: number; ms?: number }
 
@@ -90,7 +90,7 @@ export function AiPanel() {
     ? "What should it work on?" : undefined);
 
   return (
-    <Modal open onClose={close} wide title={<span>✨ {ai.title ?? action.label}</span>}
+    <Modal open onClose={close} wide title={<span><Icon name="sparkles" /> {ai.title ?? action.label}</span>}
       footer={
         stage === "result" && reply?.proposals.length ? (
           <>
@@ -107,25 +107,25 @@ export function AiPanel() {
       {stage === "compose" || stage === "error" ? (
         <div className="space-y-3">
           {ask ? (
-            <label className="block text-sm">
-              <span className="mb-1 block text-xs font-medium muted">{ask}</span>
+            <label className="block text-base">
+              <span className="mb-1 block text-sm font-semibold muted">{ask}</span>
               <Textarea rows={ai.source ? 3 : 5} value={input} onChange={(e) => setInput(e.target.value)} autoFocus
                 placeholder={action.id === "command" ? "e.g. Move all P1 Payments tasks to Sprint 12" : action.quotes ? "Paste text (English, Hindi or Hinglish)" : ""} />
             </label>
           ) : null}
-          <p className="text-xs muted">
+          <p className="text-sm muted">
             Sends {preview?.count ?? 0} item{preview?.count === 1 ? "" : "s"} to your own AI provider
             {preview?.dropped ? `; ${preview.dropped} from never-send spaces are left out` : ""}
             {data.profile?.ai_redact !== false ? "; phone numbers and email addresses are masked" : ""}.{" "}
-            <button type="button" className="text-brand-600 underline" onClick={() => setShowPreview((v) => !v)}>{showPreview ? "Hide" : "See exactly what is sent"}</button>
+            <button type="button" className="text-brand inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline" onClick={() => setShowPreview((v) => !v)}>{showPreview ? "Hide" : "See exactly what is sent"}</button>
           </p>
           {showPreview && preview ? (
-            <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-black/5 p-3 text-[11px] dark:bg-white/5">{`SYSTEM\n${preview.system}\n\nUSER\n${preview.user}`}</pre>
+            <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-md bg-surface-2 p-3 text-sm">{`SYSTEM\n${preview.system}\n\nUSER\n${preview.user}`}</pre>
           ) : null}
           {err ? (
-            <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-200">
+            <div role="alert" className="rounded-md bg-bad-soft p-3 text-base text-bad">
               {err.text}
-              {err.code === "no_key" ? <> <Link href="/settings?tab=ai" className="font-medium underline" onClick={close}>Add your key</Link></> : null}
+              {err.code === "no_key" ? <> <Link href="/settings?tab=ai" className="font-semibold underline tap" onClick={close}>Add your key</Link></> : null}
             </div>
           ) : null}
         </div>
@@ -134,7 +134,7 @@ export function AiPanel() {
       ) : reply ? (
         <div className="space-y-3">
           {reply.answer ? (
-            <div className="whitespace-pre-wrap rounded-lg bg-black/5 p-3 text-sm dark:bg-white/5">
+            <div className="whitespace-pre-wrap rounded-md bg-surface-2 p-3 text-base">
               {reply.answer}
               {action.kind !== "changeset" ? (
                 <div className="mt-2"><Button size="sm" onClick={() => navigator.clipboard.writeText(reply.answer)}>Copy</Button></div>
@@ -144,31 +144,31 @@ export function AiPanel() {
           {reply.proposals.length ? (
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <h3 className="text-sm font-semibold">Proposed changes</h3>
-                <div className="flex gap-2 text-xs">
-                  <button type="button" className="text-brand-600" onClick={() => setPicked(new Set(reply.proposals.map((_, i) => i)))}>All</button>
-                  <button type="button" className="text-brand-600" onClick={() => setPicked(new Set())}>None</button>
+                <h3 className="text-base font-semibold">Proposed changes</h3>
+                <div className="flex gap-2 text-sm">
+                  <button type="button" className="text-brand inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline" onClick={() => setPicked(new Set(reply.proposals.map((_, i) => i)))}>All</button>
+                  <button type="button" className="text-brand inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline" onClick={() => setPicked(new Set())}>None</button>
                 </div>
               </div>
               <ul className="space-y-2">
                 {reply.proposals.map((p, i) => (
-                  <li key={i} className="rounded-lg border line p-2">
+                  <li key={i} className="inset">
                     <Check checked={picked.has(i)} onChange={(v) => setPicked((s) => { const n = new Set(s); if (v) n.add(i); else n.delete(i); return n; })}
-                      label={<span className="text-sm">{refs ? describeProposal(p, refs, data) : p.entity}</span>} />
-                    {p.reason ? <p className="ml-6 mt-1 text-xs muted">Why: {p.reason}</p> : null}
-                    {p.quote ? <p className="ml-6 mt-1 border-l-2 border-brand-500 pl-2 text-xs italic">“{p.quote}”</p> : null}
+                      label={<span className="text-base">{refs ? describeProposal(p, refs, data) : p.entity}</span>} />
+                    {p.reason ? <p className="ml-6 mt-1 text-sm muted">Why: {p.reason}</p> : null}
+                    {p.quote ? <p className="ml-6 mt-1 border-l-2 border-brand pl-2 text-sm italic">“{p.quote}”</p> : null}
                   </li>
                 ))}
               </ul>
             </div>
-          ) : action.kind === "changeset" ? <p className="text-sm muted">No changes proposed.</p> : null}
+          ) : action.kind === "changeset" ? <p className="text-base muted">No changes proposed.</p> : null}
           {reply.dropped.length ? (
-            <details className="text-xs muted">
+            <details className="text-sm muted">
               <summary>{reply.dropped.length} proposal{reply.dropped.length === 1 ? " was" : "s were"} set aside by the checks</summary>
               <ul className="mt-1 list-disc pl-5">{reply.dropped.map((d, i) => <li key={i}>{d.why}</li>)}</ul>
             </details>
           ) : null}
-          <p className="text-[11px] muted">{reply.model}{reply.tokens ? ` · ${reply.tokens.toLocaleString()} tokens` : ""}{reply.ms ? ` · ${(reply.ms / 1000).toFixed(1)} s` : ""}</p>
+          <p className="text-sm muted">{reply.model}{reply.tokens ? ` · ${reply.tokens.toLocaleString()} tokens` : ""}{reply.ms ? ` · ${(reply.ms / 1000).toFixed(1)} s` : ""}</p>
         </div>
       ) : null}
     </Modal>

@@ -39,14 +39,14 @@ export default function ResetPage() {
     <main className="flex min-h-screen items-center justify-center p-4">
       <form onSubmit={save} className="panel w-full max-w-sm space-y-3 p-6">
         <h1 className="text-lg font-semibold">Choose a new password</h1>
-        {!ready ? <p className="text-sm muted">Open this page from the link in the reset email.</p> : (
+        {!ready ? <p className="text-base muted">Open this page from the link in the reset email.</p> : (
           <>
             <Field label="New password"><Input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
             <Field label="Again"><Input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
             <Button tone="primary" type="submit" className="w-full" disabled={busy}>Save password</Button>
           </>
         )}
-        {msg ? <p role="alert" className="text-sm text-red-600">{msg}</p> : null}
+        {msg ? <p role="alert" className="text-base text-bad">{msg}</p> : null}
       </form>
     </main>
   );

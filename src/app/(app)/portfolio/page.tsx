@@ -15,7 +15,7 @@ import { compareRank, rankBetween } from "@/lib/rank";
 import { formatDate, toZoned } from "@/lib/dates";
 import type { Domain, Health, Space } from "@/lib/types";
 import { useUi } from "@/components/shell/ui-state";
-import { Button, Check, cx, Empty, HealthDot, PageHeader, Select } from "@/components/ui";
+import { Button, Check, cx, Empty, HEALTH_WORD, HealthDot, Icon, PageHeader, Select } from "@/components/ui";
 
 const STATUS_LABEL: Record<Space["status"], string> = { idea: "Idea", planned: "Planned", active: "Active", on_hold: "On hold", done: "Done", cancelled: "Cancelled" };
 
@@ -55,17 +55,17 @@ function Portfolio() {
       <PageHeader title="Portfolio" sub="The order is your ranking. The top three active projects count most in Today's suggestions."
         actions={<>
           <Check label="Show done and archived" checked={showAll} onChange={setShowAll} />
-          <Button onClick={() => openAi({ action: "portfolio_attention" })}>✨ What needs attention?</Button>
+          <Button onClick={() => openAi({ action: "portfolio_attention" })}><Icon name="sparkles" /> What needs attention?</Button>
           <Button tone="primary" onClick={() => setCreating({ kind: "project", domain: "work" })}>New project</Button>
         </>} />
       {projects.length ? (
         <>
         {/* a phone gets one card per project; the full table needs a wider screen */}
-        <ul className="space-y-2 sm:hidden">{projects.map((p, i) => <ProjectCard key={p.id} s={p} index={i} />)}</ul>
-        <div className="panel overflow-x-auto max-sm:hidden">
-          <table className="w-full min-w-[760px] text-sm">
+        <ul className="space-y-2 lg:hidden">{projects.map((p, i) => <ProjectCard key={p.id} s={p} index={i} />)}</ul>
+        <div className="panel overflow-x-auto max-lg:hidden">
+          <table className="sheet-table min-w-[760px] text-base">
             <thead>
-              <tr className="border-b line text-left text-xs muted">
+              <tr className="border-b line text-left text-sm muted">
                 <th className="w-6" /><th className="py-2">Project</th><th>Status</th><th>Health</th><th>Suggested</th><th>Open</th><th>Overdue</th><th>Next deliverable</th><th>Target</th>
               </tr>
             </thead>
@@ -93,32 +93,32 @@ function ProjectRow({ s, index }: { s: Space; index: number }) {
     [dels, data.raid, data.commitments, s.id, tz]);
   return (
     <tr ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cx("border-b line", isDragging && "opacity-40")}>
-      <td className="pl-2"><button type="button" aria-label={`Drag to rank ${s.name}`} className="cursor-grab touch-none muted" {...attributes} {...listeners}>⋮⋮</button></td>
+      <td className="pl-2"><button type="button" aria-label={`Drag to rank ${s.name}`} className="grid size-11 cursor-grab touch-none place-items-center rounded-full text-faint hover:text-ink" {...attributes} {...listeners}><Icon name="grip-vertical" /></button></td>
       <td className="py-2">
-        <Link href={`/s/${s.id}`} className="font-medium hover:underline">{index + 1}. {s.name}</Link>
-        <div className="text-xs muted">{METHODOLOGY_LABEL[s.methodology]}{s.goal ? ` · ${s.goal}` : ""}</div>
+        <Link href={`/s/${s.id}`} className="font-semibold hover:underline inline-flex min-h-11 items-center underline-offset-4">{index + 1}. {s.name}</Link>
+        <div className="text-sm muted">{METHODOLOGY_LABEL[s.methodology]}{s.goal ? ` · ${s.goal}` : ""}</div>
       </td>
       <td>
-        <Select aria-label="Status" value={s.status} className="py-0.5 text-xs" onChange={(e) => apply([{ op: "update", entity: "space", id: s.id, fields: { status: e.target.value } }])}>
+        <Select aria-label="Status" value={s.status} onChange={(e) => apply([{ op: "update", entity: "space", id: s.id, fields: { status: e.target.value } }])}>
           {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </Select>
       </td>
       <td>
         <div className="flex items-center gap-1">
           <HealthDot h={s.health} />
-          <Select aria-label="Health" value={s.health} className="py-0.5 text-xs" onChange={(e) => apply([{ op: "update", entity: "space", id: s.id, fields: { health: e.target.value } }])}>
-            {(["green", "amber", "red"] as Health[]).map((h) => <option key={h} value={h}>{h}</option>)}
+          <Select aria-label="Health" value={s.health} onChange={(e) => apply([{ op: "update", entity: "space", id: s.id, fields: { health: e.target.value } }])}>
+            {(["green", "amber", "red"] as Health[]).map((h) => <option key={h} value={h}>{HEALTH_WORD[h]}</option>)}
           </Select>
         </div>
       </td>
       <td title={sug.reasons.join("\n") || "Nothing flagged"}>
-        <span className="inline-flex items-center gap-1 text-xs"><HealthDot h={sug.health} />{sug.health !== s.health ? <span className="text-amber-700">differs</span> : <span className="muted">same</span>}</span>
-        {sug.reasons[0] ? <div className="max-w-48 truncate text-[11px] muted">{sug.reasons[0]}</div> : null}
+        <span className="inline-flex items-center gap-1 text-sm"><HealthDot h={sug.health} />{sug.health !== s.health ? <span className="text-warn">differs</span> : <span className="muted">same</span>}</span>
+        {sug.reasons[0] ? <div className="max-w-48 break-words text-sm muted">{sug.reasons[0]}</div> : null}
       </td>
       <td>{tasks.length}</td>
-      <td className={overdue ? "font-medium text-red-600" : ""}>{overdue}</td>
-      <td className="max-w-48 truncate text-xs">{next ? `${next.name} · ${formatDate(toZoned(next.due_at!, tz).date)}` : "—"}</td>
-      <td className="text-xs">{s.target_date ? formatDate(s.target_date) : "—"}</td>
+      <td className={overdue ? "font-semibold text-bad" : ""}>{overdue}</td>
+      <td className="max-w-48 break-words text-sm">{next ? `${next.name} · ${formatDate(toZoned(next.due_at!, tz).date)}` : "—"}</td>
+      <td className="text-sm">{s.target_date ? formatDate(s.target_date) : "—"}</td>
     </tr>
   );
 }
@@ -132,22 +132,22 @@ function ProjectCard({ s, index }: { s: Space; index: number }) {
   const overdue = tasks.filter((t) => isTaskOverdue(t, tz)).length;
   const next = data.deliverables.filter((d) => d.space_id === s.id && d.due_at && !["delivered", "accepted", "dropped"].includes(d.status)).sort((a, b) => (a.due_at! < b.due_at! ? -1 : 1))[0];
   return (
-    <li className="panel p-3">
+    <li className="panel p-5">
       <div className="flex items-start justify-between gap-2">
-        <Link href={`/s/${s.id}`} className="min-w-0 font-medium hover:underline">{index + 1}. {s.name}</Link>
+        <Link href={`/s/${s.id}`} className="min-w-0 font-semibold hover:underline inline-flex min-h-11 items-center underline-offset-4">{index + 1}. {s.name}</Link>
         <HealthDot h={s.health} />
       </div>
-      <p className="mt-0.5 text-xs muted">
-        {tasks.length} open{overdue ? <span className="font-medium text-red-600"> · {overdue} overdue</span> : null}
+      <p className="mt-1 text-sm muted">
+        {tasks.length} open{overdue ? <span className="font-semibold text-bad"> · {overdue} overdue</span> : null}
         {next ? ` · Next: ${next.name}, ${formatDate(toZoned(next.due_at!, tz).date)}` : ""}
         {s.target_date ? ` · Target ${formatDate(s.target_date)}` : ""}
       </p>
       <div className="mt-2 flex gap-2">
-        <Select aria-label={`Status of ${s.name}`} value={s.status} className="py-1 text-xs" onChange={(e) => apply([{ op: "update", entity: "space", id: s.id, fields: { status: e.target.value } }])}>
+        <Select aria-label={`Status of ${s.name}`} value={s.status} onChange={(e) => apply([{ op: "update", entity: "space", id: s.id, fields: { status: e.target.value } }])}>
           {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </Select>
-        <Select aria-label={`Health of ${s.name}`} value={s.health} className="py-1 text-xs" onChange={(e) => apply([{ op: "update", entity: "space", id: s.id, fields: { health: e.target.value } }])}>
-          {(["green", "amber", "red"] as Health[]).map((h) => <option key={h} value={h}>{h}</option>)}
+        <Select aria-label={`Health of ${s.name}`} value={s.health} onChange={(e) => apply([{ op: "update", entity: "space", id: s.id, fields: { health: e.target.value } }])}>
+          {(["green", "amber", "red"] as Health[]).map((h) => <option key={h} value={h}>{HEALTH_WORD[h]}</option>)}
         </Select>
       </div>
     </li>

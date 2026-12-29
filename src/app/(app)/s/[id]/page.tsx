@@ -7,7 +7,7 @@ import { useStore } from "@/lib/data/store";
 import { tabsFor, TAB_LABEL, METHODOLOGY_LABEL, type ProjectTab } from "@/lib/methodology";
 import { OPEN_FILTER, TaskList } from "@/components/TaskList";
 import { useUi } from "@/components/shell/ui-state";
-import { Badge, Button, HealthDot, PageHeader, Spinner, Tabs } from "@/components/ui";
+import { Badge, Button, HealthDot, Icon, PageHeader, SpaceDot, Spinner, Tabs } from "@/components/ui";
 import type { TaskFilters } from "@/lib/types";
 
 // Each tab is fetched when it is opened, so a project opens as fast as a plain list.
@@ -43,7 +43,7 @@ function Space() {
   const [filters, setFilters] = useState<TaskFilters>(OPEN_FILTER);
   const space = data.spaces.find((s) => s.id === id);
   if (loading) return <Spinner />;
-  if (!space) return <p className="text-sm muted">This space does not exist, or is in Trash.</p>;
+  if (!space) return <p className="text-base muted">This space does not exist, or is in Trash.</p>;
   const tabs = tabsFor(space.methodology, space.kind);
   const tab = (params.get("tab") as ProjectTab) && tabs.includes(params.get("tab") as ProjectTab) ? (params.get("tab") as ProjectTab) : tabs[0];
   const setTab = (t: ProjectTab) => router.replace(`/s/${space.id}?tab=${t}`, { scroll: false });
@@ -51,9 +51,9 @@ function Space() {
   return (
     <div>
       <PageHeader
-        title={<span className="flex items-center gap-2"><span className="h-3 w-3 rounded-sm" style={{ background: space.colour }} aria-hidden />{space.name}{space.kind === "project" ? <HealthDot h={space.health} /> : null}</span>}
+        title={<span className="flex items-center gap-2"><SpaceDot colour={space.colour} square={space.kind === "project"} className="size-4" />{space.name}{space.kind === "project" ? <HealthDot h={space.health} /> : null}</span>}
         sub={<>{space.kind === "project" ? METHODOLOGY_LABEL[space.methodology] : "Personal area"}{space.archived_at ? <Badge className="ml-2">archived</Badge> : null}</>}
-        actions={<Button tone="primary" onClick={() => openQuickAdd({ space_id: space.id })}>＋ Task</Button>} />
+        actions={<Button tone="primary" onClick={() => openQuickAdd({ space_id: space.id })}><Icon name="plus" /> Task</Button>} />
       <Tabs label="Space sections" value={tab} onChange={setTab} tabs={tabs.map((t) => ({ id: t, label: TAB_LABEL[t] }))} />
       {tab === "overview" ? <Overview space={space} /> : null}
       {tab === "board" ? <Board space={space} /> : null}

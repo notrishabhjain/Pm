@@ -13,7 +13,8 @@ import { cumulativeFlow, cycleTimes, percentile, wipAge, weeklyThroughput } from
 import { DEFAULT_WORKFLOWS, METHODOLOGY_HELP, METHODOLOGY_LABEL } from "@/lib/methodology";
 import { CATEGORIES, CATEGORY_LABEL, type Category, type Methodology, type Space } from "@/lib/types";
 import { useUi } from "../shell/ui-state";
-import { Badge, Button, Card, Check, Empty, Field, HealthDot, Input, Select, Stat, Textarea } from "../ui";
+import { HUES, hueOf } from "@/lib/hues";
+import { Badge, Button, Card, Check, Chip, Empty, Field, HEALTH_WORD, HealthDot, Icon, IconButton, Input, Select, SpaceDot, Stat, Textarea } from "../ui";
 
 /** A project's front page: goal, health with reasons, what is due, what is risky. */
 export function Overview({ space }: { space: Space }) {
@@ -40,33 +41,33 @@ export function Overview({ space }: { space: Space }) {
         <Stat label="Deliverables open" value={nextDels.length} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Goal and health" actions={<Button size="sm" onClick={() => openAi({ action: "standup_digest", spaceId: space.id })}>✨ Stand-up digest</Button>}>
-          <p className="mb-2 text-sm">{space.goal || <span className="muted">No goal written yet (Settings tab).</span>}</p>
-          <p className="text-sm">Your rating: <HealthDot h={space.health} /> {space.health}. Suggested: <HealthDot h={sug.health} /> {sug.health}.</p>
-          {sug.reasons.length ? <ul className="mt-1 list-disc pl-5 text-xs muted">{sug.reasons.slice(0, 5).map((r) => <li key={r}>{r}</li>)}</ul> : null}
-          <p className="mt-2 text-xs muted">{METHODOLOGY_LABEL[space.methodology]}{space.target_date ? ` · target ${formatDate(space.target_date)}` : ""}{space.tm_sync ? " · syncs with TaskMind" : ""}</p>
-          {lastUpdate ? <p className="mt-2 text-xs">Last update (week of {formatDate(lastUpdate.week_of)}): {lastUpdate.summary}</p> : null}
+        <Card title="Goal and health" actions={<Button size="sm" onClick={() => openAi({ action: "standup_digest", spaceId: space.id })}><Icon name="sparkles" /> Stand-up digest</Button>}>
+          <p className="mb-2 text-base">{space.goal || <span className="muted">No goal written yet (Settings tab).</span>}</p>
+          <p className="text-base">Your rating: <HealthDot h={space.health} /> {HEALTH_WORD[space.health]}. Suggested: <HealthDot h={sug.health} /> {HEALTH_WORD[sug.health]}.</p>
+          {sug.reasons.length ? <ul className="mt-1 list-disc pl-5 text-sm muted">{sug.reasons.slice(0, 5).map((r) => <li key={r}>{r}</li>)}</ul> : null}
+          <p className="mt-2 text-sm muted">{METHODOLOGY_LABEL[space.methodology]}{space.target_date ? ` · target ${formatDate(space.target_date)}` : ""}{space.tm_sync ? " · syncs with TaskMind" : ""}</p>
+          {lastUpdate ? <p className="mt-2 text-sm">Last update (week of {formatDate(lastUpdate.week_of)}): {lastUpdate.summary}</p> : null}
         </Card>
         {sprint ? (
           <Card title={`${sprint.name} (active)`}>
-            <p className="text-sm">{sprint.goal}</p>
-            <p className="text-xs muted">{formatDate(sprint.start_on)} – {formatDate(sprint.end_on)}</p>
+            <p className="text-base">{sprint.goal}</p>
+            <p className="text-sm muted">{formatDate(sprint.start_on)} – {formatDate(sprint.end_on)}</p>
             {(() => {
               const items = tasks.filter((t) => t.sprint_id === sprint.id);
               const pts = (xs: typeof items) => xs.reduce((s, t) => s + (t.story_points ?? 0), 0);
               const done = items.filter((t) => t.category === "done");
-              return <p className="mt-2 text-sm">{done.length}/{items.length} items · {pts(done)}/{pts(items)} points</p>;
+              return <p className="mt-2 text-base">{done.length}/{items.length} items · {pts(done)}/{pts(items)} points</p>;
             })()}
           </Card>
         ) : null}
         <Card title="Next deliverables">
           {nextDels.length ? (
-            <ul className="space-y-1 text-sm">
+            <ul className="space-y-1 text-base">
               {nextDels.map((d) => (
                 <li key={d.id} className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate">{d.name}</span>
-                  <span className="text-xs muted">{deliverableProgress(d, data.tasks.filter((t) => t.deliverable_id === d.id))}%</span>
-                  <span className="text-xs muted">{d.due_at ? formatDate(toZoned(d.due_at, tz).date) : "—"}</span>
+                  <span className="min-w-0 flex-1 break-words">{d.name}</span>
+                  <span className="text-sm muted">{deliverableProgress(d, data.tasks.filter((t) => t.deliverable_id === d.id))}%</span>
+                  <span className="text-sm muted">{d.due_at ? formatDate(toZoned(d.due_at, tz).date) : "—"}</span>
                 </li>
               ))}
             </ul>
@@ -74,7 +75,7 @@ export function Overview({ space }: { space: Space }) {
         </Card>
         <Card title="Top risks">
           {risks.length ? (
-            <ul className="space-y-1 text-sm">{risks.map((r) => <li key={r.id} className="flex gap-2"><Badge>{r.score}</Badge><span className="truncate">{r.title}</span></li>)}</ul>
+            <ul className="space-y-1 text-base">{risks.map((r) => <li key={r.id} className="flex gap-2"><Badge>{r.score}</Badge><span className="break-words">{r.title}</span></li>)}</ul>
           ) : <Empty>No open risks.</Empty>}
         </Card>
       </div>
@@ -103,22 +104,22 @@ export function Metrics({ space }: { space: Space }) {
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Throughput (items done per week)">
-          <Chart data={thr} x="week" shortDates unit="count" series={[{ key: "done", name: "Done", as: "bar", colour: "#4f46e5" }]} />
+          <Chart data={thr} x="week" shortDates unit="count" series={[{ key: "done", name: "Done", as: "bar", colour: "var(--rj-c1)" }]} />
         </Card>
         <Card title="Cumulative flow (30 days)">
           <Chart data={cfd} x="day" shortDates legend series={[
-            { key: "done", name: "Done", as: "area", colour: "#059669", fill: "#6ee7b7" },
-            { key: "waiting", name: "Waiting", as: "area", colour: "#d97706", fill: "#fcd34d" },
-            { key: "doing", name: "Doing", as: "area", colour: "#2563eb", fill: "#93c5fd" },
-            { key: "todo", name: "To do", as: "area", colour: "#64748b", fill: "#cbd5e1" },
+            { key: "done", name: "Done", as: "area", colour: "var(--rj-c4)" },
+            { key: "waiting", name: "Waiting", as: "area", colour: "var(--rj-c2)" },
+            { key: "doing", name: "Doing", as: "area", colour: "var(--rj-c3)" },
+            { key: "todo", name: "To do", as: "area", colour: "var(--rj-line-strong)" },
           ]} />
         </Card>
         <Card title="Oldest work in progress">
-          {ages.length ? <ul className="space-y-1 text-sm">{ages.map((a) => <li key={a.id} className="flex gap-2"><Badge className={a.days > 14 ? "bg-red-100 text-red-800" : ""}>{a.days}d</Badge><span className="truncate">{a.title}</span></li>)}</ul> : <Empty>Nothing in progress.</Empty>}
+          {ages.length ? <ul className="space-y-1 text-base">{ages.map((a) => <li key={a.id} className="flex gap-2"><Badge className={a.days > 14 ? "bg-bad-soft text-bad" : ""}>{a.days}d</Badge><span className="break-words">{a.title}</span></li>)}</ul> : <Empty>Nothing in progress.</Empty>}
         </Card>
         <Card title="Cycle time by item (90 days)">
           {cycles.length ? (
-            <Chart data={cycles.slice(-30)} x="doneOn" shortDates unit="days" titleKey="title" series={[{ key: "cycleDays", name: "Cycle days", as: "bar", colour: "#818cf8" }]} />
+            <Chart data={cycles.slice(-30)} x="doneOn" shortDates unit="days" titleKey="title" series={[{ key: "cycleDays", name: "Cycle days", as: "bar", colour: "var(--rj-c1)" }]} />
           ) : <Empty>Finish some items to see cycle times.</Empty>}
         </Card>
       </div>
@@ -139,20 +140,20 @@ export function SpacePeople({ space }: { space: Space }) {
           {data.people.filter((p) => !rows.some((r) => r.person_id === p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </Select>
         <Button tone="primary" disabled={!pid} onClick={async () => { await apply([{ op: "create", entity: "project_person", fields: { space_id: space.id, person_id: pid, role: "contributor" } }], { label: "Added" }); setPid(""); }}>Add</Button>
-        <Link href="/people" className="self-center text-xs text-brand-600">Manage people</Link>
+        <Link href="/people" className="self-center text-sm text-brand inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline">Manage people</Link>
       </div>
       {rows.length ? (
         <ul className="panel divide-y line">
           {rows.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
-              <Link href={`/people/${r.person_id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">{personName(data, r.person_id)}</Link>
-              <Select aria-label="Role" className="py-0.5 text-xs" value={r.role} onChange={(e) => apply([{ op: "update", entity: "project_person", id: r.id, fields: { role: e.target.value } }])}>
+            <li key={r.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-base">
+              <Link href={`/people/${r.person_id}`} className="min-w-0 flex-1 break-words font-semibold hover:underline inline-flex min-h-11 items-center underline-offset-4">{personName(data, r.person_id)}</Link>
+              <Select aria-label="Role" className="py-1 text-sm" value={r.role} onChange={(e) => apply([{ op: "update", entity: "project_person", id: r.id, fields: { role: e.target.value } }])}>
                 {["sponsor", "approver", "contributor", "informed"].map((x) => <option key={x}>{x}</option>)}
               </Select>
-              <label className="flex items-center gap-1 text-xs muted">Check in every
-                <Input type="number" min={0} className="w-16 py-0.5" defaultValue={r.cadence_days ?? ""} onBlur={(e) => apply([{ op: "update", entity: "project_person", id: r.id, fields: { cadence_days: e.target.value ? Number(e.target.value) : null } }], { quiet: true })} />days
+              <label className="flex items-center gap-1 text-sm muted">Check in every
+                <Input type="number" min={0} className="w-16 py-1" defaultValue={r.cadence_days ?? ""} onBlur={(e) => apply([{ op: "update", entity: "project_person", id: r.id, fields: { cadence_days: e.target.value ? Number(e.target.value) : null } }], { quiet: true })} />days
               </label>
-              <button type="button" className="text-xs muted" aria-label="Remove" onClick={() => apply([{ op: "delete", entity: "project_person", id: r.id }], { label: "Removed" })}>✕</button>
+              <IconButton icon="x" label="Remove" onClick={() => apply([{ op: "delete", entity: "project_person", id: r.id }], { label: "Removed" })} />
             </li>
           ))}
         </ul>
@@ -188,7 +189,12 @@ export function SpaceSettings({ space }: { space: Space }) {
           </Field>
           <Field label="Start"><Input type="date" value={space.start_date ?? ""} onChange={(e) => save({ start_date: e.target.value || null })} /></Field>
           <Field label="Target"><Input type="date" value={space.target_date ?? ""} onChange={(e) => save({ target_date: e.target.value || null })} /></Field>
-          <Field label="Colour"><Input type="color" value={space.colour} onChange={(e) => save({ colour: e.target.value }, "Colour changed")} className="h-9 p-1" /></Field>
+          <fieldset className="col-span-2">
+            <legend className="mb-2 text-sm font-semibold">Colour</legend>
+            <div className="flex flex-wrap gap-2">
+              {HUES.map((h) => <Chip key={h.id} active={hueOf(space.colour) === h.id} onClick={() => save({ colour: h.hex }, "Colour changed")}><SpaceDot colour={h.hex} className="size-4" />{h.name}</Chip>)}
+            </div>
+          </fieldset>
           <div className="col-span-2 space-y-2">
             <Check label="Sync this space's tasks with TaskMind" checked={space.tm_sync} onChange={(v) => save({ tm_sync: v })} />
             <Check label="Never send this space to AI" checked={space.never_send_ai} onChange={(v) => save({ never_send_ai: v })} />
@@ -201,25 +207,25 @@ export function SpaceSettings({ space }: { space: Space }) {
           </div>
         </div>
       </Card>
-      <Card title="Workflow" actions={<span className="text-xs muted">Each status belongs to a category</span>}>
+      <Card title="Workflow" actions={<span className="text-sm muted">Each status belongs to a category</span>}>
         <ul className="space-y-1">
           {statuses.map((s, i) => (
-            <li key={s.id} className="flex items-center gap-2 text-sm">
+            <li key={s.id} className="flex items-center gap-2 text-base">
               <div className="flex flex-col">
-                <button type="button" aria-label="Move up" className="text-[10px] leading-none muted" onClick={() => move(i, -1)}>▲</button>
-                <button type="button" aria-label="Move down" className="text-[10px] leading-none muted" onClick={() => move(i, 1)}>▼</button>
+                <IconButton icon="chevron-up" label="Move up" onClick={() => move(i, -1)} />
+                <IconButton icon="chevron-down" label="Move down" onClick={() => move(i, 1)} />
               </div>
               <Input className="flex-1 py-1" defaultValue={s.name} onBlur={(e) => e.target.value.trim() && e.target.value !== s.name && apply([{ op: "update", entity: "status", id: s.id, fields: { name: e.target.value.trim() } }], { quiet: true })} aria-label="Status name" />
-              <Select aria-label="Category" className="py-1 text-xs" value={s.category} onChange={(e) => apply([{ op: "update", entity: "status", id: s.id, fields: { category: e.target.value } }])}>
+              <Select aria-label="Category" className="py-1 text-sm" value={s.category} onChange={(e) => apply([{ op: "update", entity: "status", id: s.id, fields: { category: e.target.value } }])}>
                 {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
               </Select>
               <Input type="number" min={0} className="w-16 py-1" placeholder="WIP" aria-label="WIP limit" defaultValue={s.wip_limit ?? ""}
                 onBlur={(e) => apply([{ op: "update", entity: "status", id: s.id, fields: { wip_limit: e.target.value ? Number(e.target.value) : null } }], { quiet: true })} />
-              <button type="button" aria-label={`Delete ${s.name}`} className="text-xs muted" onClick={() => {
+              <IconButton icon="x" label={`Delete ${s.name}`} onClick={() => {
                 const used = data.tasks.some((t) => t.status_id === s.id && !t.deleted_at);
                 if (used) { alert("Move the tasks out of this status first."); return; }
                 void apply([{ op: "delete", entity: "status", id: s.id }], { label: "Status removed" });
-              }}>✕</button>
+              }} />
             </li>
           ))}
         </ul>
@@ -232,7 +238,7 @@ export function SpaceSettings({ space }: { space: Space }) {
             setNewStatus("");
           }}>Add</Button>
         </div>
-        <p className="mt-2 text-xs muted">Default for {METHODOLOGY_LABEL[space.methodology]}: {DEFAULT_WORKFLOWS[space.methodology].map((w) => w.name).join(" → ")}</p>
+        <p className="mt-2 text-sm muted">Default for {METHODOLOGY_LABEL[space.methodology]}: {DEFAULT_WORKFLOWS[space.methodology].map((w) => w.name).join(" → ")}</p>
       </Card>
       <CustomFieldsEditor space={space} />
       <Routines spaceId={space.id} />

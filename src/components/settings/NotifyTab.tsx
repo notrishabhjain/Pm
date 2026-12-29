@@ -23,31 +23,31 @@ export function NotifyTab() {
         </div>
       </Card>
       <Card title="This device">
-        <p className="mb-2 text-sm muted">{!pushSupported() ? "This browser cannot get push notifications. On iPhone, add the app to the Home Screen and open it from there." : !pushConfigured() ? "Push is not set up on this deployment yet (see SETUP.md)." : "Allow notifications to get reminders even when the app is closed."}</p>
+        <p className="mb-2 text-base muted">{!pushSupported() ? "This browser cannot get push notifications. On iPhone, add the app to the Home Screen and open it from there." : !pushConfigured() ? "Push is not set up on this deployment yet (see SETUP.md)." : "Allow notifications to get reminders even when the app is closed."}</p>
         <div className="flex gap-2">
           <Button tone="primary" disabled={!pushSupported() || !pushConfigured()} onClick={async () => setMsg(await subscribePush())}>Turn on for this device</Button>
           <Button onClick={async () => setMsg(await unsubscribePush())}>Turn off</Button>
         </div>
-        {msg ? <p role="status" className="mt-2 text-sm">{msg}</p> : null}
+        {msg ? <p role="status" className="mt-2 text-base">{msg}</p> : null}
       </Card>
-      <Card title="Briefs" actions={<span className="text-xs muted">In the bell, and by push or email if on</span>}>
+      <Card title="Briefs" actions={<span className="text-sm muted">In the bell, and by push or email if on</span>}>
         <div className="space-y-3">
           {([["morning", "Morning brief", "Focus, what is due and what to chase"], ["evening", "Evening close-out", "What is still open, and tomorrow"]] as const).map(([k, label, help]) => (
             <div key={k} className="flex items-center gap-3">
-              <div className="min-w-0 flex-1"><Check label={label} checked={p.briefs[k].on} onChange={(v) => save({ briefs: { ...p.briefs, [k]: { ...p.briefs[k], on: v } } })} /><span className="ml-6 block text-xs muted">{help}</span></div>
-              <Input type="time" aria-label={`${label} time`} className="w-32" value={p.briefs[k].at ?? (k === "morning" ? "08:30" : "18:30")} disabled={!p.briefs[k].on}
+              <div className="min-w-0 flex-1"><Check label={label} checked={p.briefs[k].on} onChange={(v) => save({ briefs: { ...p.briefs, [k]: { ...p.briefs[k], on: v } } })} /><span className="ml-6 block text-sm muted">{help}</span></div>
+              <Input type="time" aria-label={`${label} time`} className="w-36" value={p.briefs[k].at ?? (k === "morning" ? "08:30" : "18:30")} disabled={!p.briefs[k].on}
                 onChange={(e) => save({ briefs: { ...p.briefs, [k]: { ...p.briefs[k], at: e.target.value } } })} />
             </div>
           ))}
           <div className="flex items-center gap-3">
-            <div className="min-w-0 flex-1"><Check label="Weekly review reminder" checked={p.briefs.weekly.on} onChange={(v) => save({ briefs: { ...p.briefs, weekly: { ...p.briefs.weekly, on: v } } })} /><span className="ml-6 block text-xs muted">Promises slipping, projects not updated</span></div>
+            <div className="min-w-0 flex-1"><Check label="Weekly review reminder" checked={p.briefs.weekly.on} onChange={(v) => save({ briefs: { ...p.briefs, weekly: { ...p.briefs.weekly, on: v } } })} /><span className="ml-6 block text-sm muted">Promises slipping, projects not updated</span></div>
             <Select aria-label="Weekly day" value={p.briefs.weekly.day ?? 5} disabled={!p.briefs.weekly.on} onChange={(e) => save({ briefs: { ...p.briefs, weekly: { ...p.briefs.weekly, day: Number(e.target.value) } } })}>
               {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, i) => <option key={d} value={i}>{d}</option>)}
             </Select>
-            <Input type="time" aria-label="Weekly time" className="w-32" value={p.briefs.weekly.at ?? "16:00"} disabled={!p.briefs.weekly.on}
+            <Input type="time" aria-label="Weekly time" className="w-36" value={p.briefs.weekly.at ?? "16:00"} disabled={!p.briefs.weekly.on}
               onChange={(e) => save({ briefs: { ...p.briefs, weekly: { ...p.briefs.weekly, at: e.target.value } } })} />
           </div>
-          <p className="text-xs muted">A brief with nothing to say is not sent.</p>
+          <p className="text-sm muted">A brief with nothing to say is not sent.</p>
         </div>
       </Card>
       <Card title="Quiet hours">

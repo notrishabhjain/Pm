@@ -17,7 +17,7 @@ import { DayAgenda } from "@/components/DayAgenda";
 import { ToDecide } from "@/components/InboxExtras";
 import { useReviewCount } from "@/lib/data/maybes";
 import { usePhoneSync } from "@/lib/data/phoneSync";
-import { Button, cx, Empty, PageHeader, PriorityBadge, Spinner } from "@/components/ui";
+import { Button, cx, Empty, Icon, IconButton, PageHeader, PriorityBadge, SpaceDot, Spinner } from "@/components/ui";
 
 /**
  * Today, in the same order as TaskMind's Today on the phone, so the two read
@@ -103,10 +103,10 @@ export default function TodayPage() {
     <div>
       <PageHeader title={`${hello}${data.profile?.display_name ? `, ${data.profile.display_name}` : ""}`}
         sub={`${fmtLongDay(now, tz)} · ${fmtClock(now, tz)} ${zoneShort(tz)}${decideCount ? ` · ${decideCount} to decide` : ""} · ${day.length} on your day`}
-        actions={<Button onClick={() => openAi({ action: "plan_day" })}>✨ Plan my day</Button>} />
+        actions={<Button onClick={() => openAi({ action: "plan_day" })}><Icon name="sparkles" /> Plan my day</Button>} />
 
       {sync && !sync.connected && !sync.paused ? (
-        <Link href="/settings?tab=sync" className="mb-4 block rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm dark:border-amber-700 dark:bg-amber-950/30">
+        <Link href="/settings?tab=sync" className="mb-5 block rounded-lg bg-warn-soft px-5 py-4 text-base">
           TaskMind on your phone is not connected yet, so its tasks are not shown here. <span className="underline">Connect it in Settings</span>.
         </Link>
       ) : null}
@@ -119,23 +119,22 @@ export default function TodayPage() {
           {/* 2. Your day */}
           <Section title="Your day" count={day.length} countLabel="left"
             note="Planned for today here or on your phone. Tick when done.">
-            <div ref={setNodeRef} className={cx("panel min-h-16 p-1", isOver && "ring-2 ring-brand-500")}>
+            <div ref={setNodeRef} className={cx("panel min-h-16 p-3", isOver && "ring-2 ring-brand")}>
               <SortableContext items={day.map((t) => `task:${t.id}`)} strategy={verticalListSortingStrategy}>
                 {day.map((t) => (
                   <SortableTaskRow key={t.id} t={t} container="day" extra={
-                    <button type="button" aria-label={`Take ${t.title} off today`} title="Off today (stays on your list)"
-                      className="rounded px-1 text-xs muted hover:bg-black/5"
-                      onClick={() => apply([{ op: "update", entity: "task", id: t.id, fields: UNPLAN }], { label: "Off today" })}>✕</button>
+                    <IconButton icon="x" label={`Take ${t.title} off today`} title="Off today (stays on your list)"
+                      onClick={() => apply([{ op: "update", entity: "task", id: t.id, fields: UNPLAN }], { label: "Off today" })} />
                   } />
                 ))}
               </SortableContext>
-              {!day.length ? <Empty>Nothing planned yet. Add from Suggested below, or press ✨ Plan my day.</Empty> : null}
+              {!day.length ? <Empty>Nothing planned yet. Add from Suggested below, or press Plan my day.</Empty> : null}
             </div>
             {earlier.length ? (
-              <div className="mt-3 rounded-lg border line px-3 py-2">
+              <div className="panel mt-4 p-4">
                 <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm font-medium">Still open from earlier days · {earlier.length}</span>
-                  <span className="flex gap-1.5">
+                  <span className="text-base font-semibold">Still open from earlier days · {earlier.length}</span>
+                  <span className="flex gap-2">
                     <Button size="sm" onClick={() => plan(earlier, `${earlier.length} moved to today`)}>All to today</Button>
                     <Button size="sm" tone="ghost" onClick={() => apply(earlier.map((t) => ({ op: "update", entity: "task", id: t.id, fields: UNPLAN }) as Op), { label: "Unplanned" })}>Unplan all</Button>
                   </span>
@@ -143,7 +142,7 @@ export default function TodayPage() {
                 {earlier.slice(0, 5).map((t) => (
                   <DraggableTaskRow key={t.id} t={t} extra={<Button size="sm" onClick={() => plan([t], `Today: ${t.title}`)}>Today</Button>} />
                 ))}
-                {earlier.length > 5 ? <p className="px-2 text-xs muted">and {earlier.length - 5} more</p> : null}
+                {earlier.length > 5 ? <p className="px-2 text-sm muted">and {earlier.length - 5} more</p> : null}
               </div>
             ) : null}
           </Section>
@@ -153,12 +152,12 @@ export default function TodayPage() {
             <Section title="Suggested" count={suggestions.length}
               note="Not planned yet. Add the ones that belong to today."
               action={<Button size="sm" onClick={() => plan(suggestions.map((s) => s.t), `${suggestions.length} added to today`)}>Add all</Button>}>
-              <div className="panel p-1">
+              <div className="panel p-3">
                 {suggestions.map(({ t, why }) => (
                   <DraggableTaskRow key={t.id} t={t} extra={
-                    <span className="flex items-center gap-1.5">
-                      <span className={cx("hidden whitespace-nowrap text-xs sm:inline", why === "Overdue" ? "font-medium text-red-600" : "muted")}>{why}</span>
-                      <Button size="sm" onClick={() => plan([t], `Today: ${t.title}`)} aria-label={`Add ${t.title} to today`}>＋ Today</Button>
+                    <span className="flex items-center gap-2">
+                      <span className={cx("hidden whitespace-nowrap text-sm sm:inline", why === "Overdue" ? "font-semibold text-bad" : "muted")}>{why}</span>
+                      <Button size="sm" onClick={() => plan([t], `Today: ${t.title}`)} aria-label={`Add ${t.title} to today`}><Icon name="plus" /> Today</Button>
                     </span>
                   } />
                 ))}
@@ -170,7 +169,7 @@ export default function TodayPage() {
           {waiting.length || owed.length ? (
             <Section title="Waiting on" count={waiting.length + owed.length}
               more={waiting.length > 5 ? { href: "/tasks?list=waiting", label: "See all" } : undefined}>
-              <div className="panel p-1">
+              <div className="panel p-3">
                 {waiting.slice(0, 5).map((t) => <DraggableTaskRow key={t.id} t={t} />)}
                 {owed.map((c) => <CommitmentLine key={c.id} c={c} tz={tz} />)}
               </div>
@@ -182,7 +181,7 @@ export default function TodayPage() {
           <DayAgenda day={today} focus={day} />
           {oweSoon.length ? (
             <Section title="Promises due soon" count={oweSoon.length}>
-              <div className="panel p-1">{oweSoon.map((c) => <CommitmentLine key={c.id} c={c} tz={tz} />)}</div>
+              <div className="panel p-3">{oweSoon.map((c) => <CommitmentLine key={c.id} c={c} tz={tz} />)}</div>
             </Section>
           ) : null}
         </div>
@@ -197,16 +196,16 @@ function Section({ title, count, countLabel, note, more, action, children }: {
 }) {
   return (
     <section aria-label={title}>
-      <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-semibold">
-          {title}{count != null ? <span className="ml-1.5 text-sm font-normal muted">{count}{countLabel ? ` ${countLabel}` : ""}</span> : null}
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-semibold">
+          {title}{count != null ? <span className="ml-2 text-base font-normal muted">{count}{countLabel ? ` ${countLabel}` : ""}</span> : null}
         </h2>
         <span className="flex items-center gap-2">
           {action}
-          {more ? <Link href={more.href} className="text-sm text-brand-600 hover:underline">{more.label} →</Link> : null}
+          {more ? <Link href={more.href} className="text-base text-brand inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline">{more.label}</Link> : null}
         </span>
       </div>
-      {note ? <p className="mb-2 text-xs muted">{note}</p> : null}
+      {note ? <p className="mb-2 text-sm muted">{note}</p> : null}
       {children}
     </section>
   );
@@ -217,20 +216,20 @@ function CommitmentLine({ c, tz }: { c: Commitment; tz: string }) {
   const area = c.space_id ? data.spaces.find((x) => x.id === c.space_id) : null;
   const who = personName(data, c.person_id);
   return (
-    <Link href={`/commitments?id=${c.id}`} className="flex items-start gap-2.5 rounded-lg px-2 py-2 text-sm hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
-      <span aria-hidden className="mt-0.5 w-4 shrink-0 text-center text-xs">🤝</span>
-      <span className="min-w-0 flex-1">
-        <span className="block whitespace-normal break-words">{c.what}</span>
-        <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs muted">
-          <span className="font-medium text-[var(--ink)]/70">{c.direction === "owe" ? "I owe" : "Owed to me"}</span>
+    <Link href={`/commitments?id=${c.id}`} className="flex flex-wrap items-start gap-x-3 gap-y-2 rounded-md px-2 py-3 text-base hover:bg-surface-2">
+      <Icon name="flag" className="mt-1 size-5 text-soft" />
+      <span className="min-w-[12rem] flex-1">
+        <span className="block font-semibold leading-snug">{c.what}</span>
+        <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm muted">
+          <span className="font-semibold">{c.direction === "owe" ? "I owe" : "Owed to me"}</span>
           {who ? <span>{c.direction === "owe" ? "to" : "from"} {who}</span> : null}
           <span className="inline-flex items-center gap-1">
-            <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: area?.colour ?? "#9ca3af" }} />{area ? area.name : "Unfiled"}
+            <SpaceDot colour={area?.colour} square={area?.kind === "project"} />{area ? area.name : "Unfiled"}
           </span>
         </span>
       </span>
-      <span className="flex shrink-0 items-center gap-1.5">
-        {c.due_at ? <span className="whitespace-nowrap text-xs muted">{formatDue(c.due_at, false, tz)}</span> : null}
+      <span className="flex shrink-0 items-center gap-2 pl-8 sm:pl-0">
+        {c.due_at ? <span className="whitespace-nowrap text-sm muted">{formatDue(c.due_at, false, tz)}</span> : null}
         <PriorityBadge p={c.priority} />
       </span>
     </Link>

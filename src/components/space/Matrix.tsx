@@ -48,7 +48,7 @@ export function Matrix({ space }: { space: Space }) {
 
   return (
     <div>
-      <p className="mb-3 text-sm muted">Important means priority P0 or P1. Urgent means overdue or due by {formatDate(soon)}. <span className="max-sm:hidden">Drag an item up or down to change its priority; change the due date to change its urgency.</span></p>
+      <p className="mb-3 text-base muted">Important means priority P0 or P1. Urgent means overdue or due by {formatDate(soon)}. <span className="max-sm:hidden">Drag an item up or down to change its priority; change the due date to change its urgency.</span></p>
       <div className="grid gap-3 md:grid-cols-2">
         {QUADS.map((q) => <Quadrant key={q.id} spaceId={space.id} q={q} items={open.filter((t) => quadOf(t) === q.id)} />)}
       </div>
@@ -59,10 +59,10 @@ export function Matrix({ space }: { space: Space }) {
 function Quadrant({ spaceId, q, items }: { spaceId: string; q: (typeof QUADS)[number]; items: Task[] }) {
   const { setNodeRef, isOver } = useDroppable({ id: `matrix:${spaceId}:${q.id}`, data: { type: "matrix" } });
   return (
-    <section ref={setNodeRef} aria-label={q.title} className={cx("panel min-h-40 p-2", isOver && "ring-2 ring-brand-500", q.id === "do" && "border-red-300 dark:border-red-800")}>
+    <section ref={setNodeRef} aria-label={q.title} className={cx("panel min-h-40 p-4", isOver && "ring-2 ring-brand")}>
       <header className="mb-1 flex items-baseline gap-2 px-2">
-        <h3 className="text-sm font-semibold">{q.title}</h3>
-        <span className="text-xs muted">{q.help} · {items.length}</span>
+        <h3 className="text-base font-semibold">{q.title}</h3>
+        <span className="text-sm muted">{q.help} · {items.length}</span>
       </header>
       {items.length ? items.map((t) => <DraggableTaskRow key={t.id} t={t} showSpace={false} />) : <Empty>Nothing here.</Empty>}
     </section>

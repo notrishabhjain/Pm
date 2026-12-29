@@ -93,11 +93,13 @@ The TaskMind web page is a separate Vercel project: import `tm2`, set **Root Dir
 
 Open the PM site in Chrome, Edge or Safari and choose **Install app**. On iPhone, use **Share → Add to Home Screen**; push notifications on iPhone work only from the installed app.
 
-On a phone the layout changes to fit the narrow screen:
-- The bar at the bottom holds Today, Inbox, Tasks and Menu, with the round **＋** in the middle for adding.
+On a phone or tablet the layout changes to fit the narrower screen:
+- The bar at the bottom holds Today, Inbox, Tasks and Menu, with the round **+** in the middle for adding.
 - A task's date, priority and phone mark sit under its title, so the title gets the full width.
 - Tabs and the type filters scroll sideways.
 - Portfolio shows one card per project.
+
+PM and TaskMind share one look: the same plum accent, type, icons and buttons. PM follows your device's light or dark setting; change it in **Settings → Profile → Theme**. The six project colours are fixed so they stay readable in both.
 - Selecting many tasks at once, ranking projects by drag and importing CSV are on wider screens only.
 
 ### Updating later
@@ -167,14 +169,14 @@ Today is laid out like **Today on the TaskMind phone app**, in the same order, a
 
 1. **To decide:** one list of everything that needs a yes or no, the same as on the phone. First the new tasks your phone added: **Today** puts it on your day (on the phone too), **Later** sets it aside, **Keep** files it with no day, **Drop** deletes it. Then the ones it was not sure of, marked **Is this a task?**, with **Add to my tasks** and **Not a task**. The newest few are shown; **See all** opens the Inbox.
 2. **Your day:** everything planned for today, whether you planned it here or on the phone. Drag to put it in order, tick to finish, ✕ to take it off today (it stays on your list). **Still open from earlier days** offers what you planned before and did not finish: **Today** for one, **All to today**, or **Unplan all**.
-3. **Suggested:** what is overdue or due today and not planned yet (marked **Overdue** or **Due today**), then the best of the rest, each with its reason. **＋ Today** adds one; **Add all** adds them all.
+3. **Suggested:** what is overdue or due today and not planned yet (marked **Overdue** or **Due today**), then the best of the rest, each with its reason. **+ Today** adds one; **Add all** adds them all.
 4. **Waiting on:** tasks waiting on someone, and promises owed to you whose chase date has come. **Follow up** writes the message for you (see *Follow-ups*).
 
 When a chat, call or email says something on your list is finished, **Is this done?** comes first under **To decide**, with the words it was said in. **Yes, done** finishes it here and on the phone; **Not yet** leaves it open and does not ask about that message again. Nothing is ever closed without you.
 
 Beside the list: today's meetings and free time (drag a task onto free time to block it) and promises you owe in the next two days. If the phone is not connected yet, a bar at the top says so and links to Settings.
 
-**How "your day" syncs.** TaskMind plans a task for a day; PM reads the same plan. Planning a task here (Today, ＋ Today, dragging it into Your day, or ✨ Plan my day) puts it on the phone's day at the next sync, and ✕ takes it off both. **Settings → Profile → Day size** is how many tasks ✨ Plan my day picks; you can add more by hand.
+**How "your day" syncs.** TaskMind plans a task for a day; PM reads the same plan. Planning a task here (Today, + Today, dragging it into Your day, or Plan my day) puts it on the phone's day at the next sync, and ✕ takes it off both. **Settings → Profile → Day size** is how many tasks Plan my day picks; you can add more by hand.
 
 ### Capture and quick add
 
@@ -194,7 +196,7 @@ Example: `Send deck to @asha #payments !p1 fri 5pm ~30m`.
 
 Other ways to capture something for review:
 
-- **Brain dump** under **Inbox → Captured**: one item per line, or paste messy text and choose **✨ Split with AI**.
+- **Brain dump** under **Inbox → Captured**: one item per line, or paste messy text and choose **Split with AI**.
 - **Share to PM** from your phone's share sheet (installed app).
 - **Import CSV / JSON** on the **Inbox** page.
 - The API, for your own scripts (see API and webhooks).
@@ -220,7 +222,7 @@ Deciding a task in PM is final on the phone too: once you choose Today, Later or
 Open **Inbox** from the sidebar (or the bottom bar on a phone). It has three tabs:
 
 - **To decide:** one list. First, tasks your phone made and you have not decided on: **Today** puts it on your day here and on the phone, **Later** keeps it for later, **Keep** accepts it as it is, **Drop** deletes it; **Keep all new** and **All for later** do all of these at once. Below them, marked **Is this a task?**, are items your phone was not sure about, with how sure it was and the words it came from: **Add to my tasks** puts it on your list at once (from version 20261221001200 of the database; the phone adds its own copy at its next sync and the two are linked, never duplicated); **Not a task** sends it to **Discarded**. A maybe someone already decided (on the phone, say) shows "already decided" and disappears.
-- **Captured:** things you typed, forwarded, shared or dumped in. **Make a task** turns one into a task; **More** makes it a promise you owe or one owed to you, or splits it with AI; **Discard** sets it aside. **✨ Triage with AI** proposes a home for each; nothing moves until you apply.
+- **Captured:** things you typed, forwarded, shared or dumped in. **Make a task** turns one into a task; **More** makes it a promise you owe or one owed to you, or splits it with AI; **Discard** sets it aside. **Triage with AI** proposes a home for each; nothing moves until you apply.
 - **Needs a home:** tasks that have no project or area yet. **Move to** files them. This is tidying, so it is never counted on the badge.
 
 ### Task types
@@ -234,7 +236,7 @@ Every task carries a type, worked out from its title and notes. You do not have 
 | **Follow-up** | "follow up", "chase", "ping", "check in with", "circle back", or any task waiting on a person |
 | **Task** | Everything else (shown without a badge) |
 
-The type shows as a coloured badge on every row (a plain task shows **☑ Task**). A ✨ on the badge means the AI set it from the task's details. To correct a type, open the task and use **Type** under **Where it stands**; **Automatic** hands control back. A type you set yourself is never changed again, by the rules or by the AI. The word rules work without a key and are the same for tasks that arrive from the phone; they also understand Hinglish ("bhej dunga", "se puchna") and more deliverables (RCA, one-pager, test plan, design doc, checklist).
+The type shows as a coloured badge on every row (a plain task shows **Task**). A small sparkle on the badge means the AI set it from the task's details. To correct a type, open the task and use **Type** under **Where it stands**; **Automatic** hands control back. A type you set yourself is never changed again, by the rules or by the AI. The word rules work without a key and are the same for tasks that arrive from the phone; they also understand Hinglish ("bhej dunga", "se puchna") and more deliverables (RCA, one-pager, test plan, design doc, checklist).
 
 ### Headings
 
@@ -246,7 +248,7 @@ Every list shows a task the same way:
 
 - **Line 1:** the title.
 - **Line 2:** the type, the project or area (a coloured dot, or **Unfiled**; hover for Work or Personal), a status when it adds something (**In progress**, **Waiting**), then one detail: why it matters, who you are waiting on, the first line of its description, or the words it came from.
-- **Right side:** sub-task count, ↻ for repeats, ⛔ if blocked, ⇄ if synced with TaskMind, story points, the due date (or **No date**) and the priority.
+- **Right side:** sub-task count, a loop icon for repeats, a lock and **Blocked** if blocked, a phone icon if synced with TaskMind, story points, the due date (or **No date**) and the priority.
 
 Promises use the same shape: 🤝, **I owe** or **Owed to me**, the person, the project, then the date and priority.
 
@@ -257,7 +259,7 @@ Tasks that arrive thin (a one-line quick add, or one from the phone with nothing
 - It writes a short **Description**, sets the **Type**, suggests a **Priority**, **Project or area**, due date, estimate and tags, and names a person only when the words do.
 - It only fills **blanks**. It never changes a title, a description you wrote, a type, priority, date, project or person you set. It never moves a task off P2 you set yourself or off a type you picked.
 - Each batch is one change in history, so **Undo** reverses it, and the task shows "Details filled in by AI". Edit anything; it is yours.
-- To do it on demand, open a task and press **✨ Fill in details** next to **Description**, or press **✨ Fill in details (N)** above the list on **All tasks** (up to eight at a time).
+- To do it on demand, open a task and press **Fill in details** next to **Description**, or press **Fill in details (N)** above the list on **All tasks** (up to eight at a time).
 - To turn the automatic part off, clear **Fill in details on new tasks** in **Settings → AI → In the background**. The buttons keep working.
 
 This is the one place PM applies AI changes without a checklist first; everything else with AI still asks you to accept.
@@ -275,16 +277,16 @@ Click any task to open its drawer. From the top it shows the title, the words it
 ### Search, commands and undo
 
 - **Ctrl K** (⌘K on Mac) or **/** opens the command bar: search everything, jump to any page, or type a request in plain words for AI.
-- Every change shows a toast with **Undo**. A task's drawer lists its full history, and **✨ Why did this change?** explains it.
+- Every change shows a toast with **Undo**. A task's drawer lists its full history, and **Why did this change?** explains it.
 - Deleted items sit in **Discarded → Deleted** for 30 days.
 
 ## Projects and methods
 
-Each project follows a method, and the method decides its workflow and tabs. **Areas** are simpler spaces with a board and a list, for ongoing responsibilities rather than something with an end. Every project or area belongs to **Work** or **Personal**, so your professional and private lives sit apart in the sidebar. Use **＋** beside **Work** or **Personal** to add one, or change it later in the space's settings (**Belongs to**).
+Each project follows a method, and the method decides its workflow and tabs. **Areas** are simpler spaces with a board and a list, for ongoing responsibilities rather than something with an end. Every project or area belongs to **Work** or **Personal**, so your professional and private lives sit apart in the sidebar. Use **+** beside **Work** or **Personal** to add one, or change it later in the space's settings (**Belongs to**).
 
 ### Create a project
 
-Click **+** next to **Projects** in the sidebar. Give it a name, choose a method, and optionally start from a template: **Product launch** (PRD to launch review in about ten weeks), **Discovery** (four weeks of research ending in a decision) or **Monthly reporting**. A template adds deliverables, tasks and routines with dates counted from today. **✨ Draft goal and structure** proposes a goal and first tasks from a sentence.
+Click **+** next to **Projects** in the sidebar. Give it a name, choose a method, and optionally start from a template: **Product launch** (PRD to launch review in about ten weeks), **Discovery** (four weeks of research ending in a decision) or **Monthly reporting**. A template adds deliverables, tasks and routines with dates counted from today. **Draft goal and structure** proposes a goal and first tasks from a sentence.
 
 In the project's **Settings** tab you can rename it, change its method, edit the workflow statuses and work-in-progress limits, add custom fields (text, number, date, select), set health and target date, mark it to never send to AI, or archive it.
 
@@ -304,13 +306,13 @@ Every project also has Tasks, Matrix, OKRs, Deliverables, Commitments, RAID, Dec
 ### Board and backlog
 
 - **Board:** drag cards between status columns. A column over its WIP limit turns red.
-- **Backlog:** drag to rank. **✨ Refine backlog** proposes splits, estimates and order.
+- **Backlog:** drag to rank. **Refine backlog** proposes splits, estimates and order.
 - **Tasks:** the list view, with grouping, filters and your custom fields. The **Tasks** page in the sidebar does the same across all projects and saves filters as views.
 
 ### Sprints (Scrum and Scrumban)
 
 1. In **Sprints**, create a sprint with dates, a goal and capacity in points.
-2. Drag backlog items into it; the planning view shows load against capacity. **✨ Propose a sprint** fills it for you to review.
+2. Drag backlog items into it; the planning view shows load against capacity. **Propose a sprint** fills it for you to review.
 3. Start it. During the sprint, use **Burnup**, **Stand-up** (a daily digest of what moved and what is stuck) and **Review** notes.
 4. Close it. The **Retro** board has Went well, To improve and Actions; each action becomes a task. Velocity is recorded for the next plan.
 
@@ -356,8 +358,8 @@ A commitment is a promise with a person and a date: something **I owe** someone,
 - Add one with quick add (`I owe Asha the deck fri`), from **More** under **Inbox → Captured**, or on the **Commitments** page.
 - Moving a date is a renegotiation: choose **Renegotiate date…** and give a reason. The old date, the reason and a slip count are kept.
 - Close it as **Kept**, **Broken**, **Renegotiated** or **Cancelled**. Mark one **At risk** early.
-- For promises owed to you, set a chase date. **Follow up** writes a message for you to send; **✨ Draft with AI** does it with your own key.
-- **✨ Find promises in text** pulls them out of pasted chat or meeting notes, each with its quote.
+- For promises owed to you, set a chase date. **Follow up** writes a message for you to send; **Draft with AI** does it with your own key.
+- **Find promises in text** pulls them out of pasted chat or meeting notes, each with its quote.
 
 **Promises that fill themselves in.** You do not have to add the ones made in chats, calls and email. When you keep a task from the phone and it is a promise, it appears here by itself:
 
@@ -374,7 +376,7 @@ The task and the promise are one thing. Finish, drop or move the date of either 
 
 A deliverable is something you hand over: a document, a release, a decision, a milestone.
 
-1. Create it with a type, priority, start and due dates, an owner and acceptance criteria. **✨ Draft acceptance criteria** helps.
+1. Create it with a type, priority, start and due dates, an owner and acceptance criteria. **Draft acceptance criteria** helps.
 2. Link tasks to it; its progress comes from them.
 3. Send it for review: add reviewers with a review-by date. Each reviewer is tracked as a promise owed to you.
 4. Record each version with a note and link.
@@ -382,20 +384,20 @@ A deliverable is something you hand over: a document, a release, a decision, a m
 
 ### RAID and decisions
 
-- **Risks** have likelihood and impact (1 to 3 each; the score is their product), an owner, a mitigation and a review date. **✨ Propose risks** suggests likely ones.
+- **Risks** have likelihood and impact (1 to 3 each; the score is their product), an owner, a mitigation and a review date. **Propose risks** suggests likely ones.
 - **Issues** are risks that happened, with a severity.
 - **Assumptions** have a validate-by date and appear on Today when it comes.
-- **Decisions** record what was decided, why, and who decided. **✨ Draft decision records** turns meeting text into them.
+- **Decisions** record what was decided, why, and who decided. **Draft decision records** turns meeting text into them.
 
 ### People
 
-People from your TaskMind tasks appear here by themselves once you keep a task that came from them, with the phone number your contacts have. Add others, and an organisation, role or importance, when you want to. If the same person is there twice (for example "Asha" and "Asha Rao"), their page asks **Listed twice?** and makes them one. A person's page shows tasks with them, their promise record for the last 90 days, the projects they are in and meetings together. **Prep sheet** and **✨ Brief me** prepare you before you meet them. In a project's **People** tab you set each person's role and how often, in days, you want to be in touch.
+People from your TaskMind tasks appear here by themselves once you keep a task that came from them, with the phone number your contacts have. Add others, and an organisation, role or importance, when you want to. If the same person is there twice (for example "Asha" and "Asha Rao"), their page asks **Listed twice?** and makes them one. A person's page shows tasks with them, their promise record for the last 90 days, the projects they are in and meetings together. **Prep sheet** and **Brief me** prepare you before you meet them. In a project's **People** tab you set each person's role and how often, in days, you want to be in touch.
 
 ### Meetings and calendar
 
 - **Calendar** shows a week or month of dated tasks, promises, deliverables and time blocks; drag tasks onto days.
-- Before a meeting, open its note under **Notes**, add the attendees and choose **Prep sheet**. It gathers open items with them, promises both ways and recent decisions. **✨ Draft an agenda** proposes one.
-- After it, **✨ Summarise and extract actions** turns the note into tasks, promises and decisions for you to apply.
+- Before a meeting, open its note under **Notes**, add the attendees and choose **Prep sheet**. It gathers open items with them, promises both ways and recent decisions. **Draft an agenda** proposes one.
+- After it, **Summarise and extract actions** turns the note into tasks, promises and decisions for you to apply.
 
 ## Planning and review
 
@@ -403,7 +405,7 @@ Plan the week on Monday, rank projects when priorities shift, and run the weekly
 
 ### Portfolio
 
-The **Portfolio** lists every project with health, target date, open work and the latest update. Drag rows to rank them; the top three active projects count most in Today's suggestions. **✨ What needs attention?** names the projects and items to look at first. **New project** starts one from here too.
+The **Portfolio** lists every project with health, target date, open work and the latest update. Drag rows to rank them; the top three active projects count most in Today's suggestions. **What needs attention?** names the projects and items to look at first. **New project** starts one from here too.
 
 ### Week plan
 
@@ -435,7 +437,7 @@ The **Weekly review** takes about 15 minutes and goes step by step:
 6. **Project health:** confirm or change each project's health.
 7. **Next week:** pick what matters.
 
-**✨ Help with the weekly review** proposes the changes for you to apply.
+**Help with the weekly review** proposes the changes for you to apply.
 
 ## Reports
 
@@ -446,10 +448,10 @@ Any report for any period is built in the browser from **Reports**; nothing leav
 1. **What:** choose a scope: My tasks, one project, several projects, all projects, one space, one person or one sprint. Add a title if you like.
 2. **When:** Today, This week, Last week, Last 7, 14 or 30 days, This or Last month, This or Last quarter, This year, or Custom dates.
 3. **Sections:** tick any of Summary counts, Completed work, In progress, Upcoming (next 14 days), Overdue, Commitments, Deliverables and sign-offs, Sprint outcomes, Risks and issues, Decisions, Project updates, By space, Compared with the previous period, and Narrative (AI).
-4. For a narrative, set the audience and tone (for example "my manager"), then write it or choose **✨ Write with AI**.
+4. For a narrative, set the audience and tone (for example "my manager"), then write it or choose **Write with AI**.
 5. Export as **PDF**, **Word**, **Excel**, **Markdown** or **CSV**, or **Copy** or **Print** it.
 
-**Templates ▾** loads the built-in Project status and My tasks reports. **Save as template** keeps your scope, sections and period for next time. **✨ Ask a question** answers questions about the period, such as "what slipped on Payments?"
+**Templates** loads the built-in Project status and My tasks reports. **Save as template** keeps your scope, sections and period for next time. **Ask a question** answers questions about the period, such as "what slipped on Payments?"
 
 ### Compare periods and metrics
 
@@ -468,11 +470,11 @@ A draft is never sent for you; you decide what goes out.
 
 ## AI on your own key
 
-AI runs only when you press a **✨** button or turn on background suggestions, always with your own key, and it never changes anything until you apply its proposal.
+AI runs only when you press a button with the **sparkle** icon or turn on background suggestions, always with your own key, and it never changes anything until you apply its proposal.
 
 ### How an AI action works
 
-1. Press a **✨** button, or the **✨** in the top bar for any action.
+1. Press a button with the **sparkle** icon, or the **sparkle** icon in the top bar for any action.
 2. The panel shows what will be sent. **See exactly what is sent** opens the full request, with redactions applied.
 3. The answer comes back as text to copy, an answer to read, or a list of proposed changes. Untick any change you do not want, then apply. The applied changes can be undone like any other.
 
@@ -588,7 +590,7 @@ Most problems come from a missing SQL file, function, scheduled job or setting; 
 | AI is slow or returns nothing | A reasoning model, or a free tier near its limit | Test shows the seconds; switch to a fast non-reasoning model; redeploy the `ai` and `ai-background` functions |
 | A maybe added here appears twice | The phone is older than 1.47 and the title was changed before the phone synced | Delete one copy. From TaskMind 1.47 the phone sends the link and this cannot happen |
 | A task stays on the phone's review list after I decided it here | `20261220001100_pm_lists.sql` not run, or the phone is older than 1.45 | Run **Deploy to Supabase** again, update the phone, press **Sync now** |
-| New tasks stay bare | No key, **Fill in details** off, or the daily cap reached | Check **Settings → AI**; press **✨ Fill in details** on the task |
+| New tasks stay bare | No key, **Fill in details** off, or the daily cap reached | Check **Settings → AI**; press **Fill in details** on the task |
 | **Deploy to Supabase** shows a red cross | A secret is missing or mistyped, or the access token was revoked | Open the failed step to read why; make a new access token, update the secret, and press **Run workflow** again |
 | API returns 401 | Token wrong, expired or revoked | Make a new token; send it as `Authorization: Bearer <token>` |
 | API returns 429 | Over 120 calls a minute | Slow down and retry after a minute |

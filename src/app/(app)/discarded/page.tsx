@@ -7,7 +7,7 @@ import { statusFor, tzOf } from "@/lib/data/select";
 import { useDiscardedMaybes } from "@/lib/data/maybes";
 import { formatDue, fmtDay } from "@/lib/dates";
 import { TrashList } from "@/components/TrashList";
-import { KindBadge, Button, Empty, PageHeader, Tabs } from "@/components/ui";
+import { Button, Empty, KindBadge, PageHeader, Tabs } from "@/components/ui";
 import { kindOf } from "@/lib/data/select";
 
 type Tab = "dropped" | "maybes" | "notes" | "deleted";
@@ -49,10 +49,10 @@ function Discarded() {
         dropped.length ? (
           <ul className="panel divide-y line">
             {dropped.map((t) => (
-              <li key={t.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
-                <span className="min-w-0 flex-1 truncate muted line-through">{t.title}</span>
+              <li key={t.id} className="flex items-center gap-3 px-4 py-3 text-base">
+                <span className="min-w-0 flex-1 break-words muted line-through">{t.title}</span>
                 <KindBadge k={kindOf(t)} by={t.kind_source} />
-                <span className="hidden text-xs muted sm:inline">{t.updated_at ? fmtDay(t.updated_at) : ""}</span>
+                <span className="hidden text-sm muted sm:inline">{t.updated_at ? fmtDay(t.updated_at) : ""}</span>
                 <Button size="sm" onClick={() => restoreTask(t.id, t.space_id)}>Bring back</Button>
               </li>
             ))}
@@ -63,14 +63,14 @@ function Discarded() {
       {tab === "maybes" ? (
         maybes.data?.length ? (
           <>
-            <p className="mb-3 text-sm muted">Found by your phone and turned down, here or on the phone. If one was a real task after all, add it here.</p>
+            <p className="mb-3 text-base muted">Found by your phone and turned down, here or on the phone. If one was a real task after all, add it here.</p>
             <ul className="space-y-3">
               {maybes.data.map((m) => (
                 <li key={m.id} className="panel flex flex-col gap-3 p-4 sm:flex-row sm:items-start">
                   <div className="min-w-0 flex-1">
-                    <div className="font-medium">{m.title}</div>
-                    <div className="mt-0.5 text-xs muted">{m.source_label ?? m.source_type}{m.due_at ? ` · due ${formatDue(m.due_at, false, tz)}` : ""}</div>
-                    {m.evidence ? <p className="mt-2 border-l-2 line pl-2 text-xs italic">“{m.evidence.slice(0, 240)}”</p> : null}
+                    <div className="font-semibold">{m.title}</div>
+                    <div className="mt-1 text-sm muted">{m.source_label ?? m.source_type}{m.due_at ? ` · due ${formatDue(m.due_at, false, tz)}` : ""}</div>
+                    {m.evidence ? <p className="mt-2 border-l-2 line pl-2 text-sm italic">“{m.evidence.slice(0, 240)}”</p> : null}
                   </div>
                   <Button onClick={() => apply([{ op: "create", entity: "task", fields: {
                     title: m.title.slice(0, 500), notes: m.notes, due_at: m.due_at, source_type: "pm", source_label: "TaskMind maybe",
@@ -86,8 +86,8 @@ function Discarded() {
         notes.length ? (
           <ul className="panel divide-y line">
             {notes.map((i) => (
-              <li key={i.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
-                <span className="min-w-0 flex-1 truncate">{i.text}</span>
+              <li key={i.id} className="flex items-center gap-3 px-4 py-3 text-base">
+                <span className="min-w-0 flex-1 break-words">{i.text}</span>
                 <Button size="sm" onClick={() => apply([{ op: "update", entity: "inbox", id: i.id, fields: { triaged_at: null, outcome: null } }], { label: "Back in To review" })}>Back to review</Button>
               </li>
             ))}

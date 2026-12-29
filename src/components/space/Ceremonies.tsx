@@ -11,7 +11,7 @@ import type { HistoryRow, RetroItem, Space, Sprint, Task } from "@/lib/types";
 import { useUi } from "../shell/ui-state";
 import { TaskLine } from "../task/TaskRow";
 import { Chart } from "../Chart";
-import { Button, Card, cx, Empty, Input, Modal, Textarea } from "../ui";
+import { Button, Card, cx, Empty, Icon, IconButton, Input, Modal, Textarea } from "../ui";
 
 const pts = (ts: Task[]) => ts.reduce((s, t) => s + Number(t.story_points ?? 0), 0);
 
@@ -34,10 +34,10 @@ export function Burnup({ s }: { s: Sprint }) {
   if (!points.length) return null;
   const doneBy = (d: string) => data.tasks.filter((t) => t.sprint_id === s.id && !t.deleted_at && t.category === "done" && t.done_at && toZoned(t.done_at, tz).date <= d);
   return (
-    <Card title="Burnup" actions={<span className="text-xs muted">Click a day to see what was done by then</span>}>
+    <Card title="Burnup" actions={<span className="text-sm muted">Click a day to see what was done by then</span>}>
       <Chart data={points} x="day" shortDates legend onPick={setDay} series={[
-        { key: "scope", name: "Scope", as: "line", colour: "#94a3b8", quiet: true, step: true },
-        { key: "done", name: "Done", as: "line", colour: "#16a34a" },
+        { key: "scope", name: "Scope", as: "line", colour: "var(--rj-line-strong)", quiet: true, step: true },
+        { key: "done", name: "Done", as: "line", colour: "var(--rj-c1)" },
       ]} />
       {day ? <RowsModal title={`Done by ${day}`} tasks={doneBy(day)} onClose={() => setDay(null)} /> : null}
     </Card>
@@ -52,16 +52,16 @@ export function Planning({ s }: { s: Sprint }) {
   const pct = load.capacity ? Math.min(100, Math.round((load.selected / load.capacity) * 100)) : 0;
   return (
     <Card title={`Planning · ${s.name}`}>
-      <div className="mb-2 flex items-baseline justify-between text-sm">
+      <div className="mb-2 flex items-baseline justify-between text-base">
         <span>{load.selected} pts selected{load.capacity != null ? ` of ${load.capacity} capacity` : " (no capacity set)"}</span>
-        {load.over ? <span className="font-medium text-red-600">{load.over} pts over</span> : null}
+        {load.over ? <span className="font-semibold text-bad">{load.over} pts over</span> : null}
       </div>
       {load.capacity ? (
-        <div className="mb-3 h-2 overflow-hidden rounded bg-black/10 dark:bg-white/10" aria-hidden>
-          <div className={cx("h-full", load.over ? "bg-red-500" : "bg-brand-500")} style={{ width: `${pct}%` }} />
+        <div className="mb-3 h-2 overflow-hidden rounded-sm bg-surface-2" aria-hidden>
+          <div className={cx("h-full", load.over ? "bg-bad" : "bg-brand")} style={{ width: `${pct}%` }} />
         </div>
       ) : null}
-      {load.unpointed ? <p className="mb-2 text-xs text-amber-700">{load.unpointed} item{load.unpointed === 1 ? " has" : "s have"} no points.</p> : null}
+      {load.unpointed ? <p className="mb-2 text-sm text-warn">{load.unpointed} item{load.unpointed === 1 ? " has" : "s have"} no points.</p> : null}
       {items.length ? items.map((t) => <TaskLine key={t.id} t={t} showSpace={false} />) : <Empty>Nothing selected yet. Drag items onto this sprint in the Backlog.</Empty>}
     </Card>
   );
@@ -93,17 +93,17 @@ export function Standup({ space, s }: { space: Space; s: Sprint }) {
   return (
     <Card title="Stand-up" actions={<>
       <Button size="sm" onClick={copy} disabled={!digest}>Copy</Button>
-      <Button size="sm" onClick={() => openAi({ action: "standup_digest", spaceId: space.id, focus: { entity: "sprint", id: s.id } })}>✨ Write it up</Button>
+      <Button size="sm" onClick={() => openAi({ action: "standup_digest", spaceId: space.id, focus: { entity: "sprint", id: s.id } })}><Icon name="sparkles" /> Write it up</Button>
     </>}>
-      {!digest ? <p className="text-sm muted">Loading…</p> : (
-        <div className="grid gap-3 text-sm sm:grid-cols-3">
+      {!digest ? <p className="text-base muted">Loading…</p> : (
+        <div className="grid gap-3 text-base sm:grid-cols-3">
           {([["Done", digest.done], ["Doing", digest.doing], ["Blocked", digest.blocked]] as const).map(([label, list]) => (
             <div key={label}>
-              <div className="mb-1 text-xs font-semibold uppercase muted">{label} ({list.length})</div>
-              {list.length ? <ul className="list-disc space-y-0.5 pl-4">{list.map((t) => <li key={t.id} className="truncate">{t.title}</li>)}</ul> : <p className="text-xs muted">Nothing</p>}
+              <div className="mb-1 text-sm font-semibold muted">{label} ({list.length})</div>
+              {list.length ? <ul className="list-disc space-y-1 pl-4">{list.map((t) => <li key={t.id} className="break-words">{t.title}</li>)}</ul> : <p className="text-sm muted">Nothing</p>}
             </div>
           ))}
-          <p className="text-xs muted sm:col-span-3">Changes since {digest.since}.</p>
+          <p className="text-sm muted sm:col-span-3">Changes since {digest.since}.</p>
         </div>
       )}
     </Card>
@@ -121,10 +121,10 @@ export function Review({ s }: { s: Sprint }) {
     <Card title="Sprint review">
       <div className="grid gap-4 md:grid-cols-2">
         <div>
-          <div className="mb-1 text-xs font-semibold uppercase muted">Accepted deliverables ({accepted.length})</div>
-          {accepted.length ? <ul className="list-disc pl-4 text-sm">{accepted.map((d) => <li key={d.id}>{d.name}{d.version > 1 ? ` (v${d.version})` : ""}</li>)}</ul> : <p className="text-xs muted">None accepted in this sprint yet.</p>}
-          <div className="mb-1 mt-3 text-xs font-semibold uppercase muted">Done ({done.length} items, {pts(done)} pts)</div>
-          <ul className="list-disc pl-4 text-sm">{done.slice(0, 15).map((t) => <li key={t.id} className="truncate">{t.title}</li>)}</ul>
+          <div className="mb-1 text-sm font-semibold muted">Accepted deliverables ({accepted.length})</div>
+          {accepted.length ? <ul className="list-disc pl-4 text-base">{accepted.map((d) => <li key={d.id}>{d.name}{d.version > 1 ? ` (v${d.version})` : ""}</li>)}</ul> : <p className="text-sm muted">None accepted in this sprint yet.</p>}
+          <div className="mb-1 mt-3 text-sm font-semibold muted">Done ({done.length} items, {pts(done)} pts)</div>
+          <ul className="list-disc pl-4 text-base">{done.slice(0, 15).map((t) => <li key={t.id} className="break-words">{t.title}</li>)}</ul>
         </div>
         <Textarea rows={8} aria-label="Review notes" placeholder="What was shown, feedback, what changes next" defaultValue={s.review_notes ?? ""}
           onBlur={(e) => e.target.value !== (s.review_notes ?? "") && apply([{ op: "update", entity: "sprint", id: s.id, fields: { review_notes: e.target.value || null } }], { label: "Review notes saved" })} />
@@ -160,26 +160,26 @@ export function Retro({ s }: { s: Sprint }) {
     <Card title="Retrospective">
       <div className="grid gap-3 md:grid-cols-3">
         {COLS.map((c) => (
-          <section key={c.id} aria-label={c.label} className="rounded-lg bg-black/[0.03] p-2 dark:bg-white/5">
-            <h4 className="mb-2 text-xs font-semibold uppercase muted">{c.label}</h4>
-            <ul className="space-y-1.5">
+          <section key={c.id} aria-label={c.label} className="rounded-md bg-surface-2 p-2">
+            <h4 className="mb-2 text-base font-bold tracking-tight">{c.label}</h4>
+            <ul className="space-y-2">
               {items.filter((i) => i.col === c.id).map((it) => (
-                <li key={it.id} className="group rounded-md bg-[var(--panel)] px-2 py-1.5 text-sm shadow-sm">
+                <li key={it.id} className="group rounded-md bg-surface px-2 py-2 text-base shadow-sm">
                   <div className="flex gap-2">
                     <span className="min-w-0 flex-1">{it.text}</span>
-                    <button type="button" aria-label="Remove" className="text-xs muted opacity-0 group-hover:opacity-100" onClick={() => save(items.filter((x) => x.id !== it.id), "Removed")}>✕</button>
+                    <IconButton icon="x" label="Remove" onClick={() => save(items.filter((x) => x.id !== it.id), "Removed")} />
                   </div>
                   {c.id === "action" ? (
                     it.task_id
-                      ? <span className="text-xs text-green-700">✓ task {data.tasks.find((t) => t.id === it.task_id)?.category === "done" ? "done" : "added"}</span>
-                      : <button type="button" className="text-xs text-brand-600" onClick={() => toTask(it)}>Make it a task</button>
+                      ? <span className="text-sm text-ok"><Icon name="check" className="size-4" /> task {data.tasks.find((t) => t.id === it.task_id)?.category === "done" ? "done" : "added"}</span>
+                      : <button type="button" className="text-sm text-brand inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline" onClick={() => toTask(it)}>Make it a task</button>
                   ) : null}
                 </li>
               ))}
             </ul>
             <form className="mt-2 flex gap-1" onSubmit={(e) => { e.preventDefault(); void add(c.id); }}>
-              <Input aria-label={`Add to ${c.label}`} className="min-w-0 flex-1 py-1 text-sm" placeholder="Add…" value={draft[c.id] ?? ""} onChange={(e) => setDraft({ ...draft, [c.id]: e.target.value })} />
-              <Button size="sm" type="submit">＋</Button>
+              <Input aria-label={`Add to ${c.label}`} className="min-w-0 flex-1 py-1 text-base" placeholder="Add…" value={draft[c.id] ?? ""} onChange={(e) => setDraft({ ...draft, [c.id]: e.target.value })} />
+              <Button size="sm" type="submit"><Icon name="plus" /></Button>
             </form>
           </section>
         ))}

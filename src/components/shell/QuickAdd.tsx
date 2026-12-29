@@ -67,17 +67,17 @@ export function QuickAdd() {
     }>
       <Input autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } }}
         aria-label="What needs doing" placeholder="Send deck to @asha #payments !p1 fri 5pm ~30m" />
-      <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
-        {parsed.commitment ? <Badge className="bg-amber-100 text-amber-800">{parsed.commitment === "owe" ? "I owe" : "Owed to me"}</Badge> : null}
+      <div className="mt-2 flex flex-wrap gap-2 text-sm">
+        {parsed.commitment ? <Badge className="bg-warn-soft text-warn">{parsed.commitment === "owe" ? "I owe" : "Owed to me"}</Badge> : null}
         <Badge>{spaceName(data, spaceId)}</Badge>
         {parsed.date ? <Badge>{formatDue(dueToIso(parsed.date.date, parsed.date.time, tz).due_at, !!parsed.date.time, tz)}</Badge> : null}
         {parsed.priority ? <Badge>{parsed.priority}</Badge> : null}
         {parsed.personToken ? <Badge>{personId ? data.people.find((p) => p.id === personId)?.name : `${parsed.personToken} (new person)`}</Badge> : null}
         {parsed.estimateMin ? <Badge>{parsed.estimateMin} min</Badge> : null}
         {parsed.points != null ? <Badge>{parsed.points} pts</Badge> : null}
-        {parsed.spaceToken && !matchSpace(parsed.spaceToken, data.spaces) ? <Badge className="text-red-600">No space “{parsed.spaceToken}”</Badge> : null}
+        {parsed.spaceToken && !matchSpace(parsed.spaceToken, data.spaces) ? <Badge className="text-bad">No space “{parsed.spaceToken}”</Badge> : null}
       </div>
-      <p className="mt-3 text-xs muted">
+      <p className="mt-3 text-sm muted">
         Markers: <code>#space</code> <code>@person</code> <code>!p0–!p3</code> <code>~30m</code> <code>*3</code> (points), dates like “kal 5 baje”, “next fri”, “15 Jan”.
         Start with “I owe” or “waiting on:” for a commitment.
       </p>

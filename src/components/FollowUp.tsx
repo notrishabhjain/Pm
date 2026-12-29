@@ -7,7 +7,7 @@ import { fmtDay } from "@/lib/dates";
 import { followUpText, looksHinglish, promiseOf, whatsappLink, whatsappNumber, type Lang, type Tone } from "@/lib/followUp";
 import type { Commitment, Op, Person, Task } from "@/lib/types";
 import { useUi } from "./shell/ui-state";
-import { Button, Modal, Select, Textarea } from "./ui";
+import { btn, Button, Modal, Select, Textarea } from "./ui";
 
 /** FR-CMT-6: one ready message about a late task or a promise. You read it, and you send it. */
 export function FollowUp() {
@@ -43,16 +43,15 @@ function Dialog({ t, c, onClose }: { t: Task | null; c: Commitment | null; onClo
     toast({ text: "Copied. Paste it where you talk to them.", tone: "ok" });
     onClose();
   };
-  const linkClass = "inline-flex items-center rounded-lg border line px-3 py-1.5 text-sm hover:bg-black/5";
   return (
     <Modal open onClose={onClose} title={direction === "owed" ? `Follow up${first ? ` with ${first}` : ""}` : `Let ${first ?? "them"} know`} footer={<>
       <Button onClick={copy}>Copy</Button>
-      {person?.email ? <a className={linkClass} href={`mailto:${person.email}?subject=${encodeURIComponent(what)}&body=${encodeURIComponent(text)}`} onClick={() => { note(); onClose(); }}>Email</a> : null}
-      <a className="inline-flex items-center rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700" href={whatsappLink(person?.phone, text)}
+      {person?.email ? <a className={btn()} href={`mailto:${person.email}?subject=${encodeURIComponent(what)}&body=${encodeURIComponent(text)}`} onClick={() => { note(); onClose(); }}>Email</a> : null}
+      <a className={btn("primary")} href={whatsappLink(person?.phone, text)}
         target="_blank" rel="noreferrer" onClick={() => { note(); onClose(); }}>Open WhatsApp</a>
     </>}>
       <div className="space-y-3">
-        <p className="text-sm font-medium">{what}</p>
+        <p className="text-base font-semibold">{what}</p>
         <div className="flex flex-wrap items-center gap-2">
           {direction === "owed" ? (
             <Select aria-label="Tone" value={tone} onChange={(e) => { const v = e.target.value as Tone; setTone(v); setText(write(v, lang)); }}>
@@ -62,10 +61,10 @@ function Dialog({ t, c, onClose }: { t: Task | null; c: Commitment | null; onClo
           <Select aria-label="Language" value={lang} onChange={(e) => { const v = e.target.value as Lang; setLang(v); setText(write(tone, v)); }}>
             <option value="en">English</option><option value="hi">Hinglish</option>
           </Select>
-          {c?.nudged_at ? <span className="text-xs muted">Last followed up {fmtDay(c.nudged_at)}</span> : null}
+          {c?.nudged_at ? <span className="text-sm muted">Last followed up {fmtDay(c.nudged_at)}</span> : null}
         </div>
         <Textarea rows={5} aria-label="Message" value={text} onChange={(e) => setText(e.target.value)} />
-        <p className="text-xs muted">
+        <p className="text-sm muted">
           Nothing is sent until you press send yourself.
           {!whatsappNumber(person?.phone) ? ` ${first ? `There is no number for ${first} yet, so` : "The person is not known, so"} WhatsApp will ask who to send it to.` : ""}
         </p>

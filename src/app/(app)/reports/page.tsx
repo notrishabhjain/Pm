@@ -12,7 +12,7 @@ import { useUi } from "@/components/shell/ui-state";
 import { toDocx, toXlsx } from "@/lib/report/office";
 import { ReportDrafts, ReportSections } from "@/components/ReportDrafts";
 import { useSearchParams } from "next/navigation";
-import { Button, Card, Check, download, Field, Input, Menu, PageHeader, Select, Tabs, Textarea } from "@/components/ui";
+import { Button, Card, Check, download, Field, Icon, Input, Menu, PageHeader, Select, Tabs, Textarea } from "@/components/ui";
 
 const Compare = dynamic(() => import("@/components/ReportExtras").then((m) => m.Compare));
 const MyMetrics = dynamic(() => import("@/components/ReportExtras").then((m) => m.MyMetrics));
@@ -87,7 +87,7 @@ function Builder() {
   return (
     <div>
       <div className="no-print mb-3 flex justify-end gap-2">
-        <Menu label="Templates ▾" buttonClass="border line px-3 py-1.5" items={[
+        <Menu label="Templates" tone="default" items={[
           { label: TEMPLATES.project_status.name, onClick: () => applyTemplate("project_status") },
           { label: TEMPLATES.my_tasks.name, onClick: () => applyTemplate("my_tasks") },
           ...(data.reportTemplates.length ? ["sep" as const] : []),
@@ -132,7 +132,7 @@ function Builder() {
                 <Input type="date" aria-label="To" value={to} onChange={(e) => setTo(e.target.value)} />
               </div>
             ) : null}
-            <p className="mt-2 text-xs muted">{period.from} to {period.to}</p>
+            <p className="mt-2 text-sm muted">{period.from} to {period.to}</p>
           </Card>
           <Card title="Sections">
             <div className="space-y-1">
@@ -147,7 +147,7 @@ function Builder() {
                 action: "report_narrative", input: `Audience and tone: ${audience}`,
                 source: toMarkdown({ ...report, sections: report.sections.filter((s) => s.id !== "narrative") }),
                 onText: setNarrative,
-              })}>✨ Write with AI</Button>
+              })}><Icon name="sparkles" /> Write with AI</Button>
             </Card>
           ) : null}
         </div>
@@ -161,12 +161,12 @@ function Builder() {
             <Button onClick={() => toCsvFiles(report).forEach((f, i) => setTimeout(() => download(`${fileBase}-${f.name}`, f.content, "text/csv"), i * 250))}>CSV</Button>
             <Button onClick={() => navigator.clipboard.writeText(toMarkdown(report))}>Copy</Button>
             <Button onClick={() => window.print()}>Print</Button>
-            <Button tone="ghost" onClick={() => openAi({ action: "report_qa", title: "Ask about this period" })}>✨ Ask a question</Button>
+            <Button tone="ghost" onClick={() => openAi({ action: "report_qa", title: "Ask about this period" })}><Icon name="sparkles" /> Ask a question</Button>
           </div>
           <article className="panel p-6">
             <h2 className="text-xl font-semibold">{report.title}</h2>
-            <p className="mb-4 text-sm muted">{report.subtitle}</p>
-            {needsIds && !ids.length ? <p className="text-sm text-amber-700">Choose which {kind === "person" ? "person" : kind === "sprint" ? "sprint" : "project"} to report on.</p> : null}
+            <p className="mb-4 text-base muted">{report.subtitle}</p>
+            {needsIds && !ids.length ? <p className="text-base text-warn">Choose which {kind === "person" ? "person" : kind === "sprint" ? "sprint" : "project"} to report on.</p> : null}
             <ReportSections report={report} />
           </article>
         </div>

@@ -9,7 +9,7 @@ import type { Note } from "@/lib/types";
 import { Attachments } from "./Attachments";
 import { MEETING_TEMPLATES } from "@/lib/templates";
 import { useUi } from "./shell/ui-state";
-import { Button, cx, Empty, Field, Input, Menu, Select, Textarea } from "./ui";
+import { Button, cx, Empty, Field, Icon, Input, Menu, Select, Textarea } from "./ui";
 
 /** Notes and meeting notes (FR-MTG-1..5): any line can become a task, a promise or a decision. */
 export function Notes({ spaceId, focusId }: { spaceId?: string; focusId?: string | null }) {
@@ -31,20 +31,20 @@ export function Notes({ spaceId, focusId }: { spaceId?: string; focusId?: string
     <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
       <div>
         <div className="mb-2 flex gap-2">
-          <Button size="sm" tone="primary" onClick={() => create("meeting")}>＋ Meeting</Button>
-          <Button size="sm" onClick={() => create("general")}>＋ Note</Button>
+          <Button size="sm" tone="primary" onClick={() => create("meeting")}><Icon name="plus" /> Meeting</Button>
+          <Button size="sm" onClick={() => create("general")}><Icon name="plus" /> Note</Button>
         </div>
         <Input placeholder="Search notes" value={q} onChange={(e) => setQ(e.target.value)} className="mb-2" />
         <ul className="panel max-h-[70vh] divide-y line overflow-y-auto">
           {notes.map((n) => (
             <li key={n.id}>
-              <button type="button" onClick={() => setSel(n.id)} className={cx("block w-full px-3 py-2 text-left text-sm", sel === n.id ? "bg-brand-50 dark:bg-white/10" : "hover:bg-black/5")}>
-                <span className="block truncate font-medium">{n.kind === "meeting" ? "🗓 " : ""}{n.title || "Untitled"}</span>
-                <span className="block truncate text-xs muted">{n.held_at ? formatDate(n.held_at.slice(0, 10)) : formatDate(n.created_at.slice(0, 10))}{!spaceId && n.space_id ? ` · ${spaceName(data, n.space_id)}` : ""}</span>
+              <button type="button" onClick={() => setSel(n.id)} className={cx("block w-full px-3 py-2 text-left text-base", sel === n.id ? "bg-brand-soft" : "hover:bg-surface-2")}>
+                <span className="block break-words font-semibold">{n.kind === "meeting" ? <><Icon name="calendar" className="size-4" /> </> : null}{n.title || "Untitled"}</span>
+                <span className="block break-words text-sm muted">{n.held_at ? formatDate(n.held_at.slice(0, 10)) : formatDate(n.created_at.slice(0, 10))}{!spaceId && n.space_id ? ` · ${spaceName(data, n.space_id)}` : ""}</span>
               </button>
             </li>
           ))}
-          {!notes.length ? <li className="p-3 text-sm muted">No notes.</li> : null}
+          {!notes.length ? <li className="p-3 text-base muted">No notes.</li> : null}
         </ul>
       </div>
       {note ? <NoteEditor key={note.id} n={note} onDeleted={() => setSel(null)} /> : <Empty>Pick a note or make one.</Empty>}
@@ -76,12 +76,12 @@ function NoteEditor({ n, onDeleted }: { n: Note; onDeleted: () => void }) {
   return (
     <div className="panel space-y-3 p-4">
       <div className="flex items-center gap-2">
-        <Input className="text-base font-semibold" value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title !== n.title && save({ title })} aria-label="Title" />
-        <Menu label="✨ AI" items={[
+        <Input className="text-lg font-semibold" value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title !== n.title && save({ title })} aria-label="Title" />
+        <Menu tone="ghost" label={<><Icon name="sparkles" />AI</>} items={[
           { label: "Summarise and extract actions", onClick: () => openAi({ action: "meeting_extract", focus: { entity: "note", id: n.id }, source: body }) },
           { label: "Draft an agenda", onClick: () => openAi({ action: "agenda_draft", focus: { entity: "note", id: n.id }, onText: (t) => { setAgenda(t); void save({ agenda: t }); } }) },
         ]} />
-        <Menu label="⋯" items={[{ label: "Delete note", danger: true, onClick: async () => { await apply([{ op: "delete", entity: "note", id: n.id }], { label: "Moved to Trash" }); onDeleted(); } }]} />
+        <Menu label={<Icon name="ellipsis" />} ariaLabel="More actions" items={[{ label: "Delete note", danger: true, onClick: async () => { await apply([{ op: "delete", entity: "note", id: n.id }], { label: "Moved to Trash" }); onDeleted(); } }]} />
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="Kind"><Select className="w-full" value={n.kind} onChange={(e) => save({ kind: e.target.value })}><option value="meeting">Meeting</option><option value="general">Note</option></Select></Field>
@@ -89,21 +89,21 @@ function NoteEditor({ n, onDeleted }: { n: Note; onDeleted: () => void }) {
         <Field label="Space"><Select className="w-full" value={n.space_id ?? ""} onChange={(e) => save({ space_id: e.target.value || null })}><option value="">None</option>{data.spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
       </div>
       {n.kind === "meeting" ? (
-        <Field label="Attendees" hint={n.attendee_ids.length ? <Link className="text-brand-600" href={`/prep?note=${n.id}`}>Prep sheet</Link> : undefined}>
+        <Field label="Attendees" hint={n.attendee_ids.length ? <Link className="text-brand inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline" href={`/prep?note=${n.id}`}>Prep sheet</Link> : undefined}>
           <div className="flex flex-wrap gap-1">
             {data.people.map((p) => {
               const on = n.attendee_ids.includes(p.id);
               return (
                 <button key={p.id} type="button" aria-pressed={on} onClick={() => save({ attendee_ids: on ? n.attendee_ids.filter((x) => x !== p.id) : [...n.attendee_ids, p.id] })}
-                  className={cx("rounded-full border px-2 py-0.5 text-xs", on ? "border-brand-600 bg-brand-600 text-white" : "line")}>{p.name}</button>
+                  className={cx("min-h-11 rounded-full px-4 text-sm font-semibold", on ? "bg-brand-soft text-brand" : "bg-surface-2")}>{p.name}</button>
               );
             })}
-            {!data.people.length ? <span className="text-xs muted">Add people on the People page.</span> : null}
+            {!data.people.length ? <span className="text-sm muted">Add people on the People page.</span> : null}
           </div>
         </Field>
       ) : null}
       {n.kind === "meeting" ? (
-        <div className="flex items-center gap-2 text-sm">
+        <div className="flex items-center gap-2 text-base">
           <span className="muted">Template</span>
           <Select aria-label="Meeting template" value="" onChange={(e) => {
             const tpl = MEETING_TEMPLATES[e.target.value];
@@ -123,12 +123,12 @@ function NoteEditor({ n, onDeleted }: { n: Note; onDeleted: () => void }) {
       <Attachments entityType="note" entityId={n.id} />
       {lines.length ? (
         <details>
-          <summary className="cursor-pointer text-xs font-semibold uppercase muted">Turn lines into items</summary>
+          <summary className="cursor-pointer text-base font-bold tracking-tight">Turn lines into items</summary>
           <ul className="mt-2 space-y-1">
             {lines.map((l, i) => (
-              <li key={i} className="flex items-center gap-2 text-sm">
-                <span className="min-w-0 flex-1 truncate">{l}</span>
-                <Menu label="→" items={[
+              <li key={i} className="flex items-center gap-2 text-base">
+                <span className="min-w-0 flex-1 break-words">{l}</span>
+                <Menu label={<Icon name="arrow-right" />} ariaLabel="Turn into" items={[
                   { label: "Task", onClick: () => lineTo(l, "task") },
                   { label: "I owe this", onClick: () => lineTo(l, "owe") },
                   { label: "Someone owes me this", onClick: () => lineTo(l, "owed") },

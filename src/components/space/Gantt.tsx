@@ -7,7 +7,7 @@ import { addDays, daysBetween, dueToIso, formatDate, fromZoned, todayIn, toZoned
 import { wouldCycle } from "@/lib/deps";
 import type { Op, Space } from "@/lib/types";
 import { useUi } from "../shell/ui-state";
-import { cx, Empty, Select } from "../ui";
+import { cx, Empty, Icon, Select } from "../ui";
 
 /**
  * FR-DND-6, FR-DLV-5: a timeline drawn to scale. Drag a bar to move it, drag
@@ -20,7 +20,7 @@ type Kind = "phase" | "deliverable" | "task";
 interface Row { key: string; kind: Kind; id: string; label: string; start: string; end: string; milestone: boolean; locked: string | null; colour: string }
 type Drag = { row: Row; mode: "move" | "start" | "end"; x0: number; delta: number } | { row: Row; mode: "link"; x: number; y: number };
 
-const ROW_H = 30;
+const ROW_H = 40;
 const LABEL_W = 200;
 const ZOOM = { week: 28, month: 12, quarter: 5 } as const;
 
@@ -41,18 +41,18 @@ export function Gantt({ space }: { space: Space }) {
     const out: Row[] = [];
     for (const p of phases) {
       if (!p.start_on || !p.end_on) continue;
-      out.push({ key: `phase:${p.id}`, kind: "phase", id: p.id, label: p.name, start: p.start_on, end: p.end_on, milestone: false, locked: lock(p.id), colour: p.gate_state === "passed" ? "#059669" : p.gate_state === "failed" ? "#dc2626" : "#4f46e5" });
+      out.push({ key: `phase:${p.id}`, kind: "phase", id: p.id, label: p.name, start: p.start_on, end: p.end_on, milestone: false, locked: lock(p.id), colour: p.gate_state === "passed" ? "bg-ok" : p.gate_state === "failed" ? "bg-bad" : "bg-brand" });
     }
     for (const d of data.deliverables.filter((x) => x.space_id === space.id && !x.deleted_at && x.due_at && x.status !== "dropped").sort((a, b) => a.due_at!.localeCompare(b.due_at!))) {
       const due = toZoned(d.due_at!, tz).date;
       const start = d.start_on && d.start_on <= due ? d.start_on : due;
-      out.push({ key: `deliverable:${d.id}`, kind: "deliverable", id: d.id, label: d.name, start, end: due, milestone: !d.start_on || d.type === "milestone", locked: lock(d.phase_id), colour: d.status === "accepted" ? "#059669" : "#0ea5e9" });
+      out.push({ key: `deliverable:${d.id}`, kind: "deliverable", id: d.id, label: d.name, start, end: due, milestone: !d.start_on || d.type === "milestone", locked: lock(d.phase_id), colour: d.status === "accepted" ? "bg-ok" : "rj-hue-blue bg-hue" });
     }
     for (const t of data.tasks.filter((x) => x.space_id === space.id && !x.deleted_at && x.due_at && x.item_type !== "subtask" && x.category !== "dropped")
       .sort((a, b) => a.due_at!.localeCompare(b.due_at!)).slice(0, 80)) {
       const due = toZoned(t.due_at!, tz).date;
       const s = t.start_at ? toZoned(t.start_at, tz).date : due;
-      out.push({ key: `task:${t.id}`, kind: "task", id: t.id, label: t.title, start: s <= due ? s : due, end: due, milestone: !t.start_at, locked: lock(t.phase_id), colour: t.category === "done" ? "#94a3b8" : t.item_type === "epic" ? "#7c3aed" : "#6366f1" });
+      out.push({ key: `task:${t.id}`, kind: "task", id: t.id, label: t.title, start: s <= due ? s : due, end: due, milestone: !t.start_at, locked: lock(t.phase_id), colour: t.category === "done" ? "bg-soft" : t.item_type === "epic" ? "rj-hue-rose bg-hue" : "rj-hue-indigo bg-hue" });
     }
     return out;
   }, [data.phases, data.deliverables, data.tasks, space.id, tz]);
@@ -145,46 +145,46 @@ export function Gantt({ space }: { space: Space }) {
 
   return (
     <div>
-      <div className="mb-2 flex items-center gap-2 text-xs muted">
+      <div className="mb-2 flex items-center gap-2 text-sm muted">
         <span>Drag a bar to move it, its ends to change dates, or the dot at its end onto another bar to add a dependency.</span>
         <span className="flex-1" />
-        <Select aria-label="Zoom" value={zoom} onChange={(e) => setZoom(e.target.value as keyof typeof ZOOM)} className="py-1 text-xs">
+        <Select aria-label="Zoom" value={zoom} onChange={(e) => setZoom(e.target.value as keyof typeof ZOOM)} className="text-sm">
           <option value="week">Days</option><option value="month">Weeks</option><option value="quarter">Months</option>
         </Select>
       </div>
       <div className="panel flex overflow-hidden" onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)}>
         <div className="shrink-0 border-r line" style={{ width: LABEL_W }}>
-          <div className="h-6 border-b line" />
+          <div className="h-8 border-b line" />
           {rows.map((r) => (
-            <div key={r.key} className="flex items-center gap-1 truncate px-2 text-xs" style={{ height: ROW_H }} title={r.label}>
-              <span className="muted">{r.kind === "phase" ? "▬" : r.kind === "deliverable" ? "◆" : "•"}</span>
+            <div key={r.key} className="flex items-center gap-2 px-3 text-sm" style={{ height: ROW_H }} title={r.label}>
+              <span className="muted"><Icon name={r.kind === "phase" ? "flag" : r.kind === "deliverable" ? "package" : "square-check"} className="size-4" /></span>
               <span className="truncate">{r.label}</span>
-              {r.locked ? <span title={r.locked} aria-label="Locked">🔒</span> : null}
+              {r.locked ? <span title={r.locked} aria-label="Locked"><Icon name="lock" className="size-4" /></span> : null}
             </div>
           ))}
         </div>
         <div className="min-w-0 flex-1 overflow-x-auto">
-          <div ref={box} className="relative select-none" style={{ width, height: height + 24 }}>
-            <div className="relative h-6 border-b line">
-              {months.map((m) => <span key={m.day} className="absolute top-1 whitespace-nowrap text-[10px] muted" style={{ left: x(m.day) + 2 }}>{m.label}</span>)}
+          <div ref={box} className="relative select-none" style={{ width, height: height + 32 }}>
+            <div className="relative h-8 border-b line">
+              {months.filter((m, i) => !months[i + 1] || x(months[i + 1].day) - x(m.day) > 76).map((m) => <span key={m.day} className="absolute top-1 whitespace-nowrap text-sm muted" style={{ left: x(m.day) + 2 }}>{m.label}</span>)}
             </div>
-            {months.map((m) => <div key={`g${m.day}`} className="absolute bottom-0 top-6 w-px bg-black/5 dark:bg-white/5" style={{ left: x(m.day) }} aria-hidden />)}
-            <div className="absolute bottom-0 top-6 w-px bg-red-500" style={{ left: x(today) + dayW / 2 }} title="Today" aria-hidden />
-            <svg className="pointer-events-none absolute left-0 top-6" width={width} height={height} aria-hidden>
-              <defs><marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#64748b" /></marker></defs>
+            {months.map((m) => <div key={`g${m.day}`} className="absolute bottom-0 top-8 w-px bg-edge" style={{ left: x(m.day) }} aria-hidden />)}
+            <div className="absolute bottom-0 top-8 w-px bg-bad" style={{ left: x(today) + dayW / 2 }} title="Today" aria-hidden />
+            <svg className="pointer-events-none absolute left-0 top-8" width={width} height={height} aria-hidden>
+              <defs><marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="var(--rj-muted)" /></marker></defs>
               {deps.map((l) => {
                 const a = rows[index.get(`${l.from_type}:${l.from_id}`)!];
                 const b = rows[index.get(`${l.to_type}:${l.to_id}`)!];
                 const ax = x(shown(a).end) + dayW, ay = index.get(a.key)! * ROW_H + ROW_H / 2;
                 const bx = x(shown(b).start), by = index.get(b.key)! * ROW_H + ROW_H / 2;
                 const late = shown(b).start <= shown(a).end;
-                return <path key={l.id} d={`M${ax},${ay} C${ax + 16},${ay} ${bx - 16},${by} ${bx},${by}`} fill="none" stroke={late ? "#dc2626" : "#64748b"} strokeWidth={1.2} markerEnd="url(#arr)" />;
+                return <path key={l.id} d={`M${ax},${ay} C${ax + 16},${ay} ${bx - 16},${by} ${bx},${by}`} fill="none" stroke={late ? "var(--rj-bad)" : "var(--rj-muted)"} strokeWidth={1.2} markerEnd="url(#arr)" />;
               })}
               {drag?.mode === "link" && boxRect ? (
-                <line x1={x(drag.row.end) + dayW} y1={index.get(drag.row.key)! * ROW_H + ROW_H / 2} x2={drag.x - boxRect.left} y2={drag.y - boxRect.top - 24} stroke="#4f46e5" strokeDasharray="4 3" />
+                <line x1={x(drag.row.end) + dayW} y1={index.get(drag.row.key)! * ROW_H + ROW_H / 2} x2={drag.x - boxRect.left} y2={drag.y - boxRect.top - 32} stroke="var(--rj-accent)" strokeDasharray="4 3" />
               ) : null}
             </svg>
-            <div className="absolute left-0 right-0 top-6">
+            <div className="absolute left-0 right-0 top-8">
               {rows.map((r) => {
                 const s = shown(r);
                 const left = x(s.start);
@@ -192,24 +192,24 @@ export function Gantt({ space }: { space: Space }) {
                 return (
                   <div key={r.key} data-row={r.key} className="relative" style={{ height: ROW_H }}>
                     {r.milestone && s.start === s.end ? (
-                      <div className={cx("absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 rotate-45", r.locked ? "cursor-not-allowed" : "cursor-grab")}
-                        style={{ left: left + dayW / 2 - 7, background: r.colour }} title={`${r.label} · ${formatDate(s.end)}`}
+                      <div className={cx("absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 rotate-45", r.colour, r.locked ? "cursor-not-allowed" : "cursor-grab")}
+                        style={{ left: left + dayW / 2 - 7 }} title={`${r.label} · ${formatDate(s.end)}`}
                         onPointerDown={(e) => onDown(e, r, "move")} role="img" aria-label={`${r.label}, ${formatDate(s.end)}`} />
                     ) : (
-                      <div className={cx("group absolute top-1 flex items-center overflow-hidden rounded text-[11px] text-white", r.locked ? "cursor-not-allowed opacity-80" : "cursor-grab")}
-                        style={{ left, width: w, height: ROW_H - 8, background: r.colour }} title={`${r.label} · ${formatDate(s.start)} – ${formatDate(s.end)}`}
+                      <div className={cx("group absolute top-1 flex items-center overflow-hidden rounded-sm text-sm font-semibold text-brand-ink", r.colour, r.locked ? "cursor-not-allowed opacity-80" : "cursor-grab")}
+                        style={{ left, width: w, height: ROW_H - 8 }} title={`${r.label} · ${formatDate(s.start)} – ${formatDate(s.end)}`}
                         onPointerDown={(e) => onDown(e, r, "move")}>
-                        <span className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize bg-black/20 opacity-0 group-hover:opacity-100" onPointerDown={(e) => onDown(e, r, "start")} aria-hidden />
+                        <span className="absolute inset-y-0 left-0 w-2 cursor-ew-resize bg-backdrop opacity-0 group-hover:opacity-100" onPointerDown={(e) => onDown(e, r, "start")} aria-hidden />
                         <span className="truncate px-2">{w > 60 ? r.label : ""}</span>
-                        <span className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize bg-black/20 opacity-0 group-hover:opacity-100" onPointerDown={(e) => onDown(e, r, "end")} aria-hidden />
+                        <span className="absolute inset-y-0 right-0 w-2 cursor-ew-resize bg-backdrop opacity-0 group-hover:opacity-100" onPointerDown={(e) => onDown(e, r, "end")} aria-hidden />
                       </div>
                     )}
                     {r.kind !== "phase" ? (
-                      <span className="absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 cursor-crosshair rounded-full border-2 border-white bg-slate-500 opacity-30 hover:opacity-100"
+                      <span className="absolute top-1/2 size-3 -translate-y-1/2 cursor-crosshair rounded-full border-2 border-surface bg-field"
                         style={{ left: x(s.end) + dayW + 2 }} title="Drag onto another bar: this blocks that" onPointerDown={(e) => onDown(e, r, "link")} aria-hidden />
                     ) : null}
                     {drag && drag.mode !== "link" && drag.row.key === r.key && drag.delta ? (
-                      <span className="absolute -top-0.5 whitespace-nowrap rounded bg-black/70 px-1 text-[10px] text-white" style={{ left: left + w + 14 }}>
+                      <span className="absolute top-0 z-10 whitespace-nowrap rounded-sm bg-ink px-2 text-sm font-semibold text-page" style={{ left: left + w + 14 }}>
                         {formatDate(s.start)} – {formatDate(s.end)}
                       </span>
                     ) : null}
@@ -223,7 +223,7 @@ export function Gantt({ space }: { space: Space }) {
       {deps.some((l) => {
         const a = rows[index.get(`${l.from_type}:${l.from_id}`)!], b = rows[index.get(`${l.to_type}:${l.to_id}`)!];
         return b.start <= a.end;
-      }) ? <p className="mt-2 text-xs text-red-600">Red links start before the item they depend on ends.</p> : null}
+      }) ? <p className="mt-2 text-sm text-bad">Red links start before the item they depend on ends.</p> : null}
     </div>
   );
 }

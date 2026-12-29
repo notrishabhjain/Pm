@@ -9,7 +9,7 @@ import { parseFieldInput } from "@/lib/customFields";
 import { toZoned, fromZoned, fmtStamp } from "@/lib/dates";
 import { type HistoryRow, type Task } from "@/lib/types";
 import { useUi } from "../shell/ui-state";
-import { Badge, Button, Field, Input, Select } from "../ui";
+import { Badge, Button, Field, IconButton, Input, Select } from "../ui";
 
 /** Links and dependencies (FR-TSK-7): blocks, blocked by, relates; tasks and deliverables. */
 export function Links({ t }: { t: Task }) {
@@ -42,18 +42,18 @@ export function Links({ t }: { t: Task }) {
   const isOpen = openItemTest(data);
   return (
     <section>
-      <h3 className="mb-1 text-xs font-semibold uppercase muted">Links and dependencies</h3>
-      <ul className="space-y-1 text-sm">
+      <h3 className="mb-1 text-base font-bold tracking-tight">Links and dependencies</h3>
+      <ul className="space-y-1 text-base">
         {links.map((l) => {
           const outgoing = data.links.find((x) => x.id === l.linkId)?.from_id === t.id;
           const label = l.kind === "blocks" ? (outgoing ? "blocks" : "blocked by") : l.kind;
           const live = l.kind === "blocks" && !outgoing && isOpen(l.otherId);
           return (
             <li key={l.linkId} className="flex items-center gap-2">
-              <Badge className={live ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-200" : undefined}>{label}</Badge>
-              <button type="button" className="min-w-0 flex-1 truncate text-left hover:underline" onClick={() => l.otherType === "task" && openTask(l.otherId)}>{name(l.otherType, l.otherId) ?? "(deleted)"}</button>
-              {l.kind === "blocks" && !isOpen(l.otherId) ? <span className="text-xs muted">done</span> : null}
-              <button type="button" aria-label="Remove link" className="text-xs muted" onClick={() => apply([{ op: "delete", entity: "link", id: l.linkId }], { label: "Link removed" })}>✕</button>
+              <Badge className={live ? "bg-bad-soft text-bad" : undefined}>{label}</Badge>
+              <button type="button" className="min-w-0 flex-1 break-words text-left hover:underline min-h-11 underline-offset-4" onClick={() => l.otherType === "task" && openTask(l.otherId)}>{name(l.otherType, l.otherId) ?? "(deleted)"}</button>
+              {l.kind === "blocks" && !isOpen(l.otherId) ? <span className="text-sm muted">done</span> : null}
+              <IconButton icon="x" label="Remove link" onClick={() => apply([{ op: "delete", entity: "link", id: l.linkId }], { label: "Link removed" })} />
             </li>
           );
         })}
@@ -67,10 +67,10 @@ export function Links({ t }: { t: Task }) {
         <div className="relative flex-1">
           <Input placeholder="Find a task or deliverable" value={q} onChange={(e) => setQ(e.target.value)} />
           {matches.length ? (
-            <ul className="absolute z-10 mt-1 w-full rounded-lg border line bg-[var(--panel)] py-1 shadow">
+            <ul className="absolute z-10 mt-1 w-full rounded-md border line bg-surface py-1 shadow">
               {matches.map((m) => (
                 <li key={m.id}>
-                  <button type="button" className="block w-full truncate px-3 py-1 text-left text-sm hover:bg-black/5" onClick={() => add(m)}>{m.label}</button>
+                  <button type="button" className="block w-full break-words px-3 py-1 text-left text-base hover:bg-surface-2" onClick={() => add(m)}>{m.label}</button>
                 </li>
               ))}
             </ul>
@@ -113,8 +113,8 @@ export function CustomFields({ t, save }: { t: Task; save: (f: Record<string, un
 export function TimeBlock({ t, save, tz }: { t: Task; save: (f: Record<string, unknown>, label?: string) => unknown; tz: string }) {
   const b = t.block_start ? toZoned(t.block_start, tz) : null;
   return (
-    <fieldset className="rounded-lg border line p-3">
-      <legend className="px-1 text-xs font-medium muted">Time block</legend>
+    <fieldset className="inset">
+      <legend className="px-1 text-sm font-semibold muted">Time block</legend>
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Start"><Input type="datetime-local" value={b ? `${b.date}T${b.time}` : ""} onChange={(e) => {
           const v = e.target.value;
@@ -140,13 +140,13 @@ export function History({ id }: { id: string }) {
   }, [id, open]);
   return (
     <details onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
-      <summary className="cursor-pointer text-xs font-semibold uppercase muted">History</summary>
-      {!rows ? null : !rows.length ? <p className="mt-1 text-xs muted">No history yet.</p> : (
-        <ul className="mt-2 space-y-1 text-xs">
+      <summary className="cursor-pointer text-base font-bold tracking-tight">History</summary>
+      {!rows ? null : !rows.length ? <p className="mt-1 text-sm muted">No history yet.</p> : (
+        <ul className="mt-2 space-y-1 text-sm">
           {rows.map((r) => (
             <li key={r.id} className="flex gap-2">
               <span className="w-28 shrink-0 muted">{fmtStamp(r.at)}</span>
-              <span className="w-16 shrink-0 font-medium">{ACTOR[r.actor] ?? r.actor}</span>
+              <span className="w-16 shrink-0 font-semibold">{ACTOR[r.actor] ?? r.actor}</span>
               <span className="min-w-0 break-words">
                 {r.action === "conflict_lost" ? "Lost a same-time edit: " : r.action === "create" ? "Created" : r.action === "delete" ? "Deleted" : r.action === "restore" ? "Restored" : ""}
                 {r.action !== "create" ? Object.entries(r.changes ?? {}).filter(([k]) => !["updated_at", "row_version", "last_touched_at"].includes(k)).map(([k, v]) => {

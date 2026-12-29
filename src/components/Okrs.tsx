@@ -12,10 +12,10 @@ import { DraggableTaskRow } from "@/components/task/TaskRow";
 import { Badge, Button, Card, cx, Empty, Field, Input, Modal, Select, Textarea } from "@/components/ui";
 
 const PACE_TONE: Record<Pace, string> = {
-  ahead: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300",
-  on_track: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300",
-  behind: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300",
-  at_risk: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300",
+  ahead: "bg-ok-soft text-ok",
+  on_track: "bg-ok-soft text-ok",
+  behind: "bg-warn-soft text-warn",
+  at_risk: "bg-bad-soft text-bad",
   not_started: "", closed: "",
 };
 
@@ -51,8 +51,8 @@ export function Okrs({ spaceId }: { spaceId?: string }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <Button tone="primary" onClick={() => setEdit("new")}>New objective</Button>
-        <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> Show closed</label>
-        <span className="text-xs muted">Drag a task onto a key result to count it. Pace compares progress with how much of the period has gone.</span>
+        <label className="flex items-center gap-2 text-base"><input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> Show closed</label>
+        <span className="text-sm muted">Drag a task onto a key result to count it. Pace compares progress with how much of the period has gone.</span>
       </div>
       <div className="grid gap-3 xl:grid-cols-[1fr_20rem]">
         <div className="space-y-3">
@@ -77,13 +77,13 @@ function ObjectiveCard({ o, today, onEdit, spaceId }: { o: Objective; today: str
   return (
     <Card title={
       <span className="flex flex-wrap items-center gap-2">
-        <button className="hover:underline" onClick={onEdit}>{o.title}</button>
+        <button className="hover:underline min-h-11 underline-offset-4" onClick={onEdit}>{o.title}</button>
         <Badge className={PACE_TONE[p]}>{o.status === "closed" && o.score !== null ? `Scored ${pct(o.score)}` : PACE_LABEL[p]}</Badge>
         {o.status === "draft" ? <Badge>Draft</Badge> : null}
       </span>
-    } actions={<span className="text-xs muted">{formatDate(o.period_start)} to {formatDate(o.period_end)}{!spaceId && space ? ` · ${space.name}` : ""}</span>}>
+    } actions={<span className="text-sm muted">{formatDate(o.period_start)} to {formatDate(o.period_end)}{!spaceId && space ? ` · ${space.name}` : ""}</span>}>
       <Bar value={progress} />
-      {o.why ? <p className="mt-1 text-xs muted">{o.why}</p> : null}
+      {o.why ? <p className="mt-1 text-sm muted">{o.why}</p> : null}
       <ul className="mt-2 space-y-2">
         {krs.map((k) => <KrRow key={k.id} kr={k} closed={o.status === "closed"} />)}
       </ul>
@@ -118,22 +118,22 @@ function KrRow({ kr, closed }: { kr: KeyResult; closed: boolean }) {
   const set = (fields: Record<string, unknown>) => void apply([{ op: "update", entity: "key_result", id: kr.id, fields }], { quiet: true });
   const num = (v: string) => (v === "" ? null : Number(v));
   return (
-    <li ref={setNodeRef} className={cx("rounded-lg border line p-2", isOver && "ring-2 ring-brand-500")}>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="font-medium">{kr.title}</span>
-        <span className="ml-auto text-xs tabular-nums">{pct(progress)}</span>
+    <li ref={setNodeRef} className={cx("inset", isOver && "ring-2 ring-brand")}>
+      <div className="flex flex-wrap items-center gap-2 text-base">
+        <span className="font-semibold">{kr.title}</span>
+        <span className="ml-auto text-sm tabular-nums">{pct(progress)}</span>
       </div>
       <Bar value={progress} thin />
       {kr.measure === "tasks" ? (
-        <div className="mt-1 text-xs muted">
-          <button className="hover:underline" onClick={() => setOpen(!open)}>
+        <div className="mt-1 text-sm muted">
+          <button className="hover:underline min-h-11 underline-offset-4" onClick={() => setOpen(!open)}>
             {linked.filter((t) => t.category === "done").length} of {linked.filter((t) => t.category !== "dropped").length} tasks done
           </button>
           {!closed ? " · drag tasks here" : ""}
           {open ? <div className="mt-1">{linked.map((t) => <DraggableTaskRow key={t.id} t={t} compact />)}</div> : null}
         </div>
       ) : (
-        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
           <label className="flex items-center gap-1">From <Input className="w-20" type="number" defaultValue={kr.start_value} disabled={closed} onBlur={(e) => set({ start_value: num(e.target.value) ?? 0 })} /></label>
           <label className="flex items-center gap-1">Now <Input className="w-20" type="number" defaultValue={kr.current_value ?? ""} disabled={closed} onBlur={(e) => set({ current_value: num(e.target.value) })} /></label>
           <label className="flex items-center gap-1">Target <Input className="w-20" type="number" defaultValue={kr.target_value ?? ""} disabled={closed} onBlur={(e) => set({ target_value: num(e.target.value) })} /></label>
@@ -141,7 +141,7 @@ function KrRow({ kr, closed }: { kr: KeyResult; closed: boolean }) {
         </div>
       )}
       {!closed ? (
-        <button className="mt-1 text-xs muted hover:underline" onClick={() => void apply([{ op: "delete", entity: "key_result", id: kr.id }], { label: "Key result deleted" })}>Delete</button>
+        <button className="mt-1 text-sm muted hover:underline min-h-11 underline-offset-4" onClick={() => void apply([{ op: "delete", entity: "key_result", id: kr.id }], { label: "Key result deleted" })}>Delete</button>
       ) : null}
     </li>
   );
@@ -155,7 +155,7 @@ function LinkableTasks({ spaceId }: { spaceId?: string }) {
     && (!q || t.title.toLowerCase().includes(q.toLowerCase()))).slice(0, 40);
   return (
     <aside className="panel h-fit p-3" aria-label="Tasks to link">
-      <h3 className="text-sm font-semibold">Tasks to link</h3>
+      <h3 className="text-base font-semibold">Tasks to link</h3>
       <Input className="my-2" aria-label="Find a task" placeholder="Find a task" value={q} onChange={(e) => setQ(e.target.value)} />
       {list.length ? list.map((t) => <DraggableTaskRow key={t.id} t={t} showSpace={!spaceId} compact />) : <Empty>No open tasks to link.</Empty>}
     </aside>
@@ -164,9 +164,9 @@ function LinkableTasks({ spaceId }: { spaceId?: string }) {
 
 function Bar({ value, thin }: { value: number; thin?: boolean }) {
   return (
-    <div className={cx("mt-1 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10", thin ? "h-1.5" : "h-2.5")}
+    <div className={cx("mt-1 w-full overflow-hidden rounded-full bg-surface-2", thin ? "h-1.5" : "h-2.5")}
       role="progressbar" aria-valuenow={Math.round(value * 100)} aria-valuemin={0} aria-valuemax={100}>
-      <div className="h-full rounded-full bg-brand-500" style={{ width: pct(value) }} />
+      <div className="h-full rounded-full bg-brand" style={{ width: pct(value) }} />
     </div>
   );
 }
