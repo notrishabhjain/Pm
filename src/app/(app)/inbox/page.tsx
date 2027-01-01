@@ -2,7 +2,8 @@
 
 import { queueEnrich } from "@/lib/data/enrich";
 import { tidyTitle } from "@/lib/tidyTitle";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { fmtStamp } from "@/lib/dates";
 import { useStore } from "@/lib/data/store";
 import { isOpenTask, statusFor, tzOf } from "@/lib/data/select";
@@ -20,10 +21,16 @@ import { Button, Empty, Icon, Menu, Modal, PageHeader, Select, Textarea } from "
  * have not sorted are below. Filing loose tasks is at ?tab=home, from More.
  */
 export default function ConfirmPage() {
+  return <Suspense><Confirm /></Suspense>;
+}
+
+function Confirm() {
+  // read from the address, so tapping Confirm in the bar always comes back to Confirm
+  const filing = useSearchParams().get("tab") === "home";
+  const router = useRouter();
   const { data, apply } = useStore();
   const { openAi } = useUi();
   const { moveToSpace } = useTaskActions();
-  const [filing, setFiling] = useState(false);
   const [dump, setDump] = useState("");
   const [importing, setImporting] = useState<{ name: string; rows: ImportRow[] } | null>(null);
 
@@ -36,7 +43,6 @@ export default function ConfirmPage() {
   useEffect(() => {
     if (shared.current) return;
     const q = new URLSearchParams(window.location.search);
-    if (q.get("tab") === "home") setFiling(true);
     const parts = [q.get("title"), q.get("text"), q.get("url")].map((v) => v?.trim()).filter((v): v is string => !!v);
     const text = [...new Set(parts)].join("\n").slice(0, 5000);
     if (!text) return;
@@ -73,7 +79,7 @@ export default function ConfirmPage() {
       <div className="mx-auto max-w-3xl">
         <PageHeader title="File loose tasks" sub="Tasks with no project or area. Filing is optional."
           actions={<>
-            <Button onClick={() => setFiling(false)}>Back to Confirm</Button>
+            <Button onClick={() => router.replace("/inbox")}>Back to Confirm</Button>
             {unfiled.length ? <Button onClick={() => openAi({ action: "inbox_triage" })}><Icon name="sparkles" /> Suggest with AI</Button> : null}
           </>} />
         <AiSuggestions />
