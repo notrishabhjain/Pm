@@ -164,10 +164,11 @@ function Suggestion({ s }: { s: AiSuggestion }) {
  * that look finished. A choice here clears it on the phone too.
  */
 export function ToConfirm() {
-  const { data, apply, loading } = useStore();
+  const { data, apply, loading, toast, reload } = useStore();
   const { openTask } = useUi();
+  const qc = useQueryClient();
   const tz = tzOf(data);
-  const today = todayIn(tz);
+  const [clearing, setClearing] = useState(false);
   const tasks = newFromPhone(data.tasks).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
   const { data: maybes } = useMaybes();
   const finished = looksDone(data.tasks);
@@ -175,8 +176,17 @@ export function ToConfirm() {
     return loading ? <p className="text-base muted">Loading…</p>
       : <Empty>Nothing to confirm. New tasks from your phone show up here.</Empty>;
   }
-  const last = data.tasks.filter((t) => onDay(t, today)).sort(dayOrder).at(-1)?.focus_rank ?? null;
   const keep = (ids: string[]): Op[] => ids.map((id) => ({ op: "update", entity: "task", id, fields: { tm_inbox: false } }) as Op);
+  const rejectAll = async (ids: string[]) => {
+    setClearing(true);
+    const results = await Promise.all(ids.map((id) => supabase.rpc("pm_tm_decide", { p_id: id, p_decision: "REJECTED" })));
+    setClearing(false);
+    const failed = results.find((r) => r.error)?.error;
+    toast(failed ? { text: errorText(failed), tone: "error" } : { text: "Moved to Skipped and dropped.", tone: "ok" });
+    void qc.invalidateQueries({ queryKey: ["tm-maybes"] });
+    void qc.invalidateQueries({ queryKey: ["tm-discarded"] });
+    void reload();
+  };
   const theirs = (t: Task): Op => ({ op: "update", entity: "task", id: t.id, fields: { tm_inbox: false, ...categoryFields(data, t, "waiting") } });
 
   return (
@@ -198,11 +208,7 @@ export function ToConfirm() {
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button size="sm" tone="primary" onClick={() => apply(keep([t.id]), { label: `Added: ${t.title}` })}>Yes, add</Button>
                   <Button size="sm" onClick={() => apply([{ op: "delete", entity: "task", id: t.id }], { label: "Moved to Trash" })}>No</Button>
-                  <Button size="sm" tone="ghost" onClick={() => apply([theirs(t)], { label: "Theirs - under Waiting" })}>Theirs</Button>
-                  <Button size="sm" tone="ghost" onClick={() => {
-                    const rank = ranksAfter(last, 1)[0];
-                    void apply([{ op: "update", entity: "task", id: t.id, fields: { ...planFields(today, null), focus_rank: rank } }], { label: `Today: ${t.title}` });
-                  }}>Do today</Button>
+                  <Button size="sm" tone="ghost" onClick={() => apply([theirs(t)], { label: "Theirs - under Waiting" })}>Theirs, I am waiting</Button>
                 </div>
               </li>
             ))}
@@ -211,7 +217,10 @@ export function ToConfirm() {
       ) : null}
       {maybes?.length ? (
         <section aria-label="Not sure this is a task">
-          <h2 className="mb-2 text-lg font-semibold">Not sure these are tasks<span className="ml-2 text-base font-normal muted">{maybes.length}</span></h2>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">Not sure these are tasks<span className="ml-2 text-base font-normal muted">{maybes.length}</span></h2>
+            {maybes.length > 1 ? <Button size="sm" disabled={clearing} onClick={() => rejectAll(maybes.map((m) => m.id))}>No to all</Button> : null}
+          </div>
           <ul className="panel divide-y line px-3">{maybes.map((m) => <MaybeItem key={m.id} m={m} />)}</ul>
         </section>
       ) : null}

@@ -188,8 +188,8 @@ A task is planned for today on both the phone and PM: what you put on the day in
 
 ### Confirm
 
-- **New tasks** from your phone: **Yes, add** accepts it, **No** deletes it, **Theirs** moves it to Waiting, **Do today** accepts it and puts it on today's list. **Yes to all new** accepts them all.
-- **Not sure these are tasks:** **Yes, add** or **No**. A "no" goes to **Skipped and dropped**.
+- **New tasks** from your phone: **Yes, add** accepts it, **No** deletes it, **Theirs, I am waiting** moves it to Waiting. **Yes to all new** accepts them all.
+- **Not sure these are tasks:** **Yes, add**, **No**, or **No to all**. A "no" goes to **Skipped and dropped**.
 - **Looks done?** When a message or call says something is finished: **Mark done** or **Still open**. Nothing is ever closed without you.
 - **Your notes:** things you typed, shared or imported here. **Yes, add**, **No**, or **More** (put it in a project, make it a promise, split it with AI).
 - **Write several things down, or import a file** at the bottom opens the big text box and CSV/JSON import.
