@@ -2,7 +2,6 @@
 
 import { queueEnrich } from "@/lib/data/enrich";
 import { tidyTitle } from "@/lib/tidyTitle";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { fmtStamp } from "@/lib/dates";
 import { useStore } from "@/lib/data/store";
@@ -12,26 +11,23 @@ import { importFields, rowsFromText, type ImportRow } from "@/lib/import";
 import type { InboxItem, Op } from "@/lib/types";
 import { useUi } from "@/components/shell/ui-state";
 import { DraggableTaskRow } from "@/components/task/TaskRow";
-import { AiSuggestions, ToDecide } from "@/components/InboxExtras";
-import { useMaybes } from "@/lib/data/maybes";
-import { Button, Card, Empty, Icon, Menu, Modal, PageHeader, Select, Tabs, Textarea } from "@/components/ui";
+import { AiSuggestions, ToConfirm } from "@/components/InboxExtras";
+import { Button, Empty, Icon, Menu, Modal, PageHeader, Select, Textarea } from "@/components/ui";
 
 /**
- * To review (FR-CAP-2..7, FR-SYN-9): the things that need a yes or no, kept off
- * your task list until you decide. TaskMind maybes, captured notes, and tasks
- * with no home yet.
+ * Confirm (FR-CAP-2..7, FR-SYN-9): everything that needs a yes or no, kept off
+ * your tasks until you answer, as on the phone. Things you captured here and
+ * have not sorted are below. Filing loose tasks is at ?tab=home, from More.
  */
-export default function InboxPage() {
+export default function ConfirmPage() {
   const { data, apply } = useStore();
   const { openAi } = useUi();
   const { moveToSpace } = useTaskActions();
-  const maybes = useMaybes();
-  const [tab, setTab] = useState<"tm" | "captured" | "home" | null>(null);
+  const [filing, setFiling] = useState(false);
   const [dump, setDump] = useState("");
   const [importing, setImporting] = useState<{ name: string; rows: ImportRow[] } | null>(null);
 
   const items = data.inbox.filter((i) => !i.triaged_at).sort((a, b) => (a.captured_at < b.captured_at ? 1 : -1));
-  // a new task from the phone is decided first, in its own group; it is not also "needs a home"
   const unfiled = data.tasks.filter((t) => !t.space_id && isOpenTask(t) && !t.tm_inbox);
   const spaces = data.spaces.filter((s) => !s.archived_at);
 
@@ -40,7 +36,7 @@ export default function InboxPage() {
   useEffect(() => {
     if (shared.current) return;
     const q = new URLSearchParams(window.location.search);
-    if (q.get("tab") === "captured") setTab("captured");
+    if (q.get("tab") === "home") setFiling(true);
     const parts = [q.get("title"), q.get("text"), q.get("url")].map((v) => v?.trim()).filter((v): v is string => !!v);
     const text = [...new Set(parts)].join("\n").slice(0, 5000);
     if (!text) return;
@@ -72,80 +68,16 @@ export default function InboxPage() {
     return apply([{ op: "create", entity: "commitment", id, fields: { what: i.text.slice(0, 500), direction, source_type: "manual" } }, triage(i, `commitment:${id}`)], { label: "Made a commitment" });
   };
 
-  const newCount = data.tasks.filter((t) => t.tm_inbox && !t.deleted_at && t.category !== "done" && t.category !== "dropped").length;
-  const tmCount = (maybes.data?.length ?? 0) + newCount;
-  const active = tab ?? (tmCount > 0 || items.length === 0 ? "tm" : "captured");
-
-  return (
-    <div>
-      <PageHeader title="Inbox" sub="The same Inbox as on your phone: what TaskMind added or was not sure about, and what you captured here. Decide here or there."
-        actions={<>
-          <label className="hidden min-h-12 cursor-pointer items-center gap-2 rounded-full bg-surface-2 px-5 text-base font-semibold hover:bg-edge sm:inline-flex">
-            Import CSV / JSON
-            <input type="file" accept=".csv,.json,text/csv,application/json" className="sr-only" onChange={async (e) => {
-              const f = e.target.files?.[0];
-              if (!f) return;
-              try { setImporting({ name: f.name, rows: rowsFromText(f.name, await f.text()) }); } catch (err) { alert(`Could not read ${f.name}: ${(err as Error).message}`); }
-              e.target.value = "";
-            }} />
-          </label>
-          {unfiled.length ? <Button onClick={() => openAi({ action: "inbox_triage" })}><Icon name="sparkles" /> Triage with AI</Button> : null}
-        </>} />
-
-      <Tabs label="Inbox" value={active} onChange={setTab} tabs={[
-        { id: "tm", label: `To decide${tmCount ? ` (${tmCount})` : ""}` },
-        { id: "captured", label: `Captured${items.length ? ` (${items.length})` : ""}` },
-        { id: "home", label: `Needs a home${unfiled.length ? ` (${unfiled.length})` : ""}` },
-      ]} />
-
-      {active === "tm" ? (
-        <div>
-          <ToDecide />
-          <p className="text-sm muted">What you turn down goes to <Link className="underline tap" href="/discarded">Discarded</Link>, where you can bring it back.</p>
-        </div>
-      ) : null}
-
-      {active === "captured" ? (
-        <div className="space-y-5">
-          <AiSuggestions />
-          <Card title="Capture something">
-            <Textarea rows={3} value={dump} onChange={(e) => setDump(e.target.value)} aria-label="Brain dump"
-              placeholder={"One thing per line, any language.\nCall CA about advance tax\nAsha ne bola deck Friday tak bhej degi"} />
-            <div className="mt-2 flex flex-wrap gap-2">
-              <Button tone="primary" onClick={saveDump} disabled={!dump.trim()}>Save</Button>
-              <Button onClick={() => openAi({ action: "inbox_split", source: dump, title: "Split into tasks, promises and decisions" })} disabled={!dump.trim()}><Icon name="sparkles" /> Split with AI</Button>
-            </div>
-          </Card>
-          {items.length ? (
-            <ul className="space-y-3">
-              {items.map((i) => (
-                <li key={i.id} className="panel flex items-start gap-3 p-4">
-                  <div className="min-w-0 flex-1">
-                    <p className="whitespace-pre-wrap break-words text-base">{i.text}</p>
-                    <p className="mt-1 text-sm muted">
-                      {i.source.replace("_", " ")} · {fmtStamp(i.captured_at)}
-                      {i.source_url ? <> · <a className="underline tap" href={i.source_url} target="_blank" rel="noopener noreferrer">{i.source === "slack" ? "Open in Slack" : "Open the source"}</a></> : null}
-                    </p>
-                  </div>
-                  <Button tone="primary" size="sm" onClick={() => toTask(i, null)}>Make a task</Button>
-                  <Menu label="More" tone="default" items={[
-                    ...spaces.map((s) => ({ label: `Task in ${s.name}`, onClick: () => toTask(i, s.id) })),
-                    "sep",
-                    { label: "I owe this", onClick: () => toCommitment(i, "owe") },
-                    { label: "Someone owes me this", onClick: () => toCommitment(i, "owed") },
-                    { label: <><Icon name="sparkles" /> Split with AI</>, onClick: () => openAi({ action: "inbox_split", source: i.text }) },
-                    "sep",
-                    { label: "Discard", onClick: () => apply([triage(i, "dismissed")], { label: "Moved to Discarded" }) },
-                  ]} />
-                </li>
-              ))}
-            </ul>
-          ) : <Empty>Nothing captured. Press Q anywhere to jot something down.</Empty>}
-        </div>
-      ) : null}
-
-      {active === "home" ? (
-        <Card title="Tasks with no project or area" actions={<span className="text-sm muted">Optional. They work fine here<span className="max-sm:hidden">; drag onto the sidebar to file</span>.</span>}>
+  if (filing) {
+    return (
+      <div className="mx-auto max-w-3xl">
+        <PageHeader title="File loose tasks" sub="Tasks with no project or area. Filing is optional."
+          actions={<>
+            <Button onClick={() => setFiling(false)}>Back to Confirm</Button>
+            {unfiled.length ? <Button onClick={() => openAi({ action: "inbox_triage" })}><Icon name="sparkles" /> Suggest with AI</Button> : null}
+          </>} />
+        <AiSuggestions />
+        <div className="panel mt-4 p-3">
           {unfiled.length ? unfiled.map((t) => (
             <DraggableTaskRow key={t.id} t={t} showSpace={false} extra={
               <Select aria-label="Move to" value="" onChange={(e) => e.target.value && moveToSpace(t, e.target.value)} className="py-1 text-sm">
@@ -154,9 +86,64 @@ export default function InboxPage() {
               </Select>
             } />
           )) : <Empty>Every task has a home.</Empty>}
-        </Card>
-      ) : null}
+        </div>
+      </div>
+    );
+  }
 
+  return (
+    <div className="mx-auto max-w-3xl">
+      <PageHeader title="To confirm" />
+      <div className="space-y-6">
+        <ToConfirm />
+        <AiSuggestions />
+        {items.length ? (
+          <section aria-label="Captured notes">
+            <h2 className="mb-2 text-lg font-semibold">Your notes<span className="ml-2 text-base font-normal muted">{items.length}</span></h2>
+            <ul className="space-y-3">
+              {items.map((i) => (
+                <li key={i.id} className="panel p-4">
+                  <p className="whitespace-pre-wrap break-words text-base">{i.text}</p>
+                  <p className="mt-1 text-sm muted">
+                    {i.source.replace("_", " ")} · {fmtStamp(i.captured_at)}
+                    {i.source_url ? <> · <a className="underline tap" href={i.source_url} target="_blank" rel="noopener noreferrer">Open the source</a></> : null}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button tone="primary" size="sm" onClick={() => toTask(i, null)}>Yes, add</Button>
+                    <Button size="sm" onClick={() => apply([triage(i, "dismissed")], { label: "Moved to Skipped and dropped" })}>No</Button>
+                    <Menu label="More" tone="ghost" items={[
+                      ...spaces.map((s) => ({ label: `Task in ${s.name}`, onClick: () => toTask(i, s.id) })),
+                      "sep",
+                      { label: "I owe this", onClick: () => toCommitment(i, "owe") },
+                      { label: "Someone owes me this", onClick: () => toCommitment(i, "owed") },
+                      { label: <><Icon name="sparkles" /> Split with AI</>, onClick: () => openAi({ action: "inbox_split", source: i.text }) },
+                    ]} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        <details className="panel p-4">
+          <summary className="min-h-11 cursor-pointer content-center text-base font-semibold">Write several things down, or import a file</summary>
+          <Textarea rows={3} value={dump} onChange={(e) => setDump(e.target.value)} aria-label="Brain dump"
+            placeholder={"One thing per line, any language.\nCall CA about advance tax\nAsha ne bola deck Friday tak bhej degi"} />
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button tone="primary" onClick={saveDump} disabled={!dump.trim()}>Save</Button>
+            <Button onClick={() => openAi({ action: "inbox_split", source: dump, title: "Split into tasks, promises and decisions" })} disabled={!dump.trim()}><Icon name="sparkles" /> Split with AI</Button>
+            <label className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-surface-2 px-5 text-base font-semibold hover:bg-edge">
+              Import CSV / JSON
+              <input type="file" accept=".csv,.json,text/csv,application/json" className="sr-only" onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                try { setImporting({ name: f.name, rows: rowsFromText(f.name, await f.text()) }); } catch (err) { alert(`Could not read ${f.name}: ${(err as Error).message}`); }
+                e.target.value = "";
+              }} />
+            </label>
+          </div>
+        </details>
+      </div>
       {importing ? <ImportDialog name={importing.name} rows={importing.rows} onClose={() => setImporting(null)} /> : null}
     </div>
   );
@@ -187,7 +174,7 @@ function ImportDialog({ name, rows, onClose }: { name: string; rows: ImportRow[]
                 <td className="py-1 pr-2">{String(fields.title)}</td>
                 <td className="pr-2">{rows[i].due ?? ""}</td>
                 <td className="pr-2">{String(fields.priority ?? "P2")}</td>
-                <td className="pr-2">{data.spaces.find((s) => s.id === fields.space_id)?.name ?? "Inbox"}</td>
+                <td className="pr-2">{data.spaces.find((s) => s.id === fields.space_id)?.name ?? "Unfiled"}</td>
                 <td className="text-sm text-warn">{problems.join("; ")}</td>
               </tr>
             ))}

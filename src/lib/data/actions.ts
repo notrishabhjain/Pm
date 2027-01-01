@@ -35,7 +35,7 @@ export function useTaskActions() {
     const st = spaceId ? statusesOf(data, spaceId) : [];
     const same = st.find((s) => s.category === t.category) ?? st[0];
     const last = data.tasks.filter((x) => x.space_id === spaceId && !x.deleted_at).sort(compareRank).at(-1);
-    const name = spaceId ? data.spaces.find((s) => s.id === spaceId)?.name : "Inbox";
+    const name = spaceId ? data.spaces.find((s) => s.id === spaceId)?.name : "Unfiled";
     return update(t, { space_id: spaceId, status_id: same?.id ?? null, sprint_id: null, rank: rankBetween(last?.rank, null) }, `Moved to ${name}`);
   }, [data, update]);
 

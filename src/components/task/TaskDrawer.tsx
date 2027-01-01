@@ -157,8 +157,7 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
       </section>
 
       <section aria-label="Classification" className="inset">
-        <h3 className="mb-2 text-base font-bold tracking-tight">Where it stands</h3>
-        <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2" role="group" aria-label="List">
             <div className="mb-1 text-sm font-semibold muted">List</div>
             <div className="flex w-max max-w-full gap-1 rounded-xl bg-surface p-1">
@@ -171,16 +170,6 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
               {listNow === "confirm" ? "Decide it with the buttons above." : listNow === "done" ? "Finished. Pick a list to reopen it." : listNow === "later" ? "Out of Today until you plan it or it falls due." : listNow === "waiting" ? "With somebody else. It comes back to you when you move it." : "Yours to do."}
             </p>
           </div>
-          <Field label="Type" hint={t.kind_source === "user" ? "Set by you." : t.kind_source === "ai" ? "Set by AI from the details." : "Worked out from the words. Change it if it is wrong."}>
-            <Select className="w-full" value={t.kind_source === "auto" ? "auto" : kindOf(t)} onChange={(e) => {
-              const v = e.target.value;
-              if (v === "auto") save({ kind_source: "auto" }, "Back to automatic");
-              else save({ work_kind: v, kind_source: "user" }, "Type changed");
-            }}>
-              <option value="auto">Automatic{t.kind_source === "auto" ? ` (${KIND_LABEL[kindOf(t)]})` : ""}</option>
-              {KINDS.map((k: WorkKind) => <option key={k} value={k}>{kindLabel(k)}</option>)}
-            </Select>
-          </Field>
           <Field label="Project or area" hint={area ? (domainOf(area) === "personal" ? "Personal" : "Work") : undefined}>
             <Select className="w-full" value={t.space_id ?? ""} onChange={(e) => {
               const sid = e.target.value || null;
@@ -196,17 +185,6 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
               {PRIORITIES.map((p) => <option key={p} value={p}>{p} · {data.profile?.priority_labels?.[p] ?? ""}</option>)}
             </Select>
           </Field>
-          <Field label="Status">
-            {statuses.length ? (
-              <Select className="w-full" value={t.status_id ?? ""} onChange={(e) => save({ status_id: e.target.value })}>
-                {statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </Select>
-            ) : (
-              <Select className="w-full" value={t.category} onChange={(e) => save({ category: e.target.value })}>
-                {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
-              </Select>
-            )}
-          </Field>
           <Field label="Due date" className="col-span-2">
             <div className="grid grid-cols-2 gap-2">
               <Input type="date" className="min-w-0" value={due?.date ?? ""} onChange={(e) => {
@@ -218,19 +196,40 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
               }} />
             </div>
           </Field>
+        </div>
+      </section>
+
+      <details className="inset">
+        <summary className="min-h-11 cursor-pointer content-center text-base font-bold tracking-tight">More details</summary>
+        <div className="mt-3 space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+          <Field label="Status">
+            {statuses.length ? (
+              <Select className="w-full" value={t.status_id ?? ""} onChange={(e) => save({ status_id: e.target.value })}>
+                {statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </Select>
+            ) : (
+              <Select className="w-full" value={t.category} onChange={(e) => save({ category: e.target.value })}>
+                {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
+              </Select>
+            )}
+          </Field>
+          <Field label="Type" hint={t.kind_source === "user" ? "Set by you." : t.kind_source === "ai" ? "Set by AI from the details." : "Worked out from the words. Change it if it is wrong."}>
+            <Select className="w-full" value={t.kind_source === "auto" ? "auto" : kindOf(t)} onChange={(e) => {
+              const v = e.target.value;
+              if (v === "auto") save({ kind_source: "auto" }, "Back to automatic");
+              else save({ work_kind: v, kind_source: "user" }, "Type changed");
+            }}>
+              <option value="auto">Automatic{t.kind_source === "auto" ? ` (${KIND_LABEL[kindOf(t)]})` : ""}</option>
+              {KINDS.map((k: WorkKind) => <option key={k} value={k}>{kindLabel(k)}</option>)}
+            </Select>
+          </Field>
           <Field label="Who" className="col-span-2 sm:col-span-1">
             <Select className="w-full" value={t.assignee_person_id ?? ""} onChange={(e) => save({ assignee_person_id: e.target.value || null })}>
               <option value="">Me</option>
               {data.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </Select>
           </Field>
-        </div>
-      </section>
-
-      <details className="inset">
-        <summary className="cursor-pointer text-base font-bold tracking-tight">Planning, repeats, tags and more</summary>
-        <div className="mt-3 space-y-4">
-          <div className="grid grid-cols-2 gap-3">
             <Field label="Reminder">
               <Input type="datetime-local" value={rem ? `${rem.date}T${rem.time}` : ""} onChange={(e) => {
                 const v = e.target.value;
@@ -343,6 +342,30 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
               if (next.join(",") !== t.tags.join(",")) save({ tags: next });
             }} />
           </Field>
+          <Links t={t} />
+
+          <Attachments entityType="task" entityId={t.id} />
+
+          <section className="inset text-base">
+            <h3 className="mb-1 text-base font-bold tracking-tight">TaskMind</h3>
+            {link && link.state !== "unlinked" ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge>{link.state === "pending" ? "Waiting for the phone" : link.state === "paused" ? "Paused" : "Linked"}</Badge>
+                <span className="text-sm muted">Changes here reach the phone at its next sync, and back.</span>
+                <Button size="sm" onClick={async () => { const { error } = await supabase.rpc("pm_tm_resync", { p_task: t.id }); if (!error) void 0; }}>Send again</Button>
+                <Button size="sm" tone="ghost" onClick={() => supabase.rpc("pm_tm_unlink", { p_task: t.id })}>Unlink</Button>
+              </div>
+            ) : (
+              <p className="text-sm muted">
+                {t.space_id && data.spaces.find((s) => s.id === t.space_id)?.tm_sync === false
+                  ? "This space does not sync with TaskMind."
+                  : "Not linked. New tasks in syncing spaces are offered to TaskMind automatically."}
+              </p>
+            )}
+          </section>
+
+          <History id={t.id} />
+
         </div>
       </details>
 
@@ -357,30 +380,6 @@ function TaskEditor({ t, apply }: { t: Task; apply: ReturnType<typeof useStore>[
           </div>
         ) : null}
       </section>
-
-      <Links t={t} />
-
-      <Attachments entityType="task" entityId={t.id} />
-
-      <section className="inset text-base">
-        <h3 className="mb-1 text-base font-bold tracking-tight">TaskMind</h3>
-        {link && link.state !== "unlinked" ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge>{link.state === "pending" ? "Waiting for the phone" : link.state === "paused" ? "Paused" : "Linked"}</Badge>
-            <span className="text-sm muted">Changes here reach the phone at its next sync, and back.</span>
-            <Button size="sm" onClick={async () => { const { error } = await supabase.rpc("pm_tm_resync", { p_task: t.id }); if (!error) void 0; }}>Send again</Button>
-            <Button size="sm" tone="ghost" onClick={() => supabase.rpc("pm_tm_unlink", { p_task: t.id })}>Unlink</Button>
-          </div>
-        ) : (
-          <p className="text-sm muted">
-            {t.space_id && data.spaces.find((s) => s.id === t.space_id)?.tm_sync === false
-              ? "This space does not sync with TaskMind."
-              : "Not linked. New tasks in syncing spaces are offered to TaskMind automatically."}
-          </p>
-        )}
-      </section>
-
-      <History id={t.id} />
 
       <div className="flex justify-between border-t line pt-3 text-sm muted">
         <span>Made {formatDate(t.created_at.slice(0, 10))} · {t.source_type === "pm" ? "here" : `from ${t.source_type}`}{t.reschedule_count ? ` · rescheduled ${t.reschedule_count}×` : ""}</span>

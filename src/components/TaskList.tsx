@@ -98,7 +98,7 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
       <div className="mb-4 space-y-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Tabs label="List" value={filters.list ?? (filters.categories?.length ? "active" : "all")} onChange={(v) => set({ list: v === "all" ? undefined : (v as TaskListId), categories: [] })} tabs={[
-            ...(listCounts.confirm > 0 || filters.list === "confirm" ? [{ id: "confirm", label: `New from phone (${listCounts.confirm})` }] : []),
+            ...(listCounts.confirm > 0 || filters.list === "confirm" ? [{ id: "confirm", label: `To confirm (${listCounts.confirm})` }] : []),
             { id: "active", label: `Active (${listCounts.active})` },
             { id: "waiting", label: `Waiting (${listCounts.waiting})` },
             { id: "later", label: `Later (${listCounts.later})` },
@@ -106,6 +106,21 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
             { id: "all", label: "Everything" },
           ]} />
         </div>
+        <div className="flex flex-wrap items-center gap-2 text-base">
+          <Input className="w-full sm:w-56" placeholder="Search tasks" value={filters.text ?? ""} onChange={(e) => set({ text: e.target.value })} aria-label="Filter text" />
+          <button type="button" aria-expanded={more} onClick={() => setMore((v) => !v)} className="rounded-md px-2 py-2 text-base text-brand hover:bg-surface-2 inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline">
+            {more ? "Hide filters" : "Filters"}
+          </button>
+        </div>
+        {more ? (
+          <div className="space-y-3">
+          <div className="flex flex-wrap gap-2 empty:hidden">
+          {aiReady.data?.hasKey && aiReady.data.actionOn && thin.length ? (
+            <Button size="sm" disabled={filling} onClick={fillThin} title="Adds a description, type, priority and project to tasks that have none. Only blanks are filled; you can undo it.">
+              {filling ? "Filling in…" : <><Icon name="sparkles" />Fill in details ({Math.min(thin.length, 8)}{thin.length > 8 ? ` of ${thin.length}` : ""})</>}
+            </Button>
+          ) : null}
+          </div>
         <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="group" aria-label="Type">
           <Chip active={!filters.kinds?.length} onClick={() => set({ kinds: [] })}>All</Chip>
           {KINDS.map((k) => (
@@ -122,8 +137,7 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
             </span>
           ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-base">
-          <Input className="w-full sm:w-56" placeholder="Search tasks" value={filters.text ?? ""} onChange={(e) => set({ text: e.target.value })} aria-label="Filter text" />
+          <div className="panel flex flex-wrap items-end gap-3 p-4 text-base">
           <Select aria-label="Group by" value={group} onChange={(e) => set({ group_by: e.target.value as Group })}>
             <option value="none">No grouping</option>
             <option value="due">Group by due</option>
@@ -133,17 +147,6 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
             <option value="deliverable">Group by deliverable</option>
             {fields.map((f) => <option key={f.id} value={`field:${f.id}`}>Group by {f.name}</option>)}
           </Select>
-          {aiReady.data?.hasKey && aiReady.data.actionOn && thin.length ? (
-            <Button size="sm" disabled={filling} onClick={fillThin} title="Adds a description, type, priority and project to tasks that have none. Only blanks are filled; you can undo it.">
-              {filling ? "Filling in…" : <><Icon name="sparkles" />Fill in details ({Math.min(thin.length, 8)}{thin.length > 8 ? ` of ${thin.length}` : ""})</>}
-            </Button>
-          ) : null}
-          <button type="button" aria-expanded={more} onClick={() => setMore((v) => !v)} className="rounded-md px-2 py-2 text-base text-brand hover:bg-surface-2 inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline">
-            {more ? "Fewer filters" : "More filters"}
-          </button>
-        </div>
-        {more ? (
-          <div className="panel flex flex-wrap items-end gap-3 p-4 text-base">
             {!hideSpaceFilter ? (
               <Select aria-label="Space" value={filters.space_ids?.[0] ?? ""} onChange={(e) => set({ space_ids: e.target.value ? [e.target.value] : [] })}>
                 <option value="">All projects and areas</option>
@@ -172,6 +175,7 @@ export function TaskList({ tasks, filters, onFilters, showSpace = true, hideSpac
               <Input key={f.id} className="w-32" aria-label={f.name} placeholder={f.kind === "text" ? f.name : `${f.name} >=…`} title={f.kind === "text" ? undefined : "Use >= or <=, or (empty)"}
                 value={filters.custom?.[f.id] ?? ""} onChange={(e) => set({ custom: { ...filters.custom, [f.id]: e.target.value } })} />
             ))}
+          </div>
           </div>
         ) : null}
       </div>

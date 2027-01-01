@@ -12,7 +12,7 @@ import { useUi } from "@/components/shell/ui-state";
 import { TaskLine } from "@/components/task/TaskRow";
 import { Button, Card, cx, Empty, HealthDot, Icon, PageHeader, Textarea } from "@/components/ui";
 
-const STEPS = ["Empty the Inbox", "Overdue", "Gone quiet", "Waiting on others", "Promises ahead", "Project health", "Next week"] as const;
+const STEPS = ["Confirm", "Overdue", "Gone quiet", "Waiting on others", "Promises ahead", "Project health", "Next week"] as const;
 
 /** The weekly review (FR-REV-1..4): a guided pass over everything that drifts. */
 export default function ReviewPage() {
@@ -61,11 +61,11 @@ export default function ReviewPage() {
       <Card title={STEPS[step]}>
         {step === 0 ? (toDecide || homeless ? (
           <p className="text-base">
-            {toDecide ? <>{toDecide} to decide. </> : <>Nothing left to decide. </>}
+            {toDecide ? <>{toDecide} to confirm. </> : <>Nothing left to confirm. </>}
             {homeless ? <>{homeless} task{homeless === 1 ? " has" : "s have"} no project or area; filing {homeless === 1 ? "it" : "them"} is optional. </> : null}
-            <Link href="/inbox" className="text-brand inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline">Open the Inbox</Link>
+            <Link href="/inbox" className="text-brand inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline">Open Confirm</Link>
           </p>
-        ) : <Empty>The Inbox is empty.</Empty>) : null}
+        ) : <Empty>Nothing to confirm.</Empty>) : null}
         {step === 1 ? (overdue.length ? overdue.map((t) => <TaskLine key={t.id} t={t} extra={actions(t)} />) : <Empty>Nothing overdue.</Empty>) : null}
         {step === 2 ? (stale.length ? stale.map((t) => <TaskLine key={t.id} t={t} extra={actions(t)} />) : <Empty>Nothing has gone quiet for three weeks.</Empty>) : null}
         {step === 3 ? (waiting.length ? waiting.map((t) => <TaskLine key={t.id} t={t} extra={<Button size="sm" onClick={() => apply([{ op: "update", entity: "task", id: t.id, fields: { chase_on: addDays(today, 1) } }], { label: "Chase set for tomorrow" })}>Chase tomorrow</Button>} />) : <Empty>Nothing waiting on others.</Empty>) : null}

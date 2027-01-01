@@ -24,7 +24,7 @@ import { errorText } from "@/lib/data/store";
 import type { Domain, Space, Task } from "@/lib/types";
 import { useSession } from "../AuthGate";
 import { useUi } from "./ui-state";
-import { btn, Button, cx, HealthDot, Icon, IconButton, Menu, SpaceDot, type IconName } from "../ui";
+import { btn, Button, cx, HealthDot, Icon, Menu, SpaceDot, type IconName } from "../ui";
 
 // Panels that open on top of a page. They are fetched right after the page
 // shows, so they are ready when opened but do not hold up the first screen.
@@ -34,22 +34,25 @@ const QuickAdd = dynamic(() => import("./QuickAdd").then((m) => m.QuickAdd), { s
 const CommandBar = dynamic(() => import("./CommandBar").then((m) => m.CommandBar), { ssr: false });
 const AiPanel = dynamic(() => import("../ai/AiPanel").then((m) => m.AiPanel), { ssr: false });
 
-/** What you act on. Everything else is one tap away under "More". */
-const PRIMARY: [string, string, IconName][] = [
-  ["/", "Today", "house"], ["/inbox", "Inbox", "inbox"], ["/tasks", "Tasks", "square-check"], ["/calendar", "Calendar", "calendar"],
+/**
+ * The same four places as the phone: what you said yes to, what needs your
+ * yes, what others owe you, and everything else.
+ */
+const TABS: [string, string, IconName][] = [
+  ["/", "Tasks", "square-check"], ["/inbox", "Confirm", "circle-check"], ["/waiting", "Waiting", "hourglass"], ["/more", "More", "menu"],
 ];
-const MORE: [string, string, IconName][] = [
-  ["/plan", "Week plan", "calendar-days"], ["/portfolio", "Portfolio", "layout-grid"], ["/commitments", "Commitments", "flag"], ["/deliverables", "Deliverables", "package"],
-  ["/people", "People", "users"], ["/notes", "Notes", "file-text"], ["/review", "Weekly review", "history"], ["/routines", "Routines", "repeat"], ["/okrs", "OKRs", "target"], ["/reports", "Reports", "chart-column"],
-];
-const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+const isActive = (pathname: string, href: string): boolean => {
+  if (href === "/") return pathname === "/";
+  // everything reached through More keeps More lit
+  if (href === "/more") return !["/", "/inbox", "/waiting"].some((h) => isActive(pathname, h));
+  return pathname.startsWith(href);
+};
 
 /** The frame of every signed-in screen, and the one drag-and-drop context (FR-DND-1). */
 export function AppShell({ children }: { children: ReactNode }) {
   const { data, toasts, dismiss, error } = useStore();
-  const { setCommandOpen, openQuickAdd, openAi } = useUi();
+  const { setCommandOpen, openQuickAdd } = useUi();
   const [dragging, setDragging] = useState<Task | null>(null);
-  const [navOpen, setNavOpen] = useState(false);
   const pathname = usePathname();
   // every timestamp the app prints follows the profile's zone (India unless you change it)
   setDisplayTz(tzOf(data));
@@ -82,8 +85,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [setCommandOpen, openQuickAdd]);
 
-  useEffect(() => setNavOpen(false), [pathname]);
-
   // a reminder notification links to /?task=<id>: open that task
   const { openTask } = useUi();
   useEffect(() => {
@@ -109,14 +110,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="hidden flex-1 lg:block" />
           <PhoneSyncChip />
           <ZoneChip />
-          <IconButton icon="sparkles" label="Ask AI" className="max-sm:hidden" onClick={() => openAi({ action: "command" })} />
           <Bell />
           {/* on a phone the round button in the bottom bar adds; the header keeps its room for search */}
           <Button tone="primary" size="sm" className="max-lg:hidden" onClick={() => openQuickAdd()}><Icon name="plus" />Add</Button>
         </header>
         <div className="flex">
-          <Sidebar open={navOpen} reviewCount={reviewCount} onClose={() => setNavOpen(false)} />
-          {navOpen ? <button type="button" aria-label="Close menu" className="fixed inset-0 z-30 bg-backdrop lg:hidden" onClick={() => setNavOpen(false)} /> : null}
+          <Sidebar reviewCount={reviewCount} />
           <div className="flex min-w-0 flex-1 flex-col">
             <TimeZoneNotice />
             <AutoEnrich />
@@ -125,7 +124,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </div>
-      <BottomBar reviewCount={reviewCount} onMenu={() => setNavOpen((v) => !v)} />
+      <BottomBar reviewCount={reviewCount} />
       <DragOverlay dropAnimation={null}>
         {dragging ? <div className="max-w-sm rounded-md bg-surface px-4 py-3 text-base font-semibold shadow-float">{dragging.title}</div> : null}
       </DragOverlay>
@@ -169,10 +168,6 @@ const Count = ({ n, className }: { n: number; className?: string }) => (
   <span className={cx("grid h-6 min-w-6 place-items-center rounded-full bg-brand px-2 text-sm font-bold leading-none text-brand-ink tabular-nums", className)}>{n}</span>
 );
 
-function NavItem({ href, label, icon, active }: { href: string; label: string; icon: IconName; active: boolean }) {
-  return <Link href={href} aria-current={active ? "page" : undefined} className={navRow(active)}><Icon name={icon} />{label}</Link>;
-}
-
 function SpaceGroup({ title, domain, spaces, pathname }: { title: string; domain: Domain; spaces: Space[]; pathname: string }) {
   const router = useRouter();
   const projects = spaces.filter((s) => s.kind === "project");
@@ -194,19 +189,13 @@ function SpaceGroup({ title, domain, spaces, pathname }: { title: string; domain
   );
 }
 
-function Sidebar({ open, reviewCount, onClose }: { open: boolean; reviewCount: number; onClose: () => void }) {
+function Sidebar({ reviewCount }: { reviewCount: number }) {
   const pathname = usePathname();
-  const router = useRouter();
   const { data } = useStore();
   const { moveToSpace } = useTaskActions();
-  const session = useSession();
   const spaces = data.spaces.filter((s) => !s.archived_at).sort(compareRank);
   const work = spaces.filter((s) => domainOf(s) === "work");
   const personal = spaces.filter((s) => domainOf(s) === "personal");
-  const inMore = MORE.some(([href]) => isActive(pathname, href));
-  const [more, setMore] = useState(false);
-  useEffect(() => { setMore(localStorage.getItem("pm-nav-more") === "1"); }, []);
-  const moreOpen = more || inMore;
 
   // drop a task on a space in the sidebar to move it there (FR-DND-3)
   useDndMonitor({
@@ -219,79 +208,42 @@ function Sidebar({ open, reviewCount, onClose }: { open: boolean; reviewCount: n
   });
 
   return (
-    <nav aria-label="Main" className={cx(
-      "no-print fixed inset-y-0 left-0 z-40 w-[min(20rem,86vw)] shrink-0 overflow-y-auto overscroll-contain bg-surface p-4 transition-transform",
-      "lg:sticky lg:top-16 lg:z-0 lg:h-[calc(100dvh-4rem)] lg:w-64 lg:translate-x-0 lg:bg-transparent lg:px-4 lg:py-6 lg:visible",
-      open ? "translate-x-0" : "invisible -translate-x-full")}>
-      <div className="mb-2 flex items-center justify-between pl-3 lg:hidden">
-        <span className="text-xl font-bold tracking-tight">Menu</span>
-        <IconButton icon="x" label="Close menu" onClick={onClose} />
-      </div>
+    <nav aria-label="Main" className="no-print sticky top-16 hidden h-[calc(100dvh-4rem)] w-64 shrink-0 overflow-y-auto overscroll-contain px-4 py-6 lg:block">
       <ul className="space-y-1">
-        {PRIMARY.map(([href, label, icon]) => (
+        {TABS.map(([href, label, icon]) => (
           <li key={href}>
-            {href === "/inbox"
-              ? <InboxLink active={isActive(pathname, href)} count={reviewCount} />
-              : <NavItem href={href} label={label} icon={icon} active={isActive(pathname, href)} />}
+            <Link href={href} aria-current={isActive(pathname, href) && !pathname.startsWith("/s/") ? "page" : undefined} className={navRow(isActive(pathname, href) && !pathname.startsWith("/s/"))}>
+              <Icon name={icon} />{label}
+              {href === "/inbox" && reviewCount ? <Count n={reviewCount} className="ml-auto" /> : null}
+            </Link>
           </li>
         ))}
       </ul>
-      {data.savedViews.filter((v) => v.pinned).length ? (
-        <ul className="mt-1 space-y-1 pl-8">
-          {data.savedViews.filter((v) => v.pinned).sort((a, b) => a.position - b.position).map((v) => (
-            <li key={v.id}><Link href={`/tasks?view=${v.id}`} className="flex min-h-11 items-center rounded-md px-3 text-sm text-soft hover:bg-surface-2">{v.name}</Link></li>
-          ))}
-        </ul>
-      ) : null}
-
       <SpaceGroup title="Work" domain="work" spaces={work} pathname={pathname} />
       <SpaceGroup title="Personal" domain="personal" spaces={personal} pathname={pathname} />
-
-      <div className="mt-6">
-        <button type="button" aria-expanded={moreOpen} className={cx(navRow(false), "w-full text-left")}
-          onClick={() => { const v = !more; setMore(v); localStorage.setItem("pm-nav-more", v ? "1" : "0"); }}>
-          <Icon name={moreOpen ? "chevron-down" : "chevron-right"} />More tools
-        </button>
-        {moreOpen ? (
-          <ul className="mt-1 space-y-1">
-            {MORE.map(([href, label, icon]) => <li key={href}><NavItem href={href} label={label} icon={icon} active={isActive(pathname, href)} /></li>)}
-          </ul>
-        ) : null}
-      </div>
-
-      <div className="mt-6 space-y-1">
-        <NavItem href="/discarded" label="Discarded" icon="archive" active={isActive(pathname, "/discarded") || isActive(pathname, "/trash")} />
-        <NavItem href="/settings" label="Settings" icon="settings" active={isActive(pathname, "/settings")} />
-        <button type="button" className={cx(navRow(false), "w-full text-left")} onClick={async () => { await supabase.auth.signOut({ scope: "local" }); router.replace("/login"); }}>
-          <Icon name="log-out" />Sign out
-        </button>
-        <p className="break-words px-3 pt-2 text-sm muted">{session?.user.email}</p>
-      </div>
     </nav>
   );
 }
 
-/** Phone: the four things you reach for, and Add in the middle. */
-function BottomBar({ reviewCount, onMenu }: { reviewCount: number; onMenu: () => void }) {
+/** Phone: the four tabs, and Add in the middle. */
+function BottomBar({ reviewCount }: { reviewCount: number }) {
   const pathname = usePathname();
   const { openQuickAdd } = useUi();
   const look = "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-full py-2 text-sm font-semibold leading-none focus-visible:rounded-full";
-  const item = (href: string, label: string, icon: IconName, badge?: number) => {
+  const item = ([href, label, icon]: [string, string, IconName]) => {
     const on = isActive(pathname, href);
     return (
-      <Link href={href} aria-current={on ? "page" : undefined} className={cx(look, on ? "bg-brand-soft text-brand" : "text-soft")}>
+      <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cx(look, on ? "bg-brand-soft text-brand" : "text-soft")}>
         <Icon name={icon} className="size-6" />{label}
-        {badge ? <Count n={badge} className="absolute left-1/2 top-0 ml-1" /> : null}
+        {href === "/inbox" && reviewCount ? <Count n={reviewCount} className="absolute left-1/2 top-0 ml-1" /> : null}
       </Link>
     );
   };
   return (
     <nav aria-label="Quick" className="no-print fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-lg items-stretch gap-1 rounded-[36px] bg-[var(--rj-glass)] p-1 shadow-float backdrop-blur-lg lg:hidden">
-      {item("/", "Today", "house")}
-      {item("/inbox", "Inbox", "inbox", reviewCount)}
+      {TABS.slice(0, 2).map(item)}
       <button type="button" aria-label="Add" onClick={() => openQuickAdd()} className="grid size-14 shrink-0 place-items-center self-center rounded-full bg-brand text-brand-ink focus-visible:rounded-full"><Icon name="plus" className="size-7" /></button>
-      {item("/tasks", "Tasks", "square-check")}
-      <button type="button" onClick={onMenu} className={cx(look, "text-soft")}><Icon name="menu" className="size-6" />Menu</button>
+      {TABS.slice(2).map(item)}
     </nav>
   );
 }
@@ -362,16 +314,6 @@ function TimeZoneNotice() {
         await reload();
       }}><span className="sm:hidden">Use {dev}</span><span className="hidden sm:inline">Use this device&apos;s zone</span></Button>
     </div>
-  );
-}
-
-function InboxLink({ active, count }: { active: boolean; count: number }) {
-  const { setNodeRef, isOver } = useDroppable({ id: "space:inbox", data: { type: "space", spaceId: null } });
-  return (
-    <Link ref={setNodeRef} href="/inbox" aria-current={active ? "page" : undefined} className={navRow(active, isOver)}>
-      <Icon name="inbox" />Inbox
-      {count ? <Count n={count} className="ml-auto" /> : null}
-    </Link>
   );
 }
 
