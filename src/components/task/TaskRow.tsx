@@ -4,19 +4,18 @@ import { useDraggable } from "@dnd-kit/core";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { ReactNode } from "react";
-import { formatDue, todayIn } from "@/lib/dates";
+import { formatDue, todayIn, toZoned } from "@/lib/dates";
 import { onDay } from "@/lib/today";
 import { useData } from "@/lib/data/store";
-import { domainOf, isTaskOverdue, itemTitle, kindOf, openItemTest, personName, tzOf } from "@/lib/data/select";
+import { domainOf, isTaskOverdue, itemTitle, openItemTest, personName, tzOf } from "@/lib/data/select";
 import { listOf } from "@/lib/taskLists";
 import { detailLine, statusNote } from "@/lib/taskDisplay";
 import { needsFollowUp, promiseOf } from "@/lib/followUp";
 import { blockersOf } from "@/lib/deps";
 import { useTaskActions } from "@/lib/data/actions";
 import type { Task } from "@/lib/types";
-import { describeRule } from "@/lib/recurrence";
 import { useUi } from "../shell/ui-state";
-import { Badge, Button, cx, Icon, KindBadge, PriorityBadge, RowCheck, SpaceDot } from "../ui";
+import { Badge, Button, cx, Icon, PriorityBadge, RowCheck, SpaceDot } from "../ui";
 
 /**
  * One task as a row. The title is never cut: a long heading wraps onto a second
@@ -38,7 +37,6 @@ export function TaskLine({ t, showSpace = true, extra, handle, handleOnPhone = t
   const done = t.category === "done" || t.category === "dropped";
   const kids = data.tasks.filter((x) => x.parent_task_id === t.id && !x.deleted_at);
   const blockers = done ? [] : blockersOf(t.id, data.links, openItemTest(data));
-  const tm = data.tmLinks.find((l) => l.pm_task_id === t.id);
   if (compact) {
     // narrow columns (week plan): the title wraps; only priority and estimate show
     return (
@@ -53,10 +51,14 @@ export function TaskLine({ t, showSpace = true, extra, handle, handleOnPhone = t
     );
   }
   const area = t.space_id ? data.spaces.find((x) => x.id === t.space_id) : null;
-  const detail = detailLine(t, t.waiting_person_id ? personName(data, t.waiting_person_id) : null, t.from_person_id ? personName(data, t.from_person_id) : null);
+  // a list row says who it is with, never the whole description: that is one tap away
+  const detail = t.waiting_person_id || t.tags.includes("promised")
+    ? detailLine(t, t.waiting_person_id ? personName(data, t.waiting_person_id) : null, t.from_person_id ? personName(data, t.from_person_id) : null) : null;
   const chase = t.category === "waiting" && needsFollowUp(t, promiseOf(t.id, data.commitments, data.links)?.nudged_at, tz);
   const list = listOf(t, tz);
-  const planned = onDay(t, todayIn(tz));
+  const today = todayIn(tz);
+  // "Today" is not said twice when the due date already says it
+  const planned = onDay(t, today) && !(t.due_at && toZoned(t.due_at, tz).date === today);
   const status = list === "later" ? "Later" : list === "confirm" ? "New · to decide"
     : [planned ? "Today" : null, statusNote(t, data.statuses.find((x) => x.id === t.status_id)?.name)].filter(Boolean).join(" · ");
   return (
@@ -67,20 +69,23 @@ export function TaskLine({ t, showSpace = true, extra, handle, handleOnPhone = t
       ) : (
         <RowCheck label={done ? `Reopen ${t.title}` : `Complete ${t.title}`} checked={t.category === "done"} onChange={() => complete(t)} />
       )}
-      <button type="button" className="min-w-0 flex-1 text-left" onClick={() => (select ? select.toggle() : openTask(t.id))}>
+      <button type="button" className="min-h-11 min-w-0 flex-1 content-center text-left" onClick={() => (select ? select.toggle() : openTask(t.id))}>
         <span className={cx("block whitespace-normal break-words text-base font-semibold leading-snug", done && "line-through muted")}>
           {t.item_type !== "task" && t.item_type !== "subtask" ? <span className="mr-1 text-sm font-semibold capitalize muted">{t.item_type}</span> : null}
           {t.title}
         </span>
         <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm muted">
-          <KindBadge k={kindOf(t)} by={t.kind_source} plain />
-          {showSpace ? (
-            <span className="inline-flex items-center gap-1" title={area ? `${area.name} · ${domainOf(area) === "personal" ? "Personal" : "Work"}` : "Not filed in a project or area yet"}>
-              <SpaceDot colour={area?.colour} square={area?.kind === "project"} />{area ? area.name : "Unfiled"}
+          {t.due_at ? (
+            <span className={cx("whitespace-nowrap", overdue && "font-semibold text-bad")}>{formatDue(t.due_at, t.due_has_time, tz, new Date(), data.profile?.clock24)}</span>
+          ) : null}
+          {showSpace && area ? (
+            <span className="inline-flex items-center gap-1" title={`${area.name} · ${domainOf(area) === "personal" ? "Personal" : "Work"}`}>
+              <SpaceDot colour={area.colour} square={area.kind === "project"} />{area.name}
             </span>
           ) : null}
           {status ? <span className="font-semibold">{status}</span> : null}
           {detail && !full ? <span className="min-w-0 max-w-full break-words @lg:max-w-[46ch]" title={detail}>{detail}</span> : null}
+          {t.priority === "P0" || t.priority === "P1" ? <PriorityBadge p={t.priority} labels={data.profile?.priority_labels} /> : null}
         </span>
         {full && (t.notes || t.evidence) ? (
           <span className="mt-1 block space-y-1 text-sm">
@@ -90,25 +95,11 @@ export function TaskLine({ t, showSpace = true, extra, handle, handleOnPhone = t
         ) : null}
       </button>
       {/* in a narrow column the dates and badges drop under the title, so the title keeps the full width */}
-      <div className={cx("flex shrink-0 items-center gap-2 @max-lg:basis-full @max-lg:flex-wrap", handle && handleOnPhone ? "@max-lg:pl-[5.25rem]" : cx("@max-lg:pl-12", !!handle && "sm:@max-lg:pl-[5.25rem]"))}>
+      <div className={cx("flex shrink-0 items-center gap-2 empty:hidden @max-lg:basis-full @max-lg:flex-wrap", handle && handleOnPhone ? "@max-lg:pl-[5.25rem]" : cx("@max-lg:pl-12", !!handle && "sm:@max-lg:pl-[5.25rem]"))}>
         {extra}
         {chase && !select ? <Button size="sm" onClick={() => openFollowUp({ task: t.id })}>Follow up</Button> : null}
         {kids.length ? <Badge title="Sub-tasks done">{kids.filter((k) => k.category === "done").length}/{kids.length} sub-tasks</Badge> : null}
-        {t.recurrence_rule ? <span title={describeRule(t.recurrence_rule) ?? ""} aria-label="Repeats" className="inline-flex text-soft"><Icon name="repeat" className="size-[18px]" /></span> : null}
         {blockers.length ? <Badge title={`Blocked by ${blockers.map((id) => itemTitle(data, id)).join(", ")}`} className="bg-bad-soft text-bad"><Icon name="lock" className="size-4" />Blocked</Badge> : null}
-        {tm?.state === "unlinked"
-          ? <span title="No longer linked to TaskMind (removed there). Kept here." className="text-sm muted">Unlinked</span>
-          : t.source_type === "taskmind" || tm ? (
-            <span title={t.source_type === "taskmind" ? `From TaskMind${t.source_label ? ` (${t.source_label})` : ""}; changes sync both ways` : "Synced with TaskMind"}
-              aria-label="Synced with TaskMind" className="inline-flex text-soft"><Icon name="smartphone" className="size-[18px]" /></span>
-          ) : null}
-        {t.story_points != null ? <Badge title="Story points">{t.story_points} pts</Badge> : null}
-        {t.due_at ? (
-          <span className={cx("whitespace-nowrap text-sm", overdue ? "font-semibold text-bad" : "muted")}>
-            {formatDue(t.due_at, t.due_has_time, tz, new Date(), data.profile?.clock24)}
-          </span>
-        ) : <span className="whitespace-nowrap text-sm muted">No date</span>}
-        <PriorityBadge p={t.priority} labels={data.profile?.priority_labels} />
       </div>
     </div></div>
   );

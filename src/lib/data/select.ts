@@ -20,7 +20,7 @@ export function statusFor(d: Pick<Data, "statuses">, spaceId: string | null, cat
 }
 
 export function spaceName(d: Pick<Data, "spaces">, id: string | null): string {
-  if (!id) return "Inbox";
+  if (!id) return "Unfiled";
   return d.spaces.find((s) => s.id === id)?.name ?? "Unknown";
 }
 

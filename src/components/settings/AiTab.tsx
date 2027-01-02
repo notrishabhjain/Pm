@@ -93,9 +93,9 @@ export function AiTab() {
           <div className="space-y-2">
             <Check label="Fill in details on new tasks: a short description, the type, priority and due date" checked={p.ai_background?.autofill !== false} onChange={(v) => save({ ai_background: { ...p.ai_background, autofill: v } })} />
             <p className="-mt-1 pb-1 pl-6 text-sm muted">Runs a moment after you add a task, or one arrives from the phone. It only fills what is blank. It never rewrites your title or anything you set, and each change shows an Undo.</p>
-            <Check label="Sort new Inbox items into tasks, promises and decisions" checked={!!p.ai_background?.inbox_triage} onChange={(v) => save({ ai_background: { ...p.ai_background, inbox_triage: v } })} />
+            <Check label="Sort new notes into tasks, promises and decisions" checked={!!p.ai_background?.inbox_triage} onChange={(v) => save({ ai_background: { ...p.ai_background, inbox_triage: v } })} />
             <Check label="Each day, flag promises that look likely to slip" checked={!!p.ai_background?.commitment_scan} onChange={(v) => save({ ai_background: { ...p.ai_background, commitment_scan: v } })} />
-            <p className="text-sm muted">Suggestions wait in the Inbox for you to apply or dismiss. They count towards the daily cap, follow the switches below, and leave out never-send spaces.</p>
+            <p className="text-sm muted">Suggestions wait under Confirm for you to apply or dismiss. They count towards the daily cap, follow the switches below, and leave out never-send spaces.</p>
           </div>
         </Card>
       ) : null}

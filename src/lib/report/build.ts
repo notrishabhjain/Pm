@@ -136,7 +136,7 @@ export function buildReport(data: ReportData, opts: BuildOptions): Report {
   const today = todayIn(tz, now);
   const p = opts.period;
   const f = scopeFilter(opts.scope, data);
-  const spaceName = (id: string | null) => (id ? data.spaces.find((s) => s.id === id)?.name ?? "" : "Inbox");
+  const spaceName = (id: string | null) => (id ? data.spaces.find((s) => s.id === id)?.name ?? "" : "Unfiled");
   const personName = (id: string | null) => (id ? data.people.find((x) => x.id === id)?.name ?? "" : "");
   const statusName = (t: Task) => data.statuses.find((s) => s.id === t.status_id)?.name ?? t.category;
   const due = (iso: string | null) => (iso ? formatDate(toZoned(iso, tz).date) : "");

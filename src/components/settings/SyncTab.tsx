@@ -78,7 +78,7 @@ export function SyncTab() {
                   <td className="py-2"><Badge>{m.kind}</Badge> {m.tm_label ?? m.tm_value}</td>
                   <td>
                     <Select aria-label="Space" className="py-1 text-sm" value={m.space_id ?? ""} onChange={(e) => rpc("pm_tm_set_mapping", { p_kind: m.kind, p_value: m.tm_value, p_space: e.target.value || null, p_ignored: m.ignored }, "Mapping saved")}>
-                      <option value="">Inbox</option>
+                      <option value="">No project or area</option>
                       {data.spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </Select>
                   </td>

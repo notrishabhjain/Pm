@@ -1,237 +1,118 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useDndMonitor, useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useStore } from "@/lib/data/store";
-import { isOpenTask, isTaskOverdue, personName, tzOf } from "@/lib/data/select";
-import { addDays, fmtClock, fmtLongDay, formatDue, hourIn, todayIn, toZoned, zoneShort } from "@/lib/dates";
+import { personName, tzOf } from "@/lib/data/select";
+import { addDays, formatDue, todayIn, toZoned } from "@/lib/dates";
 import { ranksAfter } from "@/lib/rank";
-import { suggest } from "@/lib/scoring";
-import { carriedOver, dayOrder, dueNow, onDay, planFields, UNPLAN } from "@/lib/today";
-import type { Commitment, Op, Task } from "@/lib/types";
+import { mySections, SECTION_LABEL, TODAY_SECTIONS, UPCOMING_SECTIONS, type Section } from "@/lib/myTasks";
+import type { Op, Task } from "@/lib/types";
 import { useUi } from "@/components/shell/ui-state";
-import { DraggableTaskRow, SortableTaskRow } from "@/components/task/TaskRow";
-import { DayAgenda } from "@/components/DayAgenda";
-import { ToDecide } from "@/components/InboxExtras";
-import { useReviewCount } from "@/lib/data/maybes";
+import { DraggableTaskRow, SortableTaskRow, TaskLine } from "@/components/task/TaskRow";
 import { usePhoneSync } from "@/lib/data/phoneSync";
-import { Button, cx, Empty, Icon, IconButton, PageHeader, PriorityBadge, SpaceDot, Spinner } from "@/components/ui";
+import { Button, cx, Empty, Icon, PageHeader, Spinner, Tabs } from "@/components/ui";
+
+type View = "today" | "upcoming" | "done";
 
 /**
- * Today, in the same order as TaskMind's Today on the phone, so the two read
- * as one list:
- *   1. To decide            new tasks from the phone, and the ones it was not sure of
- *   2. Your day             planned for today, here or on the phone; drag to order
- *   3. Suggested            due today or late, and what scores highest, with why
- *   4. Waiting on           what others owe you, and promises due soon
- * The agenda sits on the right. Everything decided here reaches the phone.
+ * Tasks: what you have said yes to, the same three views as on the phone.
+ * What needs your yes is on Confirm, what others owe you is on Waiting.
  */
-export default function TodayPage() {
+export default function TasksHome() {
   const { data, apply, loading } = useStore();
   const { openAi } = useUi();
-  const decideCount = useReviewCount();
   const phone = usePhoneSync();
   const tz = tzOf(data);
   const today = todayIn(tz);
-  const now = new Date();
+  const [view, setView] = useState<View>("today");
 
-  const tasks = data.tasks;
-  const day = useMemo(() => tasks.filter((t) => onDay(t, today)).sort(dayOrder), [tasks, today]);
-  const dayIds = useMemo(() => new Set(day.map((t) => t.id)), [day]);
-  const earlier = useMemo(() => tasks.filter((t) => carriedOver(t, today)).sort(dayOrder), [tasks, today]);
-  const due = useMemo(() => tasks.filter((t) => dueNow(t, today, tz) && t.category !== "waiting")
-    .sort((a, b) => (a.due_at! < b.due_at! ? -1 : 1)), [tasks, today, tz]);
-  const waiting = useMemo(() => tasks.filter((t) => isOpenTask(t) && t.category === "waiting" && !t.tm_inbox && !dayIds.has(t.id))
-    .sort((a, b) => (a.chase_on ?? a.due_at ?? "9999") < (b.chase_on ?? b.due_at ?? "9999") ? -1 : 1), [tasks, dayIds]);
-  // a promise that follows a task is shown as that task, never a second time
-  const owed = data.commitments.filter((c) => c.source_type !== "task" && c.direction === "owed" && ["open", "at_risk", "renegotiated"].includes(c.status)
-    && ((c.chase_on && c.chase_on <= today) || (c.due_at && toZoned(c.due_at, tz).date <= today)));
-  const oweSoon = data.commitments.filter((c) => c.source_type !== "task" && c.direction === "owe" && ["open", "at_risk", "renegotiated"].includes(c.status)
+  const sections = useMemo(() => mySections(data.tasks, tz), [data.tasks, tz]);
+  const done = useMemo(() => data.tasks.filter((t) => t.category === "done" && !t.deleted_at && t.item_type !== "epic")
+    .sort((a, b) => (b.done_at ?? b.updated_at).localeCompare(a.done_at ?? a.updated_at)).slice(0, 100), [data.tasks]);
+  // what you promised and did not make a task of: due in the next two days
+  const promises = data.commitments.filter((c) => c.source_type !== "task" && c.direction === "owe" && ["open", "at_risk", "renegotiated"].includes(c.status)
     && c.due_at && toZoned(c.due_at, tz).date <= addDays(today, 2));
 
-  // Suggested: due today or late first (each says so), then the scored picks, never twice
-  const scored = useMemo(() => {
-    // not what is already on the day or offered under "from earlier days"
-    const candidates = tasks.filter((t) => isOpenTask(t) && !t.tm_inbox && t.category !== "waiting" && !dayIds.has(t.id) && !carriedOver(t, today));
-    return suggest(candidates, [], {
-      tz, spaces: data.spaces, links: data.links, people: data.people, commitments: data.commitments,
-      openIds: new Set(candidates.map((t) => t.id)), weights: data.profile?.score_weights ?? undefined,
-    }, dayIds, 8).filter((s) => s.kind === "task");
-  }, [tasks, dayIds, today, tz, data.spaces, data.links, data.people, data.commitments, data.profile?.score_weights]);
-  const suggestions: { t: Task; why: string }[] = [
-    ...due.map((t) => ({ t, why: isTaskOverdue(t, tz, now) ? "Overdue" : "Due today" })),
-    ...scored.filter((s) => !due.some((d) => d.id === s.item.id)).map((s) => ({ t: s.item as Task, why: s.reason })),
-  ].slice(0, 6);
-
-  const plan = (list: Task[], label: string) => {
-    const ranks = ranksAfter(day.at(-1)?.focus_rank ?? null, list.length);
-    return apply(list.map((t, i) => ({ op: "update", entity: "task", id: t.id, fields: { ...planFields(today, null), focus_rank: ranks[i] } }) as Op), { label });
-  };
-
-  // drag into Your day, or reorder within it
+  // drag to reorder today's tasks
   useDndMonitor({
     onDragEnd(e) {
       const t = e.active.data.current?.task as Task | undefined;
-      const over = e.over;
-      if (!t || !over) return;
-      if (!(over.id === "day" || over.data.current?.container === "day")) return;
-      const overTask = over.data.current?.task as Task | undefined;
-      const list = day.filter((x) => x.id !== t.id);
-      let idx = overTask ? list.findIndex((x) => x.id === overTask.id) : list.length;
-      if (idx < 0) idx = list.length;
-      if (overTask && dayIds.has(t.id) && day.findIndex((x) => x.id === t.id) < day.findIndex((x) => x.id === overTask.id)) idx += 1;
-      // give everything a rank, so a task the phone planned (no rank yet) keeps its place
-      const ordered = [...list.slice(0, idx), t, ...list.slice(idx)];
+      const over = e.over?.data.current?.task as Task | undefined;
+      const list = sections.today;
+      if (!t || !over || t.id === over.id) return;
+      const from = list.findIndex((x) => x.id === t.id), to = list.findIndex((x) => x.id === over.id);
+      if (from < 0 || to < 0) return;
+      const ordered = list.filter((x) => x.id !== t.id);
+      ordered.splice(to, 0, t);
       const ranks = ranksAfter(null, ordered.length);
-      const ops: Op[] = ordered.flatMap((x, i) => (x.focus_rank === ranks[i] && x.id !== t.id ? [] : [{
-        op: "update", entity: "task", id: x.id, fields: x.id === t.id && !dayIds.has(t.id) ? { ...planFields(today, null), focus_rank: ranks[i] } : { focus_rank: ranks[i] },
-      } as Op]));
-      void apply(ops, { label: dayIds.has(t.id) ? "Reordered" : `On your day: ${t.title}` });
+      void apply(ordered.flatMap((x, i) => (x.focus_rank === ranks[i] ? [] : [{ op: "update", entity: "task", id: x.id, fields: { focus_rank: ranks[i] } } as Op])), { label: "Reordered" });
     },
   });
-  const { setNodeRef, isOver } = useDroppable({ id: "day", data: { type: "day" } });
+  const { setNodeRef } = useDroppable({ id: "day", data: { type: "day" } });
 
   if (loading) return <Spinner />;
 
-  const hr = hourIn(tz, now);
-  const hello = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
+  const count = (keys: Section[]) => keys.reduce((n, k) => n + sections[k].length, 0);
   const sync = phone.data;
+  const shown = view === "today" ? TODAY_SECTIONS : UPCOMING_SECTIONS;
 
   return (
-    <div>
-      <PageHeader title={`${hello}${data.profile?.display_name ? `, ${data.profile.display_name}` : ""}`}
-        sub={`${fmtLongDay(now, tz)} · ${fmtClock(now, tz)} ${zoneShort(tz)}${decideCount ? ` · ${decideCount} to decide` : ""} · ${day.length} on your day`}
-        actions={<Button onClick={() => openAi({ action: "plan_day" })}><Icon name="sparkles" /> Plan my day</Button>} />
+    <div className="mx-auto max-w-3xl">
+      <PageHeader title="My tasks" actions={<Button tone="ghost" onClick={() => openAi({ action: "plan_day" })}><Icon name="sparkles" /> Plan my day</Button>} />
 
       {sync && !sync.connected && !sync.paused ? (
         <Link href="/settings?tab=sync" className="mb-5 block rounded-lg bg-warn-soft px-5 py-4 text-base">
-          TaskMind on your phone is not connected yet, so its tasks are not shown here. <span className="underline">Connect it in Settings</span>.
+          TaskMind on your phone is not connected yet. <span className="underline">Connect it in Settings</span>.
         </Link>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="min-w-0 space-y-6 lg:col-span-2">
-          {/* 1. To decide */}
-          <ToDecide limit={3} />
+      <Tabs label="Which tasks" value={view} onChange={setView} tabs={[
+        { id: "today", label: `Today${count(TODAY_SECTIONS) ? ` · ${count(TODAY_SECTIONS)}` : ""}` },
+        { id: "upcoming", label: `Upcoming${count(UPCOMING_SECTIONS) ? ` · ${count(UPCOMING_SECTIONS)}` : ""}` },
+        { id: "done", label: "Done" },
+      ]} />
 
-          {/* 2. Your day */}
-          <Section title="Your day" count={day.length} countLabel="left"
-            note="Planned for today here or on your phone. Tick when done.">
-            <div ref={setNodeRef} className={cx("panel min-h-16 p-3", isOver && "ring-2 ring-brand")}>
-              <SortableContext items={day.map((t) => `task:${t.id}`)} strategy={verticalListSortingStrategy}>
-                {day.map((t) => (
-                  <SortableTaskRow key={t.id} t={t} container="day" extra={
-                    <IconButton icon="x" label={`Take ${t.title} off today`} title="Off today (stays on your list)"
-                      onClick={() => apply([{ op: "update", entity: "task", id: t.id, fields: UNPLAN }], { label: "Off today" })} />
-                  } />
-                ))}
-              </SortableContext>
-              {!day.length ? <Empty>Nothing planned yet. Add from Suggested below, or press Plan my day.</Empty> : null}
-            </div>
-            {earlier.length ? (
-              <div className="panel mt-4 p-4">
-                <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-base font-semibold">Still open from earlier days · {earlier.length}</span>
-                  <span className="flex gap-2">
-                    <Button size="sm" onClick={() => plan(earlier, `${earlier.length} moved to today`)}>All to today</Button>
-                    <Button size="sm" tone="ghost" onClick={() => apply(earlier.map((t) => ({ op: "update", entity: "task", id: t.id, fields: UNPLAN }) as Op), { label: "Unplanned" })}>Unplan all</Button>
-                  </span>
+      {view === "done" ? (
+        done.length ? <div className="panel p-3">{done.map((t) => <TaskLine key={t.id} t={t} />)}</div> : <Empty>Tasks you tick off appear here.</Empty>
+      ) : (
+        <div className="space-y-6">
+          {shown.map((key) => (sections[key].length ? (
+            <section key={key} aria-label={SECTION_LABEL[key]}>
+              <h2 className={cx("mb-2 text-lg font-semibold", key === "late" && "text-bad")}>
+                {SECTION_LABEL[key]}<span className="ml-2 text-base font-normal muted">{sections[key].length}</span>
+              </h2>
+              {key === "today" ? (
+                <div ref={setNodeRef} className="panel p-3">
+                  <SortableContext items={sections.today.map((t) => `task:${t.id}`)} strategy={verticalListSortingStrategy}>
+                    {sections.today.map((t) => <SortableTaskRow key={t.id} t={t} container="day" />)}
+                  </SortableContext>
                 </div>
-                {earlier.slice(0, 5).map((t) => (
-                  <DraggableTaskRow key={t.id} t={t} extra={<Button size="sm" onClick={() => plan([t], `Today: ${t.title}`)}>Today</Button>} />
+              ) : (
+                <div className="panel p-3">{sections[key].map((t) => <DraggableTaskRow key={t.id} t={t} />)}</div>
+              )}
+            </section>
+          ) : null))}
+          {!count(shown) ? <Empty>{view === "today" ? "Nothing due today. Upcoming holds the rest." : "Nothing coming up."}</Empty> : null}
+          {view === "today" && promises.length ? (
+            <section aria-label="Promises due soon">
+              <h2 className="mb-2 text-lg font-semibold">Promises due soon<span className="ml-2 text-base font-normal muted">{promises.length}</span></h2>
+              <ul className="panel divide-y line px-3">
+                {promises.map((c) => (
+                  <li key={c.id}>
+                    <Link href={`/commitments?id=${c.id}`} className="block px-2 py-3 text-base hover:bg-surface-2">
+                      <span className="block font-semibold leading-snug">{c.what}</span>
+                      <span className="text-sm muted">{[personName(data, c.person_id) && `to ${personName(data, c.person_id)}`, c.due_at && formatDue(c.due_at, false, tz)].filter(Boolean).join(" · ")}</span>
+                    </Link>
+                  </li>
                 ))}
-                {earlier.length > 5 ? <p className="px-2 text-sm muted">and {earlier.length - 5} more</p> : null}
-              </div>
-            ) : null}
-          </Section>
-
-          {/* 3. Suggested */}
-          {suggestions.length ? (
-            <Section title="Suggested" count={suggestions.length}
-              note="Not planned yet. Add the ones that belong to today."
-              action={<Button size="sm" onClick={() => plan(suggestions.map((s) => s.t), `${suggestions.length} added to today`)}>Add all</Button>}>
-              <div className="panel p-3">
-                {suggestions.map(({ t, why }) => (
-                  <DraggableTaskRow key={t.id} t={t} extra={
-                    <span className="flex items-center gap-2">
-                      <span className={cx("hidden whitespace-nowrap text-sm sm:inline", why === "Overdue" ? "font-semibold text-bad" : "muted")}>{why}</span>
-                      <Button size="sm" onClick={() => plan([t], `Today: ${t.title}`)} aria-label={`Add ${t.title} to today`}><Icon name="plus" /> Today</Button>
-                    </span>
-                  } />
-                ))}
-              </div>
-            </Section>
-          ) : null}
-
-          {/* 4. Waiting on */}
-          {waiting.length || owed.length ? (
-            <Section title="Waiting on" count={waiting.length + owed.length}
-              more={waiting.length > 5 ? { href: "/tasks?list=waiting", label: "See all" } : undefined}>
-              <div className="panel p-3">
-                {waiting.slice(0, 5).map((t) => <DraggableTaskRow key={t.id} t={t} />)}
-                {owed.map((c) => <CommitmentLine key={c.id} c={c} tz={tz} />)}
-              </div>
-            </Section>
+              </ul>
+            </section>
           ) : null}
         </div>
-
-        <div className="min-w-0 space-y-6">
-          <DayAgenda day={today} focus={day} />
-          {oweSoon.length ? (
-            <Section title="Promises due soon" count={oweSoon.length}>
-              <div className="panel p-3">{oweSoon.map((c) => <CommitmentLine key={c.id} c={c} tz={tz} />)}</div>
-            </Section>
-          ) : null}
-        </div>
-      </div>
+      )}
     </div>
-  );
-}
-
-/** A section of Today: a heading with its count, a short note, and an optional link or action. */
-function Section({ title, count, countLabel, note, more, action, children }: {
-  title: string; count?: number; countLabel?: string; note?: string; more?: { href: string; label: string }; action?: React.ReactNode; children: React.ReactNode;
-}) {
-  return (
-    <section aria-label={title}>
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold">
-          {title}{count != null ? <span className="ml-2 text-base font-normal muted">{count}{countLabel ? ` ${countLabel}` : ""}</span> : null}
-        </h2>
-        <span className="flex items-center gap-2">
-          {action}
-          {more ? <Link href={more.href} className="text-base text-brand inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline">{more.label}</Link> : null}
-        </span>
-      </div>
-      {note ? <p className="mb-2 text-sm muted">{note}</p> : null}
-      {children}
-    </section>
-  );
-}
-
-function CommitmentLine({ c, tz }: { c: Commitment; tz: string }) {
-  const { data } = useStore();
-  const area = c.space_id ? data.spaces.find((x) => x.id === c.space_id) : null;
-  const who = personName(data, c.person_id);
-  return (
-    <Link href={`/commitments?id=${c.id}`} className="flex flex-wrap items-start gap-x-3 gap-y-2 rounded-md px-2 py-3 text-base hover:bg-surface-2">
-      <Icon name="flag" className="mt-1 size-5 text-soft" />
-      <span className="min-w-[12rem] flex-1">
-        <span className="block font-semibold leading-snug">{c.what}</span>
-        <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm muted">
-          <span className="font-semibold">{c.direction === "owe" ? "I owe" : "Owed to me"}</span>
-          {who ? <span>{c.direction === "owe" ? "to" : "from"} {who}</span> : null}
-          <span className="inline-flex items-center gap-1">
-            <SpaceDot colour={area?.colour} square={area?.kind === "project"} />{area ? area.name : "Unfiled"}
-          </span>
-        </span>
-      </span>
-      <span className="flex shrink-0 items-center gap-2 pl-8 sm:pl-0">
-        {c.due_at ? <span className="whitespace-nowrap text-sm muted">{formatDue(c.due_at, false, tz)}</span> : null}
-        <PriorityBadge p={c.priority} />
-      </span>
-    </Link>
   );
 }

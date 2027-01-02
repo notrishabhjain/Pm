@@ -11,7 +11,7 @@ interface Hit { entity: string; id: string; title: string; snippet: string | nul
 interface Row { key: string; icon?: IconName; label: string; hint?: string; run: () => void }
 
 const PAGES: [string, string][] = [
-  ["Today", "/"], ["Inbox", "/inbox"], ["Discarded", "/discarded"], ["Portfolio", "/portfolio"], ["Tasks", "/tasks"], ["Commitments", "/commitments"],
+  ["Tasks", "/"], ["Confirm", "/inbox"], ["Waiting", "/waiting"], ["More", "/more"], ["Skipped and dropped", "/discarded"], ["Portfolio", "/portfolio"], ["All tasks", "/tasks"], ["Commitments", "/commitments"],
   ["Deliverables", "/deliverables"], ["People", "/people"], ["Calendar", "/calendar"], ["Notes", "/notes"], ["Weekly review", "/review"],
   ["Week plan", "/plan"], ["Routines", "/routines"], ["Meeting prep", "/prep"], ["OKRs", "/okrs"], ["API and webhooks", "/settings?tab=integrations"],
   ["Reports", "/reports"], ["Settings", "/settings"],

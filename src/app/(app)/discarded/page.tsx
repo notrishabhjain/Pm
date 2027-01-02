@@ -37,8 +37,8 @@ function Discarded() {
 
   return (
     <div>
-      <PageHeader title="Discarded" sub="Things you dropped or turned down. They stay out of your way, and nothing here is ever lost." />
-      <Tabs label="Discarded" value={tab} onChange={(t) => router.replace(`/discarded?tab=${t}`)} tabs={[
+      <PageHeader title="Skipped and dropped" sub="Nothing here needs action." />
+      <Tabs label="Skipped and dropped" value={tab} onChange={(t) => router.replace(`/discarded?tab=${t}`)} tabs={[
         { id: "dropped", label: `Dropped tasks${dropped.length ? ` (${dropped.length})` : ""}` },
         { id: "maybes", label: `TaskMind maybes${maybes.data?.length ? ` (${maybes.data.length})` : ""}` },
         { id: "notes", label: `Captured notes${notes.length ? ` (${notes.length})` : ""}` },
@@ -88,7 +88,7 @@ function Discarded() {
             {notes.map((i) => (
               <li key={i.id} className="flex items-center gap-3 px-4 py-3 text-base">
                 <span className="min-w-0 flex-1 break-words">{i.text}</span>
-                <Button size="sm" onClick={() => apply([{ op: "update", entity: "inbox", id: i.id, fields: { triaged_at: null, outcome: null } }], { label: "Back in To review" })}>Back to review</Button>
+                <Button size="sm" onClick={() => apply([{ op: "update", entity: "inbox", id: i.id, fields: { triaged_at: null, outcome: null } }], { label: "Back under Confirm" })}>Back to Confirm</Button>
               </li>
             ))}
           </ul>
